@@ -134,6 +134,7 @@ def test_desktop_session_requires_token_and_trusted_origin(tmp_path: Path) -> No
     token = "a" * 64
     process = subprocess.Popen(
         _server_command(tmp_path, 0),
+        cwd=Path(__file__).resolve().parents[1],
         env={
             **os.environ,
             "PDF_ENGINE_DESKTOP_TOKEN": token,
