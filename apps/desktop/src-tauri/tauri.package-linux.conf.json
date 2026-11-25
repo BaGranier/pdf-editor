@@ -1,0 +1,36 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "PDF Editor",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "PDF Editor",
+        "visible": false,
+        "width": 1280,
+        "height": 820,
+        "resizable": true,
+        "dragDropEnabled": false
+      }
+    ]
+  },
+  "bundle": {
+    "externalBin": ["binaries/pdf-engine"],
+    "category": "Productivity",
+    "publisher": "PDF Studio Local contributors",
+    "shortDescription": "Local PDF editor",
+    "longDescription": "Open, edit, convert and export PDF documents locally.",
+    "license": "AGPL-3.0-only",
+    "resources": {
+      "../../../services/pdf-engine/build/runtime-notices/": "licenses/runtime/",
+      "../../../services/pdf-engine/build/ocr/notices/": "licenses/ocr/",
+      "../../../services/pdf-engine/build/ocr/tessdata/LICENSE": "licenses/ocr/tessdata-LICENSE.txt"
+    },
+    "linux": {
+      "deb": {
+        "depends": ["libgcc-s1", "libstdc++6", "zlib1g", "xdg-desktop-portal-gtk"],
+        "section": "graphics"
+      }
+    }
+  }
+}

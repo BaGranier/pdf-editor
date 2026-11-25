@@ -1,3 +1,4 @@
+import { backendFetch } from "../api/backendFetch";
 export class PdfOpenCancelled extends Error {}
 export class PdfUnlockError extends Error {}
 
@@ -13,7 +14,7 @@ export async function unlockWorkingPdf(file: File, backendUrl: string,
     password = null;
     let response: Response;
     try {
-      response = await fetch(`${backendUrl}/pdf/unlock`, { method: "POST", cache: "no-store", body: form });
+      response = await backendFetch(`${backendUrl}/pdf/unlock`, { method: "POST", cache: "no-store", body: form });
     } catch {
       throw new PdfUnlockError("Impossible de contacter le moteur PDF local.");
     } finally { form.delete("password"); }

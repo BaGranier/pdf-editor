@@ -1,3 +1,4 @@
+import { backendFetch } from "../api/backendFetch";
 import type { PdfSearchHit } from "../pdf/search";
 import type { PdfEdit, PdfRect, RedactionEdit } from "./types";
 
@@ -6,7 +7,7 @@ export async function prepareSearchRedactions(file: File, backendUrl: string, hi
   const form = new FormData();
   form.append("file", file);
   form.append("selections", JSON.stringify({ matches: hits.map((hit) => ({ id: hit.id, page: hit.pageNumber, proof: hit.proof })) }));
-  const response = await fetch(`${backendUrl}/pdf/redaction/resolve`, { method: "POST", body: form, signal });
+  const response = await backendFetch(`${backendUrl}/pdf/redaction/resolve`, { method: "POST", body: form, signal });
   const body = await response.json() as { detail?: unknown; matches?: Array<{ id: string; page: number; rects: PdfRect[] }> };
   if (!response.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Géométrie de recherche non vérifiable. Aucune zone créée.");
   const expected = new Map(hits.map((hit) => [hit.id, hit.pageNumber]));

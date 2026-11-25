@@ -17,6 +17,7 @@ import json
 import shutil
 import subprocess
 import sys
+import sysconfig
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -116,6 +117,23 @@ def entries(value):
                 yield from entries(item)
 
 
+def copy_distribution_notices(dist: importlib.metadata.Distribution) -> list[dict]:
+    licenses = []
+    for file in dist.files or []:
+        if not any(word in file.name.upper() for word in ("LICENSE", "COPYING", "NOTICE")):
+            continue
+        source = dist.locate_file(file)
+        relative = Path(str(file))
+        # Keep relative paths: several wheels contain multiple LICENSEs.
+        if not source.is_file() or relative.is_absolute() or ".." in relative.parts:
+            continue
+        target = NOTICES / dist.metadata["Name"] / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(source.read_bytes())
+        licenses.append(record(target, NOTICES))
+    return licenses
+
+
 def frozen_packages() -> list[dict]:
     analysis = ast.literal_eval((BUILD / "Analysis-00.toc").read_text("utf-8"))
     sources = {Path(source).resolve() for _, source, _ in entries(analysis)}
@@ -128,22 +146,8 @@ def frozen_packages() -> list[dict]:
         ]
         if not matched:
             continue
-        licenses = []
         name = dist.metadata["Name"]
-        for file in dist.files or []:
-            if any(
-                word in file.name.upper() for word in ("LICENSE", "COPYING", "NOTICE")
-            ):
-                source = dist.locate_file(file)
-                if source.is_file():
-                    # Keep relative paths: several wheels contain multiple LICENSEs.
-                    relative = Path(str(file))
-                    if relative.is_absolute() or ".." in relative.parts:
-                        continue
-                    target = NOTICES / name / relative
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    target.write_bytes(source.read_bytes())
-                    licenses.append(record(target, NOTICES))
+        licenses = copy_distribution_notices(dist)
         packages.append(
             {
                 "name": name,
@@ -166,12 +170,22 @@ def collect_notices() -> list[dict]:
     NOTICES.mkdir(parents=True)
     packages = frozen_packages()
     python_license = Path(sys.base_prefix) / "LICENSE.txt"
-    if not python_license.is_file() and sys.platform == "win32":
+    if sys.platform == "linux":
+        python_license = Path(sysconfig.get_path("stdlib")) / "LICENSE.txt"
+    if not python_license.is_file() and sys.platform in {"win32", "linux"}:
         raise RuntimeError("The bundled Python runtime's LICENSE.txt is missing")
     if python_license.is_file():
         (NOTICES / "Python-LICENSE.txt").write_bytes(python_license.read_bytes())
     if sys.platform == "win32":
         collect_native_notices()
+    elif sys.platform == "linux":
+        # PyInstaller's bootloader is delivered even if Analysis does not
+        # detect modules from its distribution.
+        if not copy_distribution_notices(importlib.metadata.distribution("pyinstaller")):
+            raise RuntimeError("PyInstaller bootloader notices are missing")
+        for package in ("libgcc-s1", "libstdc++6"):
+            notice = Path("/usr/share/doc") / package / "copyright"
+            shutil.copyfile(notice, NOTICES / f"{package}-copyright")
     import pymupdf
 
     (NOTICES / "runtime-versions.json").write_text(

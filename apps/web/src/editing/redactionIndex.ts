@@ -1,3 +1,4 @@
+import { backendFetch } from "../api/backendFetch";
 import type { PdfEdit, PdfRect, RedactionEdit } from "./types";
 import { searchPdfPage, type PdfSearchHit, type PdfSearchOptions } from "../pdf/search";
 import { getCustomFont } from "../fonts/fontRegistry";
@@ -106,7 +107,7 @@ export async function loadRedactionIndex(
       fontResources: await Promise.all([...fonts].map(fontResource)),
     }));
   }
-  const response = await fetch(`${url}/pdf/redaction/index`, { method: "POST", body: form, signal });
+  const response = await backendFetch(`${url}/pdf/redaction/index`, { method: "POST", body: form, signal });
   if (!response.ok) {
     const error = await response.json() as { detail?: string };
     throw new Error(typeof error.detail === "string" ? error.detail : "Indexation du texte impossible.");

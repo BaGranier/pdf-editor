@@ -96,6 +96,13 @@ async def capture_process(
     *,
     timeout_seconds: int,
 ) -> tuple[int, bytes, bytes]:
+    # Frozen Linux workers re-enter this executable without spawning external
+    # tools. Keep them in the shell-managed group, including during shutdown.
+    managed_worker = (
+        sys.platform == "linux"
+        and getattr(sys, "frozen", False)
+        and command[0] == sys.executable
+    )
     with (
         tempfile.TemporaryFile() as stdout_file,
         tempfile.TemporaryFile() as stderr_file,
@@ -105,20 +112,20 @@ async def capture_process(
             stdout=stdout_file,
             stderr=stderr_file,
             shell=False,
-            start_new_session=os.name == "posix",
+            start_new_session=os.name == "posix" and not managed_worker,
             creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
         )
         deadline = time.monotonic() + timeout_seconds
         try:
             while process.poll() is None:
                 if time.monotonic() >= deadline:
-                    _kill_process_group(process)
+                    _kill_process(process, managed_worker=managed_worker)
                     while process.poll() is None:
                         await asyncio.sleep(0)
                     raise TimeoutError
                 await asyncio.sleep(0.05)
         except asyncio.CancelledError:
-            _kill_process_group(process)
+            _kill_process(process, managed_worker=managed_worker)
             while process.poll() is None:
                 await asyncio.sleep(0)
             raise
@@ -130,11 +137,13 @@ async def capture_process(
         )
 
 
-def _kill_process_group(process: subprocess.Popen[bytes]) -> None:
+def _kill_process(
+    process: subprocess.Popen[bytes], *, managed_worker: bool
+) -> None:
     if process.poll() is not None:
         return
 
-    if os.name == "posix":
+    if os.name == "posix" and not managed_worker:
         try:
             os.killpg(process.pid, signal.SIGKILL)
             return

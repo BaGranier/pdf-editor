@@ -2415,6 +2415,7 @@ dependencies = [
 name = "pdf-studio-local"
 version = "0.2.0"
 dependencies = [
+ "libc",
  "percent-encoding",
  "rfd",
  "serde",

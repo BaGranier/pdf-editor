@@ -35,6 +35,9 @@ Fixtures, navigateurs et tests : [QA_AUTOMATION.md](../qa/QA_AUTOMATION.md).
 Les données privées restent sous `data/input`, les résultats sous `data/output` ;
 les deux sont ignorés. Les fixtures versionnées sont exclusivement synthétiques.
 
+Sur Ubuntu 22.04 amd64, le [guide Linux](LINUX_DESKTOP.md) décrit le build
+natif du DEB et la recette depuis le paquet installé.
+
 ## API et composition PDF
 
 Les clients typés se trouvent dans `apps/web/src/api`, `saving`, `pdf`, `ocr` et

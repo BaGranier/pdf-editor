@@ -6,6 +6,7 @@ import {
   isDesktopRuntime,
   restartDesktopBackend,
 } from "./backend";
+import { backendFetch } from "./backendFetch";
 
 const { invokeMock } = vi.hoisted(() => ({
   invokeMock: vi.fn(),
@@ -32,6 +33,26 @@ describe("backend URL resolution", () => {
     expect(
       isDesktopRuntime({ __TAURI_INTERNALS__: { invoke: () => undefined } } as unknown as Window),
     ).toBe(true);
+  });
+
+  it("sends a desktop token only to the current backend and rejects redirects", async () => {
+    const baseUrl = "http://127.0.0.1:43127";
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response());
+    try {
+      invokeMock.mockResolvedValue({ state: "ready", baseUrl, token: "session-token" });
+      await getDesktopBackendStatus();
+      await backendFetch(`${baseUrl}/ocr`, { method: "POST" });
+      const request = fetchMock.mock.calls[0][1];
+      expect(new Headers(request?.headers).get("Authorization")).toBe("Bearer session-token");
+      expect(request?.redirect).toBe("error");
+
+      await backendFetch("http://127.0.0.1:43128/ocr");
+      expect(fetchMock.mock.calls[1][1]).toBeUndefined();
+    } finally {
+      invokeMock.mockResolvedValue({ state: "error", baseUrl: null });
+      await getDesktopBackendStatus();
+      fetchMock.mockRestore();
+    }
   });
 
   it("uses the named Tauri invoke export for desktop commands", async () => {

@@ -111,13 +111,84 @@ def test_desktop_server_uses_configured_port_and_stops_cleanly(
         for directory in ("data", "logs", "temp", "cache"):
             assert (tmp_path / directory).is_dir()
         assert (tmp_path / "logs" / desktop_server.LOG_FILE_NAME).is_file()
-        assert not (Path(__file__).resolve().parents[3] / "data" / "output" / "desktop-test.pdf").exists()
+        assert not (
+            Path(__file__).resolve().parents[3] / "data" / "output" / "desktop-test.pdf"
+        ).exists()
     finally:
         process.terminate()
         stdout, stderr = process.communicate(timeout=10)
 
     # Windows terminate() calls TerminateProcess, not a catchable SIGTERM.
-    assert process.returncode == (1 if os.name == "nt" else 0), f"stdout={stdout}\nstderr={stderr}"
+    assert process.returncode == (
+        1 if os.name == "nt" else 0
+    ), f"stdout={stdout}\nstderr={stderr}"
     with socket.socket() as probe:
         assert probe.connect_ex((desktop_server.DESKTOP_HOST, port)) != 0
     assert f"http://127.0.0.1:{port}/health" in stdout
+
+
+@pytest.mark.desktop_network
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux control pipe")
+def test_desktop_session_requires_token_and_trusted_origin(tmp_path: Path) -> None:
+    ready = tmp_path / ".ready"
+    token = "a" * 64
+    process = subprocess.Popen(
+        _server_command(tmp_path, 0),
+        env={
+            **os.environ,
+            "PDF_ENGINE_DESKTOP_TOKEN": token,
+            "PDF_ENGINE_DESKTOP_READY_FILE": str(ready),
+            "PDF_ENGINE_DESKTOP_CONTROL_PIPE": "1",
+        },
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        deadline = time.monotonic() + 10
+        while (
+            not ready.exists()
+            and process.poll() is None
+            and time.monotonic() < deadline
+        ):
+            time.sleep(0.05)
+        port = int(ready.read_text())
+        url = f"http://127.0.0.1:{port}/health"
+        authorization = {"Authorization": f"Bearer {token}"}
+        origin = "tauri://localhost"
+
+        for headers in ({}, {**authorization, "Origin": "https://example.org"}):
+            with pytest.raises(urllib.error.HTTPError) as denied:
+                urllib.request.urlopen(
+                    urllib.request.Request(url, headers=headers), timeout=2
+                )
+            assert denied.value.code == 403
+
+        preflight = urllib.request.Request(
+            url,
+            method="OPTIONS",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "authorization",
+            },
+        )
+        with urllib.request.urlopen(preflight, timeout=2) as response:
+            assert response.headers["Access-Control-Allow-Origin"] == origin
+
+        request = urllib.request.Request(
+            url, headers={**authorization, "Origin": origin}
+        )
+        with urllib.request.urlopen(request, timeout=2) as response:
+            assert json.loads(response.read()) == {"status": "ok"}
+        assert process.stdin is not None
+        process.stdin.close()
+        process.stdin = None
+        assert process.wait(timeout=5) == 0
+        with socket.socket() as probe:
+            assert probe.connect_ex((desktop_server.DESKTOP_HOST, port)) != 0
+    finally:
+        if process.poll() is None:
+            process.terminate()
+        process.communicate(timeout=10)

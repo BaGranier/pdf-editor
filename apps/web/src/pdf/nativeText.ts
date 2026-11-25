@@ -1,3 +1,4 @@
+import { backendFetch } from "../api/backendFetch";
 import type { NativeTextEdit, NativeTextSource, PdfRect } from "../editing/types";
 
 export type NativeTextSpan = NativeTextSource & {
@@ -32,7 +33,7 @@ export function loadNativeTextPage(
   const form = new FormData();
   form.append("file", file, file.name);
   form.append("pageIndex", String(pageNumber - 1));
-  return fetch(`${backendUrl}/pdf/native-text`, { method: "POST", body: form, signal }).then(async (response) => {
+  return backendFetch(`${backendUrl}/pdf/native-text`, { method: "POST", body: form, signal }).then(async (response) => {
     if (!response.ok) {
       let detail = "Le texte natif de la page n'a pas pu être analysé.";
       try { detail = ((await response.json()) as { detail?: string }).detail ?? detail; } catch { /* non-JSON response */ }
@@ -53,7 +54,7 @@ export async function renderNativeTextPreview(
   const form = new FormData();
   form.append("file", file, file.name);
   form.append("plan", JSON.stringify({ pageIndex: pageNumber - 1, edits, rotation, fontResources }));
-  const response = await fetch(`${backendUrl}/pdf/native-text/preview`, { method: "POST", body: form });
+  const response = await backendFetch(`${backendUrl}/pdf/native-text/preview`, { method: "POST", body: form });
   if (!response.ok) {
     let detail = "L'aperçu du remplacement n'a pas pu être rendu.";
     try { detail = ((await response.json()) as { detail?: string }).detail ?? detail; } catch { /* non-JSON response */ }
@@ -116,7 +117,7 @@ export async function validateNativeTextFont(
   const form = new FormData();
   form.append("file", file, file.name);
   form.append("plan", JSON.stringify({ pageIndex: pageNumber - 1, edit, fontResources }));
-  const response = await fetch(`${backendUrl}/pdf/native-text/font-validation`, { method: "POST", body: form });
+  const response = await backendFetch(`${backendUrl}/pdf/native-text/font-validation`, { method: "POST", body: form });
   if (response.ok) {
     return edit.fontFallbackReason ? { status: "fallback", message: edit.fontFallbackReason } : { status: "ok" };
   }

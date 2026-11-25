@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
+import hmac
 import logging
 import os
 import shutil
@@ -14,6 +16,9 @@ from types import FrameType
 from typing import Sequence
 
 import uvicorn
+from starlette.datastructures import Headers
+from starlette.responses import JSONResponse
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 DESKTOP_HOST = "127.0.0.1"
 DEFAULT_PORT = 0
@@ -44,13 +49,29 @@ class DesktopServerOptions:
 
 
 class DesktopUvicornServer(uvicorn.Server):
-    def __init__(self, config: uvicorn.Config, readiness_url: str) -> None:
+    def __init__(self, config: uvicorn.Config, readiness_url: str, port: int) -> None:
         super().__init__(config)
         self.readiness_url = readiness_url
+        self.port = port
 
     async def startup(self, sockets: list[socket.socket] | None = None) -> None:
         await super().startup(sockets=sockets)
         if self.started:
+            if os.environ.get("PDF_ENGINE_DESKTOP_CONTROL_PIPE") == "1":
+                loop = asyncio.get_running_loop()
+                control = sys.stdin.fileno()
+
+                def stop_on_eof() -> None:
+                    if not os.read(control, 1):
+                        loop.remove_reader(control)
+                        self.should_exit = True
+
+                loop.add_reader(control, stop_on_eof)
+            if ready_file := os.environ.get("PDF_ENGINE_DESKTOP_READY_FILE"):
+                ready = Path(ready_file)
+                pending = ready.with_suffix(".pending")
+                pending.write_text(str(self.port), encoding="ascii")
+                pending.replace(ready)
             print(f"PDF_ENGINE_READY {self.readiness_url}", flush=True)
             logging.getLogger(__name__).info("Desktop PDF engine health endpoint ready")
 
@@ -61,6 +82,33 @@ class DesktopUvicornServer(uvicorn.Server):
         # Tauri owns this child process, so completing shutdown with code 0 is
         # the useful lifecycle contract here.
         self._captured_signals.clear()
+
+
+class DesktopSession:
+    def __init__(self, app: ASGIApp, token: str) -> None:
+        self.app = app
+        self.authorization = f"Bearer {token}".encode("ascii")
+        self.origins = {"tauri://localhost", "http://tauri.localhost"}
+        if not getattr(sys, "frozen", False):
+            self.origins.add("http://127.0.0.1:5173")
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http":
+            headers = Headers(scope=scope)
+            origin = headers.get("origin")
+            is_preflight = scope["method"] == "OPTIONS" and origin in self.origins
+            authorized = hmac.compare_digest(
+                headers.get("authorization", "").encode("latin-1"),
+                self.authorization,
+            )
+            if (origin is not None and origin not in self.origins) or not (
+                authorized or is_preflight
+            ):
+                await JSONResponse({"detail": "Unauthorized"}, status_code=403)(
+                    scope, receive, send
+                )
+                return
+        await self.app(scope, receive, send)
 
 
 def _path_argument(value: str) -> Path:
@@ -171,17 +219,21 @@ def run_server(options: DesktopServerOptions) -> int:
 
     from app.main import app
 
+    token = os.environ.get("PDF_ENGINE_DESKTOP_TOKEN")
+    asgi_app = DesktopSession(app, token) if token else app
     config = uvicorn.Config(
-        app,
+        asgi_app,
         host=options.host,
         port=actual_port,
         log_level="info",
         log_config=None,
         access_log=False,
         reload=False,
+        ws="none" if token else "auto",
+        timeout_graceful_shutdown=2 if token else None,
     )
     readiness_url = f"http://{options.host}:{actual_port}/health"
-    server = DesktopUvicornServer(config, readiness_url)
+    server = DesktopUvicornServer(config, readiness_url, actual_port)
     logging.getLogger(__name__).info(
         "Starting desktop PDF engine host=%s port=%s log=%s",
         options.host,
