@@ -102,8 +102,8 @@ l’impression intégrée restent expérimentales.
 - Ubuntu 24.04 amd64 minimal a résolu, installé et désinstallé le DEB via APT.
   La qualification graphique 24.04 et le bureau GNOME natif restent à faire.
 - L’AppImage finale a démarré par montage FUSE sur la VM Ubuntu 22.04 avec
-  un profil et un serveur Xvfb isolés. Ouverture d’un PDF et fermeture du
-  moteur vérifiées.
+  un profil et un serveur Xvfb isolés. Ouverture, recherche, ajout de texte,
+  enregistrement d’une copie vérifiée et fermeture du moteur ont réussi.
 
 ## Refaire la recette
 
