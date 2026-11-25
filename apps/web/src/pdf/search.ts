@@ -13,7 +13,11 @@ export type PdfSearchHit = {
 export type PdfSearchProgress = { pagesScanned: number; totalPages: number; hits: PdfSearchHit[] };
 export type PdfSearchOptions = { caseSensitive?: boolean; wholeWord?: boolean; pageNumber?: number; geometryProof?: boolean };
 type TextItemLike = { str: string; hasEOL?: boolean };
-type SearchablePdfPage = { getTextContent: () => Promise<{ items: unknown[] }> };
+type TextChunk = { items: unknown[] };
+type SearchablePdfPage = {
+  getTextContent: () => Promise<TextChunk>;
+  streamTextContent?: () => ReadableStream<TextChunk>;
+};
 export type SearchablePdfDocument = { numPages: number; getPage: (pageNumber: number) => Promise<SearchablePdfPage> };
 function isTextItem(value: unknown): value is TextItemLike { return typeof value === "object" && value !== null && typeof (value as Partial<TextItemLike>).str === "string"; }
 function abortIfNeeded(signal?: AbortSignal) { if (signal?.aborted) throw new DOMException("Recherche annulée.", "AbortError"); }
@@ -21,16 +25,34 @@ const canonical = (value: string) => value.normalize("NFC").replace(/\s/gu, "");
 const normalize = (value: string, sensitive: boolean) => sensitive ? value.normalize("NFC") : value.normalize("NFC").toLocaleLowerCase();
 const word = (value: string) => /[\p{L}\p{N}_]/u.test(value);
 
+async function readTextItems(page: SearchablePdfPage): Promise<unknown[]> {
+  if (!page.streamTextContent) return (await page.getTextContent()).items;
+
+  // PDF.js getTextContent uses async iteration on ReadableStream, which
+  // WebKitGTK on Ubuntu 22.04 lacks. Its stream reader is available there.
+  const reader = page.streamTextContent().getReader();
+  const items: unknown[] = [];
+  try {
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) return items;
+      items.push(...chunk.value.items);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 /** One matcher for Ctrl+F and preparation of secure redactions. Geometry is NEVER inferred from DOM highlights. */
 export async function searchPdfPage(page: SearchablePdfPage, pageNumber: number, query: string, signal?: AbortSignal, options: PdfSearchOptions = {}): Promise<PdfSearchHit[]> {
   abortIfNeeded(signal);
   const needle = normalize(query.trim(), Boolean(options.caseSensitive)).replace(/\s+/gu, " ");
   if (!needle) return [];
-  const content = await page.getTextContent();
+  const items = await readTextItems(page);
   abortIfNeeded(signal);
   let raw = "", normalized = "";
   const starts: number[] = [], ends: number[] = [];
-  for (const item of content.items.filter(isTextItem)) {
+  for (const item of items.filter(isTextItem)) {
     const base = raw.length;
     raw += item.str;
     for (const cluster of item.str.matchAll(/\P{M}\p{M}*|\p{M}+/gu)) {

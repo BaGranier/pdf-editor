@@ -1,3 +1,4 @@
+import { backendFetch } from "../api/backendFetch";
 import type { PdfCommentEdit, PdfCommentType, PdfRect } from "../editing/types";
 
 type AnnotationPayload = {
@@ -18,7 +19,7 @@ export async function loadPdfComments(backendUrl: string, file: File): Promise<P
   const formData = new FormData();
   formData.append("file", file, file.name);
   try {
-    const response = await fetch(`${backendUrl}/pdf/annotations`, { method: "POST", body: formData });
+    const response = await backendFetch(`${backendUrl}/pdf/annotations`, { method: "POST", body: formData });
     if (!response.ok || typeof response.json !== "function") return [];
     const body = await response.json() as { annotations?: AnnotationPayload[] };
     return (body.annotations ?? [])

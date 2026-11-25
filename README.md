@@ -78,6 +78,8 @@ locaux de ports. Le serveur desktop reste exclusivement sur loopback.
 Pour Tauri, installer aussi les dépendances natives de [DESKTOP.md](docs/architecture/DESKTOP.md),
 puis lancer `npm ci` et `npm run desktop:dev` depuis `apps/desktop`.
 
+**Ubuntu 22.04 amd64**. Suivre le [guide de build et d’installation Linux](docs/getting-started/LINUX_DESKTOP.md).
+
 ## Vérifier
 
 Les commandes de test, les fixtures synthétiques et les critères de réussite

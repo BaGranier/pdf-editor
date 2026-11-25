@@ -21,6 +21,23 @@ describe("PDF text search", () => {
     expect(hits[0].context).toContain("Montparnasse");
   });
 
+  it("reads PDF.js text chunks without requiring a stream async iterator", async () => {
+    const getTextContent = vi.fn().mockRejectedValue(new Error("Stream iterator unavailable"));
+    const page = {
+      getTextContent,
+      streamTextContent: () => new ReadableStream({
+        start(controller) {
+          controller.enqueue({ items: [{ str: "Montant", hasEOL: true }] });
+          controller.enqueue({ items: [{ str: "total" }] });
+          controller.close();
+        },
+      }),
+    };
+
+    expect(await searchPdfPage(page, 1, "Montant total")).toHaveLength(1);
+    expect(getTextContent).not.toHaveBeenCalled();
+  });
+
   it("scans sequentially, reports partial results and is case-insensitive Unicode", async () => {
     const first = pageWithText([{ str: "Été à Paris" }]);
     const second = pageWithText([{ str: "PARIS le soir" }]);

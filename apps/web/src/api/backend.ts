@@ -1,10 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
+import { setDesktopBackendSession } from "./backendFetch";
 
 export const DEFAULT_WEB_BACKEND_BASE_URL = "http://localhost:8000";
 
 export type DesktopBackendStatus = {
   state: "starting" | "ready" | "error";
   baseUrl: string | null;
+  token?: string;
   logPath: string;
   message: string | null;
 };
@@ -27,10 +29,9 @@ function validateDesktopStatus(value: DesktopBackendStatus): DesktopBackendStatu
   if (value.state === "ready" && !value.baseUrl) {
     throw new Error("Le moteur PDF local n'a fourni aucune adresse.");
   }
-  return {
-    ...value,
-    baseUrl: value.baseUrl?.replace(/\/$/, "") ?? null,
-  };
+  const baseUrl = value.baseUrl?.replace(/\/$/, "") ?? null;
+  setDesktopBackendSession(baseUrl, value.token);
+  return { ...value, baseUrl };
 }
 
 export async function getDesktopBackendStatus(): Promise<DesktopBackendStatus> {

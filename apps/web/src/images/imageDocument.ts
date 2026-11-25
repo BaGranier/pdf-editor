@@ -1,3 +1,4 @@
+import { backendFetch } from "../api/backendFetch";
 import { rasterDimensions, validateImageDimensions, MAX_IMAGE_BYTES } from "./imagePolicy";
 import { jpegOrientation } from "./jpegOrientation";
 
@@ -131,7 +132,7 @@ export async function createImagePdf(backendUrl: string, sources: ImageSource[],
   }
   form.append("options", JSON.stringify(layout));
   let response: Response;
-  try { response = await fetch(`${backendUrl}/images/pdf`, { method: "POST", body: form, signal }); }
+  try { response = await backendFetch(`${backendUrl}/images/pdf`, { method: "POST", body: form, signal }); }
   catch (error) { if (signal?.aborted) throw error; throw new Error("Le moteur PDF local est indisponible pour convertir l’image."); }
   if (!response.ok) {
     const detail = await response.json().catch(() => null) as { detail?: unknown } | null;

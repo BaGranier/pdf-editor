@@ -12,6 +12,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+import zipfile
 from pathlib import Path
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
@@ -20,16 +21,21 @@ BUILD_ROOT = BACKEND_ROOT / "build" / "desktop-sidecar"
 EXECUTABLE_NAME = "pdf-engine.exe" if os.name == "nt" else "pdf-engine"
 
 
+def uv_run() -> list[str]:
+    command = ["uv", "run"]
+    if sys.platform == "linux":
+        command.extend(["--locked", "--python", "3.11.16",
+                        "--with", "pyinstaller-hooks-contrib==2026.10"])
+    return [*command, "--with", "pyinstaller==6.16.0"]
+
+
 def build() -> Path:
     import importlib
 
     resources = importlib.import_module("scripts.prepare-ocr-resources").prepare()
     importlib.import_module("scripts.audit-ocr-licenses").main()
     command = [
-        "uv",
-        "run",
-        "--with",
-        "pyinstaller==6.16.0",
+        *uv_run(),
         "python",
         "-m",
         "PyInstaller",
@@ -43,10 +49,7 @@ def build() -> Path:
     ]
     if os.name != "nt":
         command = [
-            "uv",
-            "run",
-            "--with",
-            "pyinstaller==6.16.0",
+            *uv_run(),
             "python",
             "-m",
             "PyInstaller",
@@ -59,6 +62,8 @@ def build() -> Path:
             str(BACKEND_ROOT),
             "--collect-submodules",
             "app",
+            "--collect-all",
+            "docx",
             "--add-data",
             f"{resources}{os.pathsep}ocr",
             "--add-data",
@@ -99,10 +104,7 @@ def build() -> Path:
     # modules (e.g. setuptools) absent from the application's normal venv.
     subprocess.run(
         [
-            "uv",
-            "run",
-            "--with",
-            "pyinstaller==6.16.0",
+            *uv_run(),
             "python",
             str(REPOSITORY_ROOT / "scripts/release-inventory.py"),
             "--collect-notices",
@@ -234,6 +236,40 @@ def verify_health(executable: Path) -> None:
                     time.sleep(0.1)
 
 
+def verify_linux_docx(executable: Path) -> None:
+    fixture = REPOSITORY_ROOT / "apps/web/e2e/fixtures/pdf-native-text.pdf"
+    with tempfile.TemporaryDirectory(prefix="pdf-engine-docx-check-") as directory:
+        workspace = Path(directory)
+        manifest = workspace / "manifest.json"
+        subprocess.run(
+            [
+                str(executable),
+                "--conversion-worker",
+                "--input",
+                str(fixture),
+                "--output-directory",
+                directory,
+                "--target-format",
+                "docx",
+                "--docx-mode",
+                "editable",
+                "--dpi",
+                "150",
+                "--quality",
+                "85",
+                "--manifest",
+                str(manifest),
+            ],
+            cwd=workspace,
+            check=True,
+            timeout=45,
+        )
+        artifact = Path(json.loads(manifest.read_text(encoding="utf-8"))["path"])
+        with zipfile.ZipFile(artifact) as document:
+            if b"Montant total" not in document.read("word/document.xml"):
+                raise RuntimeError("Le DOCX de vérification a perdu le texte de la source.")
+
+
 def main() -> int:
     if shutil.which("uv") is None:
         print("uv est requis pour construire le sidecar.", file=sys.stderr)
@@ -241,6 +277,8 @@ def main() -> int:
     try:
         executable = build()
         verify_health(executable)
+        if sys.platform == "linux":
+            verify_linux_docx(executable)
         subprocess.run(
             [
                 sys.executable,

@@ -44,6 +44,26 @@ Si le programme d’installation refuse de remplacer la même version, désinsta
 l’application puis réinstaller le package expérimental en conservant le dossier
 de données locales. La recette doit vérifier ce parcours sur le profil cible.
 
+## Distribution Linux
+
+Le [guide Ubuntu](../getting-started/LINUX_DESKTOP.md) couvre les prérequis, la
+commande de build, l’installation et la recette. La configuration
+`tauri.package-linux.conf.json` donne au menu le nom « PDF Editor » et
+déclare le sidecar empaqueté avec le suffixe de la cible Rust. Le shell Linux
+résout le binaire depuis le dossier de son propre exécutable afin de pouvoir
+créer et arrêter son groupe de processus. Les permissions IPC sont communes
+aux deux plateformes.
+
+Sous Linux, le moteur lie un port attribué par le noyau sur `127.0.0.1` et
+publie sa disponibilité via un fichier privé du cache XDG. Le shell vérifie
+`/health` avec le jeton aléatoire de la session puis transmet l’adresse et le
+jeton au frontend via Tauri. Le moteur valide aussi l’origine des requêtes
+issues de la WebView et applique CORS aux prérequêtes. Les données et journaux
+vont dans les répertoires utilisateur résolus par Tauri. À la fermeture, le
+shell ferme le canal de contrôle, attend le sidecar et libère son dossier
+temporaire. Un arrêt forcé cible uniquement le groupe du moteur si celui-ci
+ne répond plus.
+
 ## Architecture retenue
 
 L’intégration native vit dans `apps/desktop`, tandis que `apps/web` reste le
@@ -441,9 +461,10 @@ Les chemins/identifiants natifs ne sont pas restaurés par IndexedDB ; les docum
 ouverts nativement restent limités à la session.
 
 Le manifeste déclare l'association `.pdf` et les arguments PDF sont consommés
-après disponibilité du backend. Le double-clic/« Ouvrir avec » installé reste à
-qualifier. Aucun routage single-instance : un second lancement crée une autre
-instance. Dans le navigateur, sauvegarde et conversion restent des téléchargements.
+après disponibilité du backend. Le plugin single-instance transmet les arguments
+à la fenêtre existante. Le double-clic/« Ouvrir avec » dépend de l’association
+de fichiers installée. Dans le navigateur, sauvegarde et conversion restent
+des téléchargements.
 
 ## Build et OCR embarqué
 

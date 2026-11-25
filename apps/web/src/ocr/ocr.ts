@@ -1,3 +1,4 @@
+import { backendFetch } from "../api/backendFetch";
 export type OcrLanguages = "fra" | "eng" | "fra+eng";
 
 export type OcrOptions = {
@@ -158,7 +159,7 @@ export async function requestOcrPdf(
   let response: Response;
 
   try {
-    response = await fetch(`${backendUrl.replace(/\/$/, "")}/ocr`, {
+    response = await backendFetch(`${backendUrl.replace(/\/$/, "")}/ocr`, {
       method: "POST",
       body: formData,
     });

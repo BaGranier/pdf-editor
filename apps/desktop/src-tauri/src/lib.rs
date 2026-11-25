@@ -1,35 +1,41 @@
 use serde::Serialize;
 mod desktop_open;
+#[cfg(target_os = "linux")]
+mod linux_backend;
 mod window_geometry;
 #[cfg(windows)]
 mod windows_job;
 #[cfg(windows)]
 mod windows_temp;
-#[cfg(debug_assertions)]
+#[cfg(all(debug_assertions, not(target_os = "linux")))]
 use std::fs::File;
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
-use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
+#[cfg(not(target_os = "linux"))]
+use std::net::TcpListener;
+use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
-#[cfg(any(debug_assertions, windows))]
+#[cfg(any(debug_assertions, target_os = "linux"))]
+use std::process::Child;
+#[cfg(all(any(debug_assertions, windows), not(target_os = "linux")))]
 use std::process::Command as StdCommand;
-#[cfg(debug_assertions)]
-use std::process::{Child, Stdio};
+#[cfg(all(debug_assertions, not(target_os = "linux")))]
+use std::process::Stdio;
 use std::sync::{
-    atomic::{AtomicU64, Ordering},
+    atomic::{AtomicBool, AtomicU64, Ordering},
     Mutex,
 };
 use std::thread;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, State};
-#[cfg(not(debug_assertions))]
+#[cfg(all(not(debug_assertions), not(target_os = "linux")))]
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
 
 const BACKEND_HOST: &str = "127.0.0.1";
-#[cfg(not(debug_assertions))]
+#[cfg(all(not(debug_assertions), not(target_os = "linux")))]
 const BACKEND_SIDECAR_NAME: &str = "pdf-engine";
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(20);
 const HEALTH_RETRY_DELAY: Duration = Duration::from_millis(100);
@@ -228,6 +234,8 @@ fn write_pdf_atomically(path: &Path, content: &[u8]) -> Result<(), String> {
 struct BackendStatus {
     state: &'static str,
     base_url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    token: Option<String>,
     log_path: String,
     message: Option<String>,
 }
@@ -237,15 +245,17 @@ impl BackendStatus {
         Self {
             state: "starting",
             base_url: None,
+            token: None,
             log_path: log_path.to_string_lossy().into_owned(),
             message: None,
         }
     }
 
-    fn ready(base_url: String, log_path: &Path) -> Self {
+    fn ready(base_url: String, token: Option<String>, log_path: &Path) -> Self {
         Self {
             state: "ready",
             base_url: Some(base_url),
+            token,
             log_path: log_path.to_string_lossy().into_owned(),
             message: None,
         }
@@ -255,6 +265,7 @@ impl BackendStatus {
         Self {
             state: "error",
             base_url: None,
+            token: None,
             log_path: log_path.to_string_lossy().into_owned(),
             message: Some(message.into()),
         }
@@ -276,7 +287,11 @@ impl BackendPaths {
             windows_temp::cleanup(root);
         }
         for path in [&self.data, &self.logs, &self.temp, &self.cache] {
-            fs::create_dir_all(path).map_err(|error| {
+            #[cfg(target_os = "linux")]
+            let created = linux_backend::create_private_dir(path);
+            #[cfg(not(target_os = "linux"))]
+            let created = fs::create_dir_all(path);
+            created.map_err(|error| {
                 format!("Impossible de créer un répertoire applicatif: {error}")
             })?;
         }
@@ -288,6 +303,10 @@ impl BackendPaths {
     }
 
     fn arguments(&self, port: u16) -> Vec<String> {
+        #[cfg(target_os = "linux")]
+        let work_dir = self.temp.join("work");
+        #[cfg(not(target_os = "linux"))]
+        let work_dir = &self.temp;
         vec![
             "--host".into(),
             BACKEND_HOST.into(),
@@ -298,7 +317,7 @@ impl BackendPaths {
             "--log-dir".into(),
             self.logs.to_string_lossy().into_owned(),
             "--temp-dir".into(),
-            self.temp.to_string_lossy().into_owned(),
+            work_dir.to_string_lossy().into_owned(),
             "--cache-dir".into(),
             self.cache.to_string_lossy().into_owned(),
         ]
@@ -306,9 +325,11 @@ impl BackendPaths {
 }
 
 enum ManagedBackendChild {
-    #[cfg(not(debug_assertions))]
+    #[cfg(target_os = "linux")]
+    Linux(Child),
+    #[cfg(all(not(debug_assertions), not(target_os = "linux")))]
     Sidecar(CommandChild),
-    #[cfg(debug_assertions)]
+    #[cfg(all(debug_assertions, not(target_os = "linux")))]
     Development(Child),
 }
 
@@ -317,7 +338,7 @@ impl ManagedBackendChild {
         #[cfg(windows)]
         {
             let pid = match &self {
-                #[cfg(not(debug_assertions))]
+                #[cfg(all(not(debug_assertions), not(target_os = "linux")))]
                 Self::Sidecar(child) => child.pid(),
                 #[cfg(debug_assertions)]
                 Self::Development(child) => child.id(),
@@ -338,11 +359,13 @@ impl ManagedBackendChild {
             }
         }
         match self {
-            #[cfg(not(debug_assertions))]
+            #[cfg(target_os = "linux")]
+            Self::Linux(child) => linux_backend::stop(child),
+            #[cfg(all(not(debug_assertions), not(target_os = "linux")))]
             Self::Sidecar(child) => {
                 let _ = child.kill();
             }
-            #[cfg(debug_assertions)]
+            #[cfg(all(debug_assertions, not(target_os = "linux")))]
             Self::Development(mut child) => {
                 let _ = child.kill();
                 let _ = child.wait();
@@ -356,6 +379,8 @@ struct BackendRuntime {
     #[cfg(windows)]
     job: Mutex<Option<windows_job::BackendJob>>,
     status: Mutex<BackendStatus>,
+    lifecycle: Mutex<()>,
+    exiting: AtomicBool,
     paths: BackendPaths,
 }
 
@@ -367,6 +392,8 @@ impl BackendRuntime {
             #[cfg(windows)]
             job: Mutex::new(None),
             status: Mutex::new(BackendStatus::starting(&log_path)),
+            lifecycle: Mutex::new(()),
+            exiting: AtomicBool::new(false),
             paths,
         }
     }
@@ -402,7 +429,7 @@ impl BackendRuntime {
                 .base_url
                 .as_deref()
                 .and_then(port_from_base_url)
-                .is_none_or(|port| !health_is_ready(port))
+                .is_none_or(|port| !health_is_ready(port, status.token.as_deref()))
         {
             return BackendStatus::error(
                 "Le moteur PDF local ne répond plus. Relancez-le pour continuer.",
@@ -433,6 +460,7 @@ fn append_log(log_path: &Path, message: &str) {
     }
 }
 
+#[cfg(not(target_os = "linux"))]
 fn choose_local_port() -> Result<u16, String> {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
         .map_err(|error| format!("Impossible de réserver un port local: {error}"))?;
@@ -442,16 +470,19 @@ fn choose_local_port() -> Result<u16, String> {
         .map_err(|error| format!("Impossible de lire le port local: {error}"))
 }
 
-fn health_is_ready(port: u16) -> bool {
+fn health_is_ready(port: u16, token: Option<&str>) -> bool {
     let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
     let Ok(mut stream) = TcpStream::connect_timeout(&address, Duration::from_millis(300)) else {
         return false;
     };
     let _ = stream.set_read_timeout(Some(Duration::from_millis(500)));
-    if stream
-        .write_all(b"GET /health HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
-        .is_err()
-    {
+    let mut request =
+        String::from("GET /health HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n");
+    if let Some(token) = token {
+        request.push_str(&format!("Authorization: Bearer {token}\r\n"));
+    }
+    request.push_str("\r\n");
+    if stream.write_all(request.as_bytes()).is_err() {
         return false;
     }
     let mut response = String::new();
@@ -466,18 +497,34 @@ fn port_from_base_url(base_url: &str) -> Option<u16> {
         .and_then(|(_, port)| port.parse::<u16>().ok())
 }
 
-fn wait_for_health(port: u16) -> bool {
+fn wait_for_health(runtime: &BackendRuntime, port: u16, token: Option<&str>) -> Option<u16> {
+    #[cfg(target_os = "linux")]
+    let readiness_file = runtime.paths.temp.join(".ready");
     let deadline = Instant::now() + STARTUP_TIMEOUT;
-    while Instant::now() < deadline {
-        if health_is_ready(port) {
-            return true;
+    while Instant::now() < deadline && !runtime.exiting.load(Ordering::Acquire) {
+        let candidate = if port != 0 {
+            Some(port)
+        } else {
+            #[cfg(target_os = "linux")]
+            {
+                fs::read_to_string(&readiness_file)
+                    .ok()
+                    .and_then(|value| value.parse::<u16>().ok())
+            }
+            #[cfg(not(target_os = "linux"))]
+            None
+        };
+        if let Some(port) = candidate {
+            if health_is_ready(port, token) {
+                return Some(port);
+            }
         }
         thread::sleep(HEALTH_RETRY_DELAY);
     }
-    false
+    None
 }
 
-#[cfg(not(debug_assertions))]
+#[cfg(all(not(debug_assertions), not(target_os = "linux")))]
 fn spawn_sidecar(
     app: &AppHandle,
     arguments: &[String],
@@ -513,7 +560,7 @@ fn spawn_sidecar(
     Ok(ManagedBackendChild::Sidecar(child))
 }
 
-#[cfg(debug_assertions)]
+#[cfg(all(debug_assertions, not(target_os = "linux")))]
 fn spawn_development_backend(
     arguments: &[String],
     log_path: &Path,
@@ -550,19 +597,39 @@ fn spawn_development_backend(
 
 fn launch_backend(_app: &AppHandle, runtime: &BackendRuntime) -> BackendStatus {
     let log_path = runtime.paths.log_file();
+    if runtime.exiting.load(Ordering::Acquire) {
+        return BackendStatus::starting(&log_path);
+    }
     if let Err(error) = runtime.paths.create() {
         return BackendStatus::error(error, &log_path);
     }
     append_log(&log_path, "Starting desktop PDF engine");
 
+    #[cfg(target_os = "linux")]
+    let (port, token) = match linux_backend::session_token() {
+        Ok(token) => (0, Some(token)),
+        Err(error) => return BackendStatus::error(error.to_string(), &log_path),
+    };
+    #[cfg(not(target_os = "linux"))]
+    let token = None;
+    #[cfg(not(target_os = "linux"))]
     let port = match choose_local_port() {
         Ok(port) => port,
         Err(error) => return BackendStatus::error(error, &log_path),
     };
     let arguments = runtime.paths.arguments(port);
-    #[cfg(debug_assertions)]
+    #[cfg(target_os = "linux")]
+    let child = linux_backend::spawn(
+        &arguments,
+        &runtime.paths.temp,
+        &log_path,
+        token.as_deref().expect("Linux session token"),
+    )
+    .map(ManagedBackendChild::Linux)
+    .map_err(|error| format!("Impossible de lancer le moteur PDF local: {error}"));
+    #[cfg(all(debug_assertions, not(target_os = "linux")))]
     let child = spawn_development_backend(&arguments, &log_path);
-    #[cfg(not(debug_assertions))]
+    #[cfg(all(not(debug_assertions), not(target_os = "linux")))]
     let child = spawn_sidecar(_app, &arguments, &log_path);
 
     let child = match child {
@@ -573,7 +640,7 @@ fn launch_backend(_app: &AppHandle, runtime: &BackendRuntime) -> BackendStatus {
     #[cfg(windows)]
     {
         let pid = match &child {
-            #[cfg(not(debug_assertions))]
+            #[cfg(all(not(debug_assertions), not(target_os = "linux")))]
             ManagedBackendChild::Sidecar(child) => child.pid(),
             #[cfg(debug_assertions)]
             ManagedBackendChild::Development(child) => child.id(),
@@ -606,8 +673,8 @@ fn launch_backend(_app: &AppHandle, runtime: &BackendRuntime) -> BackendStatus {
         return BackendStatus::error("Impossible de mémoriser le processus backend.", &log_path);
     }
 
-    if wait_for_health(port) {
-        BackendStatus::ready(format!("http://{BACKEND_HOST}:{port}"), &log_path)
+    if let Some(port) = wait_for_health(runtime, port, token.as_deref()) {
+        BackendStatus::ready(format!("http://{BACKEND_HOST}:{port}"), token, &log_path)
     } else {
         runtime.stop();
         append_log(&log_path, "Backend health check timed out");
@@ -649,6 +716,9 @@ fn backend_paths(app: &AppHandle) -> Result<BackendPaths, String> {
     let cache = resolver
         .app_cache_dir()
         .map_err(|error| format!("Répertoire de cache indisponible: {error}"))?;
+    #[cfg(target_os = "linux")]
+    let temp = cache.join(format!("temp/backend-{}", std::process::id()));
+    #[cfg(not(target_os = "linux"))]
     let temp = resolver
         .temp_dir()
         .map_err(|error| format!("Répertoire temporaire indisponible: {error}"))?
@@ -815,6 +885,7 @@ async fn restart_backend(app: AppHandle) -> BackendStatus {
         .join("pdf-engine.log");
     tauri::async_runtime::spawn_blocking(move || {
         let runtime = app.state::<BackendRuntime>();
+        let _lifecycle = runtime.lifecycle.lock().expect("backend lifecycle");
         runtime.stop();
         runtime.set_status(BackendStatus::starting(&runtime.paths.log_file()));
         let status = launch_backend(&app, &runtime);
@@ -943,6 +1014,7 @@ pub fn run() {
             let app_handle = app.handle().clone();
             thread::spawn(move || {
                 let runtime = app_handle.state::<BackendRuntime>();
+                let _lifecycle = runtime.lifecycle.lock().expect("backend lifecycle");
                 let status = launch_backend(&app_handle, &runtime);
                 runtime.set_status(status);
             });
@@ -956,7 +1028,10 @@ pub fn run() {
             event,
             tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit
         ) {
-            app_handle.state::<BackendRuntime>().stop();
+            let runtime = app_handle.state::<BackendRuntime>();
+            runtime.exiting.store(true, Ordering::Release);
+            let _lifecycle = runtime.lifecycle.lock().expect("backend lifecycle");
+            runtime.stop();
         }
     });
 }

@@ -1,3 +1,4 @@
+import { backendFetch } from "../api/backendFetch";
 import { getDownloadFileName } from "../ocr/ocr";
 
 export type ConversionTarget = "docx" | "txt" | "html" | "png" | "jpeg";
@@ -339,7 +340,7 @@ export async function requestConversion(
 
   let response: Response;
   try {
-    response = await fetch(`${backendUrl.replace(/\/$/, "")}/convert`, {
+    response = await backendFetch(`${backendUrl.replace(/\/$/, "")}/convert`, {
       method: "POST",
       body: formData,
     });

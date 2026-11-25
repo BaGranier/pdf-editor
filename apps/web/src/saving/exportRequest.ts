@@ -1,3 +1,4 @@
+import { backendFetch } from "../api/backendFetch";
 import { getDownloadFileName } from "../ocr/ocr";
 
 export type PdfExportWarning = {
@@ -54,7 +55,7 @@ export async function executePdfExport(
   input: ExecutePdfExportInput,
 ): Promise<ExecutePdfExportResult> {
   try {
-    const response = await (input.fetchImpl ?? fetch)(
+    const response = await (input.fetchImpl ?? backendFetch)(
       `${input.backendUrl}/pdf/export/organize`,
       { method: "POST", body: input.formData },
     );

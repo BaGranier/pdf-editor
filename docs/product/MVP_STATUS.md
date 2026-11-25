@@ -240,3 +240,12 @@ MVP-004 reste une référence historique.
 - Saisie du commentaire au-dessus du passage sélectionné et dans l’inspecteur.
 - Un seul brouillon est partagé entre les deux emplacements.
 - Surbrillance dès la validation du commentaire, avant la sauvegarde du PDF.
+
+
+### 2026-11-25 — BUILD-LINUX-001
+
+- DEB et AppImage 0.2.0 amd64 construits avec Tauri sur Ubuntu 22.04.
+- Recette graphique DEB depuis le menu LXPanel sur un Ubuntu 22.04 isolé, avec édition, copie et réouverture.
+- Moteur local authentifié, instance unique, arrêt contrôlé, OCR français et cinq formats de conversion vérifiés.
+- Installation et désinstallation APT aussi vérifiées sur Ubuntu 24.04 minimal. AppImage démarrée avec FUSE sur la VM 22.04.
+- L’impression intégrée reste expérimentale. La revue des sources et notices Linux reste ouverte avant diffusion externe.
