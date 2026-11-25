@@ -46,6 +46,7 @@ from app.redaction_forms import (
     DPI,
     MAX_PAGE_PIXELS,
     MAX_TOTAL_PIXELS,
+    has_alternative_content,
     intersects_form,
     rasterize_page,
     related_raster_pages,
@@ -2278,10 +2279,7 @@ def _check_redaction_source(source: bytes) -> set[int]:
                     )
                 if xref in content_streams and document.xref_is_stream(xref):
                     # Marked content may carry extractable alternative strings in streams.
-                    if re.search(
-                        rb"/(?:ActualText|Alt|OC)\b|\b(?:BDC|BMC|DP|MP)\b",
-                        document.xref_stream(xref),
-                    ):
+                    if has_alternative_content(document.xref_stream(xref)):
                         raise _redaction_error(
                             "contenu alternatif ou calque non qualifié."
                         )
