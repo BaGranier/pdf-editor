@@ -42,6 +42,7 @@ import {
 import { createPortal } from "react-dom";
 import { floatingPortalTarget, useFloatingPosition } from "./hooks/useFloatingPosition";
 import { moveMenuFocus, usePopoverDismiss } from "./hooks/usePopoverDismiss";
+import { loadPdfDocument } from "./pdf/documentLoading";
 import * as pdfjsLib from "pdfjs-dist";
 import type {
   PDFDocumentProxy,
@@ -1926,16 +1927,31 @@ type OrganizePageThumbnailProps = {
 
 function OrganizePageThumbnail({ pdfDocument, page }: OrganizePageThumbnailProps) {
   const { t: localize } = useLocale();
-  const devicePixelRatio = useDevicePixelRatio();
+  const lazyRendering = import.meta.env.VITE_LINUX_DESKTOP === "1" && "IntersectionObserver" in window;
+  const thumbnailRef = useRef<HTMLDivElement>(null);
+  const [nearViewport, setNearViewport] = useState(false);
+  const shouldRender = !lazyRendering || nearViewport;
+  const devicePixelRatio = useDevicePixelRatio(shouldRender);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [renderState, setRenderState] = useState<RenderState>("idle");
+
+  useEffect(() => {
+    const thumbnail = thumbnailRef.current;
+    if (!lazyRendering || !thumbnail) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setNearViewport(entry.isIntersecting),
+      { rootMargin: "240px 0px" },
+    );
+    observer.observe(thumbnail);
+    return () => observer.disconnect();
+  }, [lazyRendering]);
 
   useEffect(() => {
     let isCancelled = false;
     let renderTask: RenderTask | null = null;
     const canvas = canvasRef.current;
 
-    if (!canvas) {
+    if (!shouldRender || !canvas) {
       return;
     }
 
@@ -1964,6 +1980,7 @@ function OrganizePageThumbnail({ pdfDocument, page }: OrganizePageThumbnailProps
         renderCanvas.height = canvasHeight;
         renderCanvas.style.width = `${Math.floor(viewport.width)}px`;
         renderCanvas.style.height = `${Math.floor(viewport.height)}px`;
+        if (lazyRendering) renderCanvas.style.aspectRatio = `${viewport.width} / ${viewport.height}`;
         context.setTransform(outputScale, 0, 0, outputScale, 0, 0);
         context.clearRect(0, 0, viewport.width, viewport.height);
 
@@ -1985,19 +2002,30 @@ function OrganizePageThumbnail({ pdfDocument, page }: OrganizePageThumbnailProps
     return () => {
       isCancelled = true;
       renderTask?.cancel();
-      clearCanvas(canvas);
+      if (lazyRendering) {
+        // Release the backing store without moving the sidebar row.
+        canvas.width = 0;
+        canvas.height = 0;
+      } else {
+        clearCanvas(canvas);
+      }
     };
-  }, [devicePixelRatio, page.rotation, page.sourcePageIndex, pdfDocument]);
+  }, [devicePixelRatio, page.rotation, page.sourcePageIndex, pdfDocument, lazyRendering, shouldRender]);
 
   return (
-    <div className="organize-thumbnail" aria-label={localize("Miniature de la page source {0}", page.sourcePageIndex + 1)}>
+    <div ref={thumbnailRef} className="organize-thumbnail" aria-label={localize("Miniature de la page source {0}", page.sourcePageIndex + 1)}>
       {renderState !== "ready" && renderState !== "error" ? (
         <span className="organize-thumbnail__placeholder" aria-hidden="true">
           {renderState === "loading" ? localize("Chargement…") : ""}
         </span>
       ) : null}
       {renderState === "error" ? <span className="organize-thumbnail__error">{localize("Aperçu indisponible")}</span> : null}
-      <canvas ref={canvasRef} className="organize-thumbnail__canvas" />
+      <canvas
+        ref={canvasRef}
+        className="organize-thumbnail__canvas"
+        width={lazyRendering ? 1 : undefined}
+        height={lazyRendering ? 1 : undefined}
+      />
     </div>
   );
 }
@@ -4121,7 +4149,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
         const blob = await createImagePdf(backendUrl, [document.media], { ...DEFAULT_IMAGE_LAYOUT, transforms }, controller.signal);
         if (controller.signal.aborted) return;
         const file = new File([blob], document.file.name, { type: "application/pdf" });
-        const task = pdfjsLib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) });
+        const task = loadPdfDocument(new Uint8Array(await blob.arrayBuffer()));
         try {
           const pdfDocument = await task.promise;
           if (controller.signal.aborted) { void task.destroy(); return; }
@@ -4747,7 +4775,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
       source = { type: "web" }; // An image original is never a PDF save destination.
     }
     let data = new Uint8Array(await file.arrayBuffer());
-    let loadingTask = pdfjsLib.getDocument({ data });
+    let loadingTask = loadPdfDocument(data);
     try {
       const initialDocument = await loadingTask.promise;
       if (typeof initialDocument.getPermissions === "function" && await initialDocument.getPermissions() !== null) {
@@ -4755,7 +4783,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
         file = await authenticateWorkingFile(file);
         sessionOnly = true;
         data = new Uint8Array(await file.arrayBuffer());
-        loadingTask = pdfjsLib.getDocument({ data });
+        loadingTask = loadPdfDocument(data);
       }
     } catch (error) {
       await loadingTask.destroy().catch(() => undefined);
@@ -4766,7 +4794,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
       file = await authenticateWorkingFile(file);
       sessionOnly = true;
       data = new Uint8Array(await file.arrayBuffer());
-      loadingTask = pdfjsLib.getDocument({ data });
+      loadingTask = loadPdfDocument(data);
     }
 
     try {

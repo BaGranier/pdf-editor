@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import sys
 import tempfile
 import unicodedata
+from itertools import islice
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 import fitz
@@ -95,16 +98,38 @@ def without_text_overlap(recognized, native):
     return result
 
 
-async def recognize_page(page: fitz.Page, languages: str):
-    scale = OCR_DPI / 72
-    if page.rect.get_area() * scale**2 > MAX_PAGE_PIXELS:
+OCR_BATCH_SIZE = 4
+
+
+def index_batches(indexes: Iterable[int], *, batch_ocr: bool) -> Iterator[list[int]]:
+    remaining = iter(indexes)
+    # Publish the first page immediately. Subsequent groups bound the amount
+    # of PDF data and the time before the next progress update.
+    if first := list(islice(remaining, 1)):
+        yield first
+    size = OCR_BATCH_SIZE if batch_ocr else 1
+    while batch := list(islice(remaining, size)):
+        yield batch
+
+
+def use_batched_ocr() -> bool:
+    return sys.platform == "linux" and getattr(sys, "frozen", False)
+
+
+def _validate_ocr_area(page: fitz.Page) -> None:
+    if page.rect.get_area() * (OCR_DPI / 72) ** 2 > MAX_PAGE_PIXELS:
         raise ValueError("Page trop grande pour l’OCR.")
+
+
+async def recognize_bundled_pages(pages: list[fitz.Page], languages: str):
+    for page in pages:
+        _validate_ocr_area(page)
     with tempfile.TemporaryDirectory(prefix="pdf-redaction-ocr-") as directory:
         root = Path(directory)
-        output = root / "page.pdf"
-        if bundled_runtime() is not None:
-            source = root / "source.pdf"
-            with fitz.open() as isolated:
+        source = root / "source.pdf"
+        output = root / "pages.pdf"
+        with fitz.open() as isolated:
+            for page in pages:
                 isolated.insert_pdf(
                     page.parent,
                     from_page=page.number,
@@ -113,40 +138,57 @@ async def recognize_page(page: fitz.Page, languages: str):
                     annots=False,
                     widgets=False,
                 )
-                isolated.save(source)
-            command = build_ocr_command(
-                source,
-                output,
-                languages=languages,
-                mode="force-ocr",
-                deskew=False,
-                jobs=1,
-            )
-        else:
-            source = root / "page.png"
-            page.get_pixmap(dpi=OCR_DPI, colorspace=fitz.csRGB, annots=False).save(
-                source
-            )
-            command = [
-                "tesseract",
-                str(source),
-                str(output.with_suffix("")),
-                "-l",
-                languages,
-                "--dpi",
-                str(OCR_DPI),
-                "pdf",
-            ]
+            isolated.save(source)
+        command = build_ocr_command(
+            source, output, languages=languages, mode="force-ocr", deskew=False, jobs=1
+        )
         code, _, _ = await capture_process(
             command, timeout_seconds=TESSERACT_TIMEOUT_SECONDS
         )
         if code != 0 or not output.is_file():
             raise ValueError("Reconnaissance OCR impossible.")
         with fitz.open(output) as recognized:
-            ocr_page = recognized[0]
-            # The worker raster rounds page dimensions to integer pixels. OCR's
-            # PDF uses the same requested DPI and top-left origin as the render.
-            return text_lines(ocr_page, transform=~page.transformation_matrix)
+            if len(recognized) != len(pages):
+                raise ValueError(
+                    "La reconnaissance OCR a retourné un nombre de pages invalide."
+                )
+            # Both paths keep the same coordinate system and use the same
+            # engine, DPI, languages and per-page OCR extraction.
+            return {
+                source_page.number: text_lines(
+                    ocr_page, transform=~source_page.transformation_matrix
+                )
+                for source_page, ocr_page in zip(pages, recognized, strict=True)
+            }
+
+
+async def recognize_page(page: fitz.Page, languages: str):
+    if bundled_runtime() is not None:
+        return (await recognize_bundled_pages([page], languages))[page.number]
+
+    _validate_ocr_area(page)
+    with tempfile.TemporaryDirectory(prefix="pdf-redaction-ocr-") as directory:
+        root = Path(directory)
+        source = root / "page.png"
+        output = root / "page.pdf"
+        page.get_pixmap(dpi=OCR_DPI, colorspace=fitz.csRGB, annots=False).save(source)
+        command = [
+            "tesseract",
+            str(source),
+            str(output.with_suffix("")),
+            "-l",
+            languages,
+            "--dpi",
+            str(OCR_DPI),
+            "pdf",
+        ]
+        code, _, _ = await capture_process(
+            command, timeout_seconds=TESSERACT_TIMEOUT_SECONDS
+        )
+        if code != 0 or not output.is_file():
+            raise ValueError("Reconnaissance OCR impossible.")
+        with fitz.open(output) as recognized:
+            return text_lines(recognized[0], transform=~page.transformation_matrix)
 
 
 async def redaction_languages() -> str:

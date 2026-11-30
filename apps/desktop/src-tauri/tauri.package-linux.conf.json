@@ -1,7 +1,13 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "PDF Editor",
+  "build": {
+    "beforeBuildCommand": "VITE_LINUX_DESKTOP=1 npm run web:build"
+  },
   "app": {
+    "security": {
+      "csp": "default-src 'self' customprotocol: asset:; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:*; img-src 'self' asset: http://asset.localhost blob: data:; frame-src 'self' blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:"
+    },
     "windows": [
       {
         "label": "main",
@@ -29,6 +35,7 @@
     "linux": {
       "deb": {
         "depends": ["libgcc-s1", "libstdc++6", "zlib1g", "xdg-desktop-portal-gtk"],
+        "recommends": ["fonts-noto-cjk"],
         "section": "graphics"
       }
     }

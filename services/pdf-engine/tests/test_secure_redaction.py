@@ -1,8 +1,12 @@
 """Synthetic qualification: inspect final bytes, decoded objects, text and pixels."""
 
+import asyncio
+import io
+import json
+
 import fitz
 import pytest
-from fastapi import HTTPException
+from fastapi import HTTPException, UploadFile
 from pydantic import ValidationError
 
 from app import main
@@ -267,3 +271,27 @@ def test_touched_annotation_objects_are_removed_and_other_notes_remain():
             assert SECRET not in doc.xref_object(xref)
             if doc.xref_is_stream(xref):
                 assert SECRET.encode().hex().encode() not in doc.xref_stream(xref).lower()
+
+
+
+@pytest.mark.parametrize("stream_suffix", [
+    b"\n% producer comment: BDC /ActualText\n",
+    b"\nBT /helv 10 Tf 40 130 Td (PUBLIC BDC /ActualText) Tj ET\n",
+])
+def test_biffage_ignores_marker_spelling_in_comments_and_text(stream_suffix):
+    with fitz.open() as document:
+        page = document.new_page(width=400, height=400)
+        page.insert_text((40, 110), SECRET)
+        page.insert_text((40, 220), "PUBLIC_NEIGHBOR")
+        xref = page.get_contents()[0]
+        document.update_stream(xref, document.xref_stream(xref) + stream_suffix)
+        source = document.tobytes()
+
+    response = asyncio.run(main.export_organize_pdf(
+        plan=json.dumps({"pages": [{"sourcePageIndex": 0}], "redactions": [zone()]}),
+        file=UploadFile(io.BytesIO(source), filename="synthetic.pdf"),
+    ))
+    assert response.status_code == 200
+    assert_no_secret(response.body)
+    with fitz.open(stream=response.body, filetype="pdf") as document:
+        assert document[0].search_for("PUBLIC_NEIGHBOR")

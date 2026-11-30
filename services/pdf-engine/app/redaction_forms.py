@@ -4,17 +4,69 @@ from __future__ import annotations
 
 import hashlib
 import math
+import re
 from collections import defaultdict
 from collections.abc import Iterable
 
 import fitz
 from pypdf import PageObject, Transformation
 from pypdf.errors import PdfReadError
-from pypdf.generic import DictionaryObject
+from pypdf.generic import (
+    ArrayObject,
+    ContentStream,
+    DecodedStreamObject,
+    DictionaryObject,
+    NameObject,
+)
 
 DPI = 200
 MAX_PAGE_PIXELS = 24_000_000
 MAX_TOTAL_PIXELS = 96_000_000
+
+
+ALTERNATIVE_OPERATORS = frozenset({b"BDC", b"BMC", b"DP", b"MP"})
+ALTERNATIVE_NAMES = frozenset({"/ActualText", "/Alt", "/OC"})
+ALTERNATIVE_TOKENS = re.compile(
+    rb"/(?:ActualText|Alt|OC)\b|\b(?:BDC|BMC|DP|MP)\b|/[^\s/]*#[0-9a-fA-F]{2}"
+)
+
+
+def _contains_alternative_name(value: object) -> bool:
+    if isinstance(value, NameObject):
+        return value in ALTERNATIVE_NAMES
+    if isinstance(value, DictionaryObject):
+        return any(
+            key in ALTERNATIVE_NAMES or _contains_alternative_name(item)
+            for key, item in value.items()
+        )
+    if isinstance(value, (list, ArrayObject)):
+        return any(_contains_alternative_name(item) for item in value)
+    return False
+
+
+def has_alternative_content(data: bytes) -> bool:
+    """Distinguish PDF operators and names from comments and literal text."""
+    if not ALTERNATIVE_TOKENS.search(data):
+        return False
+    stream = DecodedStreamObject()
+    stream.set_data(data)
+    try:
+        return any(
+            operator in ALTERNATIVE_OPERATORS
+            or operator == b"INLINE IMAGE"
+            or _contains_alternative_name(operands)
+            for operands, operator in ContentStream(stream, None).operations
+        )
+    except (
+        ArithmeticError,
+        IndexError,
+        KeyError,
+        PdfReadError,
+        RecursionError,
+        TypeError,
+        ValueError,
+    ):
+        return True
 
 
 def intersects_form(page: PageObject, zones: Iterable[fitz.Rect]) -> bool:

@@ -1,5 +1,5 @@
 import { createImagePdf, readImageSource, DEFAULT_IMAGE_LAYOUT, type SourceMedia } from "../images/imageDocument";
-import * as pdfjsLib from "pdfjs-dist";
+import { loadPdfDocument } from "./documentLoading";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
 import {
   type StoredPdfDocument,
@@ -153,7 +153,7 @@ export async function restoreOpenDocument(storedDocument: StoredPdfDocument, bac
     type: storedDocument.mimeType || "application/pdf",
   });
   const data = storedBytes.slice();
-  const loadingTask = pdfjsLib.getDocument({ data });
+  const loadingTask = loadPdfDocument(data);
 
   try {
     const pdfDocument = await loadingTask.promise;

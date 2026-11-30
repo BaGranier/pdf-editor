@@ -175,3 +175,41 @@ def test_ocr_failure_reports_page_and_keeps_native_text(monkeypatch):
         [page] = index(doc.tobytes())
     assert page["issue"] and "échec" in page["issue"]
     assert not page["ocr"]
+
+
+@pytest.mark.parametrize("batch_fails", [False, True])
+def test_linux_batches_only_visual_pages_and_preserves_progress(monkeypatch, batch_fails):
+    calls = []
+
+    async def languages():
+        return "fra+eng"
+
+    async def single(page, languages):
+        calls.append((page.number,))
+        return [[("X", [10, 10, 20, 20])]]
+
+    async def batch(pages, languages):
+        calls.append(tuple(page.number for page in pages))
+        if batch_fails:
+            raise ValueError("Synthetic failure")
+        return {page.number: [[("X", [10, 10, 20, 20])]] for page in pages}
+
+    monkeypatch.setattr(main, "use_batched_ocr", lambda: True)
+    monkeypatch.setattr(main, "redaction_languages", languages)
+    monkeypatch.setattr(main, "recognize_page", single)
+    monkeypatch.setattr(main, "recognize_bundled_pages", batch)
+    with fitz.open() as doc:
+        for number in range(6):
+            page = doc.new_page()
+            if number == 2:
+                page.insert_text((100, 100), "Native text")
+            else:
+                page.draw_rect(fitz.Rect(10, 10, 40, 40))
+        result = index(doc.tobytes())
+
+    expected_calls = [(0,), (1, 3, 4)]
+    if batch_fails:
+        expected_calls.extend([(1,), (3,), (4,)])
+    assert calls == [*expected_calls, (5,)]
+    assert [page["page"] for page in result] == list(range(1, 7))
+    assert [text(page["ocr"]) for page in result] == ["X", "X", "", "X", "X", "X"]

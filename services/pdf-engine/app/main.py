@@ -37,15 +37,19 @@ from app.stamp_layout import layout_stamp
 from app.watermark_tiling import layout_watermark_tiles
 from app.stamp_font_metrics import write_stamp_unicode_map
 from app.redaction_index import (
+    index_batches,
+    recognize_bundled_pages,
     recognize_page,
     redaction_languages,
     text_lines,
+    use_batched_ocr,
     without_text_overlap,
 )
 from app.redaction_forms import (
     DPI,
     MAX_PAGE_PIXELS,
     MAX_TOTAL_PIXELS,
+    has_alternative_content,
     intersects_form,
     rasterize_page,
     related_raster_pages,
@@ -2278,10 +2282,7 @@ def _check_redaction_source(source: bytes) -> set[int]:
                     )
                 if xref in content_streams and document.xref_is_stream(xref):
                     # Marked content may carry extractable alternative strings in streams.
-                    if re.search(
-                        rb"/(?:ActualText|Alt|OC)\b|\b(?:BDC|BMC|DP|MP)\b",
-                        document.xref_stream(xref),
-                    ):
+                    if has_alternative_content(document.xref_stream(xref)):
                         raise _redaction_error(
                             "contenu alternatif ou calque non qualifié."
                         )
@@ -3052,43 +3053,62 @@ async def index_redaction_text(
                 if request.edited_only
                 else range(document.page_count)
             )
-            for index in indexes:
-                page = document[index]
-                page.set_rotation(0)
-                native = text_lines(page)
-                ocr = []
-                issue = None
-                if not request.edited_only and (
-                    page.get_image_info() or (not native and page.get_drawings())
-                ):
-                    if languages is None:
-                        try:
-                            languages = await redaction_languages()
-                        except (OcrError, RuntimeError, ValueError):
-                            languages = ""
+            for batch in index_batches(
+                indexes, batch_ocr=not request.edited_only and use_batched_ocr()
+            ):
+                native_by_index = {}
+                needs_ocr = {}
+                for index in batch:
+                    page = document[index]
+                    page.set_rotation(0)
+                    native = text_lines(page)
+                    native_by_index[index] = native
+                    if not request.edited_only and (
+                        page.get_image_info() or (not native and page.get_drawings())
+                    ):
+                        needs_ocr[index] = page
+
+                if needs_ocr and languages is None:
                     try:
-                        if not languages:
-                            raise ValueError("OCR indisponible")
-                        recognized = await recognize_page(page, languages)
-                        ocr = without_text_overlap(recognized, native)
-                        if not recognized:
-                            issue = "aucun texte reconnu dans les zones visuelles"
-                        else:
-                            issue = "reconnaissance à vérifier"
+                        languages = await redaction_languages()
+                    except (OcrError, RuntimeError, ValueError):
+                        languages = ""
+
+                recognized_batch = {}
+                if languages and len(needs_ocr) > 1:
+                    try:
+                        recognized_batch = await recognize_bundled_pages(
+                            list(needs_ocr.values()), languages
+                        )
                     except (OcrError, OSError, RuntimeError, TimeoutError, ValueError):
-                        issue = "OCR indisponible ou en échec"
-                yield (
-                    json.dumps(
-                        {
-                            "page": index + 1,
-                            "native": native,
-                            "ocr": ocr,
-                            "issue": issue,
-                        },
-                        separators=(",", ":"),
+                        # Qualify each page independently if a batch fails.
+                        pass
+
+                for index in batch:
+                    native = native_by_index[index]
+                    ocr = []
+                    issue = None
+                    if index in needs_ocr:
+                        try:
+                            if not languages:
+                                raise ValueError("OCR indisponible")
+                            recognized = recognized_batch.get(index)
+                            if recognized is None:
+                                recognized = await recognize_page(needs_ocr[index], languages)
+                            ocr = without_text_overlap(recognized, native)
+                            if not recognized:
+                                issue = "aucun texte reconnu dans les zones visuelles"
+                            else:
+                                issue = "reconnaissance à vérifier"
+                        except (OcrError, OSError, RuntimeError, TimeoutError, ValueError):
+                            issue = "OCR indisponible ou en échec"
+                    yield (
+                        json.dumps(
+                            {"page": index + 1, "native": native, "ocr": ocr, "issue": issue},
+                            separators=(",", ":"),
+                        )
+                        + "\n"
                     )
-                    + "\n"
-                )
 
     try:
         with fitz.open(stream=source, filetype="pdf") as document:
