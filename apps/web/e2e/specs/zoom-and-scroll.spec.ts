@@ -37,7 +37,13 @@ test("QA-E2E-005 @smoke met à jour le zoom et respecte ses bornes", async ({
     await page.getByRole("button", { name: "Réduire le zoom" }).click();
   }
   await expect(zoom).toHaveText("50%");
-  await expect(page.getByRole("button", { name: "Réduire le zoom" })).toBeDisabled();
+  const reduceZoom = page.getByRole("button", { name: "Réduire le zoom" });
+  await expect(reduceZoom).toBeEnabled();
+  for (const level of ["40%", "30%", "25%"]) {
+    await reduceZoom.click();
+    await expect(zoom).toHaveText(level);
+  }
+  await expect(reduceZoom).toBeDisabled();
 });
 
 test("QA-E2E-006 @regression navigue entre les pages sans dépasser les bornes", async ({
