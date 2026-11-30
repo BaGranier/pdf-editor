@@ -255,4 +255,5 @@ MVP-004 reste une référence historique.
 - Faux refus HTTP 422 de l’export biffé reproduit sur le moteur source de BUILD-LINUX-001.
 - Biffage de scans vérifié après OCR par lot et nouvel OCR du PDF exporté.
 - Indexation source du scan synthétique de dix pages mesurée à 2,66 s puis 1,40 s.
-- Recette du DEB Ubuntu 22.04, profilage du viewer et smoke Windows encore ouverts.
+- DEB 0.2.0 amd64 construit, installé et lancé sous Ubuntu 22.04.5 isolé. OCR et export biffé vérifiés via le sidecar installé.
+- Recette sur la VM cible, profilage du viewer et smoke Windows encore ouverts.

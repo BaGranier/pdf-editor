@@ -134,11 +134,27 @@ aussi les imports et la génération de la fixture.
 
 ## Packaging
 
-`npm --prefix apps/desktop run desktop:build:linux -- --deb-only` se
-termine au contrôle des prérequis avec `Outil de compilation manquant :
-lsb_release`. Le script exige Ubuntu 22.04 amd64. Aucun artefact créé,
-aucune version ni empreinte produite et aucun démarrage GUI qualifié.
-Windows — non exécuté, VM Windows indisponible.
+La première tentative sur Debian s’est arrêtée au précontrôle. Le commit
+`62f2440` a ensuite été compilé avec la même commande
+`npm --prefix apps/desktop run desktop:build:linux -- --deb-only`
+dans une base Ubuntu 22.04.5 amd64 isolée sous Bubblewrap.
+Versions de build et de recette locale : glibc 2.35, WebKitGTK 2.50.4,
+Rust 1.100.1, Node 22.22.0 et CPython 3.11.16.
+
+- Artefact ignoré par Git : `data/output/linux-release/PDF Editor_0.2.0_amd64.deb`.
+- Métadonnées DEB : `pdf-editor` 0.2.0 amd64, 79 027 606 octets.
+- SHA-256 : `ee63b39a53522020f322d0ced18027e8c85e089767de75dc3f3e83fba43878d2`.
+- Installation APT et vérification `dpkg --verify` réussies dans cette base.
+  Aucune dépendance ELF manquante sur les deux exécutables. Le shell requiert
+  au maximum GLIBC 2.34 et le lanceur du sidecar GLIBC 2.14.
+- L’entrée `.desktop` installée a ouvert la fenêtre sous Xvfb et le sidecar
+  a démarré. Le moteur installé a réussi les vérifications HTTP, DOCX,
+  OCR sur trois pages et export biffé, avec contrôle du texte et des flux
+  décodés du résultat.
+
+Il s’agit d’une installation neuve dans l’environnement isolé. La mise à
+niveau depuis l’ancien paquet, la recette graphique complète et le profilage
+sur la VM cible restent ouverts. Windows — non exécuté, VM Windows indisponible.
 
 ## Tests exécutés le 30 novembre 2026
 
@@ -156,7 +172,7 @@ Windows — non exécuté, VM Windows indisponible.
 | `VITE_LINUX_DESKTOP=1 playwright test --project=chromium pdf-search.spec.ts viewer-modes.spec.ts viewer-page-transition.spec.ts zoom-and-scroll.spec.ts organize-pages.spec.ts pdf-opening.spec.ts` | 13 réussis après correction du test de zoom. Le premier essai avait 12 réussites et une assertion obsolète à 50 % |
 | `playwright test --project=chromium zoom-and-scroll.spec.ts` | 3 réussis après correction, avec la configuration web standard |
 | Playwright Firefox sur les trois spécifications de biffage et d’export | Parcours non vérifiés. Les essais se terminent au démarrage du navigateur. Le test d’une page minimale échoue également sur `Sandbox: chroot: EPERM` |
-| DEB Ubuntu et installateur Windows | Parcours installés non exécutés |
+| DEB Ubuntu et installateur Windows sur leurs VM cibles | Parcours installés non exécutés sur ces VM. Le smoke du DEB en environnement Ubuntu isolé figure ci-dessus |
 
 Le runtime OCR intégré était activé pour les suites ciblées afin que la
 campagne standard conserve le comportement de développement attendu par
