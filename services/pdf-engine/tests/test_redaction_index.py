@@ -112,9 +112,22 @@ def test_partial_unsaved_text_and_comment_anchor(rotation):
 
 
 @pytest.mark.integration
-def test_real_ocr_for_scan_hybrid_and_preexisting_layer():
+@pytest.mark.parametrize("batch_ocr", [False, True], ids=["per-page", "batched"])
+def test_real_ocr_for_scan_hybrid_and_preexisting_layer(monkeypatch, batch_ocr):
+    if batch_ocr and bundled_runtime() is None:
+        pytest.skip("Bundled OCR resources are unavailable")
     if bundled_runtime() is None and shutil.which("tesseract") is None:
         pytest.skip("Tesseract is unavailable")
+    monkeypatch.setattr(main, "use_batched_ocr", lambda: batch_ocr)
+    batches = []
+    recognize_batch = main.recognize_bundled_pages
+
+    async def record_batch(pages, languages):
+        recognized = await recognize_batch(pages, languages)
+        batches.append([page.number for page in pages])
+        return recognized
+
+    monkeypatch.setattr(main, "recognize_bundled_pages", record_batch)
     term = "PRIVATE"
     with fitz.open() as raster:
         page = raster.new_page(width=440, height=320)
@@ -144,6 +157,7 @@ def test_real_ocr_for_scan_hybrid_and_preexisting_layer():
                 )
         source = doc.tobytes()
     pages = index(source)
+    assert batches == ([[1, 2]] if batch_ocr else [])
     assert term in text(pages[0]["ocr"])
     assert term in text(pages[1]["ocr"])
     assert "NATIVE HYBRID" in text(pages[1]["native"])
@@ -162,6 +176,11 @@ def test_real_ocr_for_scan_hybrid_and_preexisting_layer():
             center = (rect.tl + rect.br) / 2
             assert page.get_pixmap().pixel(int(center.x), int(center.y)) == (0, 0, 0)
             assert page.get_pixmap().pixel(5, 220) == (255, 255, 255)
+    if batch_ocr:
+        for page in index(result):
+            remaining = text(page["native"]) + " " + text(page["ocr"])
+            assert term not in remaining
+            assert "PUBLIC" in remaining
 
 
 def test_ocr_failure_reports_page_and_keeps_native_text(monkeypatch):
