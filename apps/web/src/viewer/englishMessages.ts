@@ -634,6 +634,8 @@ export const englishMessages: Readonly<Record<string, string>> = {
   "Prune": "Plum",
   "Qualité JPEG :": "JPEG quality:",
   "Qualité JPEG : ": "JPEG quality: ",
+  "Choisissez la destination dans la boîte de dialogue système.": "Choose the destination in the system dialog.",
+  "Résolution du PDF aplati : 200 DPI en Qualité maximale, 180 DPI en Équilibré et 100 DPI en Taille réduite. La compression intervient après le remplacement des pixels biffés.": "Flattened PDF resolution: 200 DPI at Maximum quality, 180 DPI at Balanced and 100 DPI at Reduced size. Compression runs after redacted pixels are replaced.",
   "Qualité maximale conserve les images. Équilibré et Taille réduite recompressent les images et réduisent leur résolution ; texte et formes restent vectoriels.": "Maximum quality preserves images. Balanced and Smaller file recompress images and reduce their resolution. Text and shapes remain vector graphics.",
   "Ratio du cadre initial": "Initial frame aspect ratio",
   "Recherche en cours…": "Searching…",

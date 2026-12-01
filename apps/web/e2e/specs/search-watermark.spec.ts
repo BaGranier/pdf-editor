@@ -86,6 +86,7 @@ test("search redaction watermark: auto-fit stamp, verified search, linked pages 
   await enterOrganizeMode(page);
   await page.getByLabel("Nom du PDF exporté").fill("searched-watermark.pdf");
   await expect(page.getByText(/^PDF sécurisé aplati/).first()).toBeVisible();
+  await page.getByLabel("Profil de compression").selectOption("balanced");
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Exporter le PDF", exact: true }).click();
   const output = testInfo.outputPath("searched-watermark.pdf");
@@ -93,7 +94,7 @@ test("search redaction watermark: auto-fit stamp, verified search, linked pages 
   const pdf = validatePdf(output, 2);
   expect(pdf.text.trim()).toBe("");
   expect(pdf.imageCount).toBe(2);
-  execFileSync("uv", ["run", "--project", "../../services/pdf-engine", "python", "-c", "import fitz,sys; d=fitz.open(sys.argv[1]); assert all(d[i].get_pixmap().pixel(50,110)==(0,0,0) for i in range(2)); assert all(b'SYNTHETIC_ALT_WITNESS' not in d.xref_stream(x) for x in range(1,d.xref_length()) if d.xref_is_stream(x))", output], { env: { ...process.env, UV_CACHE_DIR: path.resolve("../../.uv-cache") } });
+  execFileSync("uv", ["run", "--project", "../../services/pdf-engine", "python", "-c", "import fitz,sys; d=fitz.open(sys.argv[1]); assert all(p.get_images()[0][2]==1000 for p in d); assert all(d[i].get_pixmap().pixel(50,110)==(0,0,0) for i in range(2)); assert all(b'SYNTHETIC_ALT_WITNESS' not in d.xref_stream(x) for x in range(1,d.xref_length()) if d.xref_is_stream(x))", output], { env: { ...process.env, UV_CACHE_DIR: path.resolve("../../.uv-cache") } });
   await expect(page.getByRole("button", { name: "searched-watermark.pdf, document actif" })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("exported-watermark.png") });
   const reopened = await browser.newContext();

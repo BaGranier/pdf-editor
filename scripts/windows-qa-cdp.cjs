@@ -105,7 +105,11 @@ async function check(name, action) {
         await page.getByLabel('Texte ajouté page 1').fill('Overwrite Windows été 002');
         await layer.dispatchEvent('click');
         await page.getByRole('button', { name: 'Sélection', exact: true }).click();
-        await page.keyboard.press('Control+Shift+s'); native('Save', destination); native('Overwrite');
+        await page.keyboard.press('Control+Shift+s');
+        const options = page.getByRole('dialog', { name: 'Enregistrer sous', exact: true });
+        await expect(options.getByLabel('Profil de compression')).toHaveValue('maximum');
+        await options.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+        native('Save', destination); native('Overwrite');
         await expect(page.locator('.document-tab.is-active .document-select')).not.toHaveAttribute('aria-describedby');
       });
     }

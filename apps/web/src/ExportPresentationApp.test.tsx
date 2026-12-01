@@ -73,7 +73,13 @@ describe("first save destination (simulated native IPC, not Windows validation)"
     await waitFor(() => expect(dirty()).toBeNull());
     expect(native.saveDesktopPdfAs).toHaveBeenCalledTimes(3);
     fireEvent.keyDown(window, { key: "s", ctrlKey: true, shiftKey: true });
+    const dialog = screen.getByRole("dialog", { name: "Enregistrer sous" });
+    fireEvent.change(within(dialog).getByLabelText("Profil de compression"), { target: { value: "small" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
     await waitFor(() => expect(native.saveDesktopPdfAs).toHaveBeenCalledTimes(4));
+    const exports = vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith("/pdf/export/organize"));
+    const plan = JSON.parse(String((exports[exports.length - 1]?.[1]?.body as FormData).get("plan")));
+    expect(plan.exportOptions).toMatchObject({ quality: "small" });
     expect(vi.mocked(native.saveDesktopPdf).mock.calls.some(([id]) => id === "original-source")).toBe(false);
   });
 });

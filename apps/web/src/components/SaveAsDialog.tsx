@@ -1,3 +1,5 @@
+import { ExportQualityHelp, ExportQualitySelect } from "./ExportQualitySelect";
+import { type ExportQuality } from "../saving/exportOptions";
 import { SecureExportNotice } from "./SecureExportNotice";
 import { useLocale } from "../viewer/locale";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
@@ -7,16 +9,18 @@ type SaveAsDialogProps = {
   suggestedName: string;
   isSaving: boolean;
   secureExport?: boolean;
+  desktop: boolean;
   onAbort?: () => void;
   errorMessage: string | null;
   onCancel: () => void;
-  onSave: (fileName: string) => Promise<boolean>;
+  onSave: (fileName: string, quality: ExportQuality) => Promise<boolean>;
 };
 
 export function SaveAsDialog({
   suggestedName,
   isSaving,
   secureExport,
+  desktop,
   onAbort,
   errorMessage,
   onCancel,
@@ -32,6 +36,7 @@ export function SaveAsDialog({
   }, []);
   const errorId = useId();
   const [fileName, setFileName] = useState(suggestedName);
+  const [quality, setQuality] = useState<ExportQuality>("maximum");
   const [validationError, setValidationError] = useState<string | null>(null);
   const displayedError = validationError ?? errorMessage;
 
@@ -51,7 +56,7 @@ export function SaveAsDialog({
 
     setFileName(normalized.fileName);
     setValidationError(null);
-    await onSave(normalized.fileName);
+    await onSave(normalized.fileName, quality);
   }
 
   return (
@@ -66,7 +71,7 @@ export function SaveAsDialog({
           event.stopPropagation();
           if (event.key === "Escape" && !isSaving) { event.preventDefault(); onCancel(); }
           if (event.key === "Tab") {
-            const controls = [...event.currentTarget.querySelectorAll<HTMLElement>("input:not(:disabled), button:not(:disabled)")];
+            const controls = [...event.currentTarget.querySelectorAll<HTMLElement>(":is(input, select, button):not(:disabled)")];
             const first = controls[0], last = controls[controls.length - 1];
             if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
             else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
@@ -74,7 +79,7 @@ export function SaveAsDialog({
         }}
       >
         <h2 id={titleId}>{localize("Enregistrer sous")}</h2>
-        <p>{localize("Le navigateur choisit le dossier de téléchargement. Vérifiez la copie avant de confirmer l’enregistrement dans l’éditeur.")}</p>
+        <p>{desktop ? localize("Choisissez la destination dans la boîte de dialogue système.") : localize("Le navigateur choisit le dossier de téléchargement. Vérifiez la copie avant de confirmer l’enregistrement dans l’éditeur.")}</p>
         {secureExport ? <SecureExportNotice /> : null}
         <label htmlFor={`${titleId}-file-name`}>{localize("Nom du fichier")}</label>
         <input
@@ -91,6 +96,8 @@ export function SaveAsDialog({
           autoFocus
           disabled={isSaving}
         />
+        <ExportQualitySelect value={quality} onChange={setQuality} disabled={isSaving} />
+        <ExportQualityHelp secureExport={secureExport} />
         {displayedError ? (
           <p id={errorId} className="save-as-dialog__error" role="alert">
             {localize(displayedError)}

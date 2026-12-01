@@ -18,7 +18,14 @@ from pypdf.generic import (
 
 from fastapi import HTTPException
 
-from app.export_options import ExportOptions, finalize_export
+from app.export_options import (
+    BALANCED_IMAGE_DPI,
+    BALANCED_JPEG_QUALITY,
+    SMALL_IMAGE_DPI,
+    SMALL_JPEG_QUALITY,
+    ExportOptions,
+    finalize_export,
+)
 
 DPI = 200
 MAX_PAGE_PIXELS = 24_000_000
@@ -89,10 +96,10 @@ def has_optional_content_marker(data: bytes) -> bool:
         return True
 
 
-def redacted_pixmap(page: fitz.Page, zones: list[fitz.Rect]) -> fitz.Pixmap:
+def redacted_pixmap(page: fitz.Page, zones: list[fitz.Rect], dpi: int) -> fitz.Pixmap:
     """Render an unrotated page and replace its sensitive pixels."""
-    scale = DPI / 72
-    pixmap = page.get_pixmap(dpi=DPI, colorspace=fitz.csRGB, alpha=False, annots=True)
+    scale = dpi / 72
+    pixmap = page.get_pixmap(dpi=dpi, colorspace=fitz.csRGB, alpha=False, annots=True)
     if pixmap.width * pixmap.height > MAX_PAGE_PIXELS:
         raise ValueError("Raster page exceeds budget")
     bounds = fitz.IRect(pixmap.irect)
@@ -119,7 +126,7 @@ def export_flattened_redaction(
     options: ExportOptions | None,
 ) -> bytes:
     """Rebuild from masked RGB pixels. No objects are imported from the source."""
-    expected: list[tuple[fitz.Rect, int, bytes]] = []
+    expected: list[tuple[fitz.Rect, int, tuple[int, int], bytes]] = []
     sizes = [
         math.ceil(page.rect.width * DPI / 72) * math.ceil(page.rect.height * DPI / 72)
         for page in document
@@ -131,12 +138,17 @@ def export_flattened_redaction(
         raise HTTPException(
             422, "Le PDF sécurisé aplati dépasse le budget de rendu à 200 DPI."
         )
+    dpi, jpeg_quality = {
+        "maximum": (DPI, None),
+        "balanced": (BALANCED_IMAGE_DPI, BALANCED_JPEG_QUALITY),
+        "small": (SMALL_IMAGE_DPI, SMALL_JPEG_QUALITY),
+    }[options.quality if options is not None else "maximum"]
     stored_bytes = 0
     with fitz.open() as image_pdf:
         for page in document:
             rotation = page.rotation
             page.set_rotation(0)
-            pixels = redacted_pixmap(page, zones.get(page.number, []))
+            pixels = redacted_pixmap(page, zones.get(page.number, []), dpi)
             target_page = image_pdf.new_page(
                 width=page.rect.width, height=page.rect.height
             )
@@ -151,19 +163,33 @@ def export_flattened_redaction(
                 f"/Width {pixels.width} /Height {pixels.height} /BitsPerComponent 8 >>",
             )
             image_pdf.update_stream(image_xref, pixels.samples, compress=True)
-            stored_bytes += int(image_pdf.xref_get_key(image_xref, "Length")[1])
+            image_size = int(image_pdf.xref_get_key(image_xref, "Length")[1])
+            if jpeg_quality is not None:
+                # The encoder receives only the new, opaque, expurgated pixels.
+                jpeg = pixels.tobytes("jpeg", jpg_quality=jpeg_quality)
+                if len(jpeg) < image_size:
+                    image_pdf.update_stream(image_xref, jpeg, compress=False)
+                    image_pdf.xref_set_key(image_xref, "Filter", "/DCTDecode")
+                    image_size = len(jpeg)
+                    pixels = fitz.Pixmap(jpeg)
+            stored_bytes += image_size
             if stored_bytes > MAX_IMAGE_BYTES:
                 raise HTTPException(
                     422, "Le PDF sécurisé aplati dépasse la taille maximale de 100 Mio."
                 )
             target_page.set_rotation(rotation)
             expected.append(
-                (target_page.rect, rotation, hashlib.sha256(pixels.samples_mv).digest())
+                (
+                    target_page.rect,
+                    rotation,
+                    (pixels.width, pixels.height),
+                    hashlib.sha256(pixels.samples_mv).digest(),
+                )
             )
         output = image_pdf.tobytes(garbage=2, deflate=True, incremental=False)
 
     if options is not None:
-        # Keep the verified image pixels lossless, including when encrypting the copy.
+        # Preserve the encoded images, including when encrypting the copy.
         output = finalize_export(output, options, verified_images=True)
     with fitz.open(stream=output, filetype="pdf") as verified:
         if verified.is_encrypted:
@@ -181,7 +207,9 @@ def export_flattened_redaction(
         ):
             raise ValueError("Invalid image copy")
         rendered_streams = set()
-        for page, (size, rotation, digest) in zip(verified, expected, strict=True):
+        for page, (size, rotation, dimensions, digest) in zip(
+            verified, expected, strict=True
+        ):
             images = page.get_images(full=True)
             contents = page.get_contents()
             if (
@@ -202,6 +230,7 @@ def export_flattened_redaction(
             if (
                 image.alpha
                 or image.n != 3
+                or (image.width, image.height) != dimensions
                 or any(
                     verified.xref_get_key(images[0][0], key)[0] != "null"
                     for key in ("Mask", "SMask", "SMaskInData")

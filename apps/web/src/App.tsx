@@ -1,4 +1,5 @@
 import { LocaleContext, localizePdfError, translator, useLocale, type Locale } from "./viewer/locale";
+import { ExportQualitySelect } from "./components/ExportQualitySelect";
 import { SecureExportNotice } from "./components/SecureExportNotice";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { TextSelectionActions } from "./components/TextSelectionActions";
@@ -20,7 +21,7 @@ import { unlockWorkingPdf, PdfOpenCancelled, PdfUnlockError } from "./pdf/passwo
 import { LayerControls } from "./components/LayerControls";
 import { loadImageAssets } from "./storage/viewerStorage";
 import { AdvancedExportDialog } from "./components/AdvancedExportDialog";
-import { EXPORT_QUALITY_LABELS, type ExportOptions } from "./saving/exportOptions";
+import { compressionOptions, EXPORT_QUALITY_LABELS, type ExportOptions, type ExportQuality } from "./saving/exportOptions";
 import { importLocalImage } from "./images/importImage";
 import { initialImageRect } from "./editing/objectGeometry";
 import type { LineGeometry, ImageEdit } from "./editing/types";
@@ -2157,7 +2158,7 @@ type OrganizePagesProps = {
   onReset: () => void;
   onOutputNameChange: (outputName: string) => void;
   onSaveToOutputDirChange: (saveToOutputDir: boolean) => void;
-  onExport: () => void;
+  onExport: (quality: ExportQuality) => void;
   onAddExternalPages: (sourceDocumentId: string, sourcePageIndexes: number[]) => void;
   onDismissExportFeedback: () => void;
   onRemoveMissingSourcePages: () => void;
@@ -2285,6 +2286,8 @@ function OrganizePages({
     setDropPageId(null);
   };
 
+  const [exportQuality, setExportQuality] = useState<ExportQuality>("maximum");
+
   return (
     <section className="organize-workspace" aria-label={localize("Organiser les pages de {0}", document.fileName)}>
       <header className="organize-header">
@@ -2326,10 +2329,11 @@ function OrganizePages({
           >
             {localize("Réinitialiser")}
           </button>
+          <ExportQualitySelect value={exportQuality} onChange={setExportQuality} disabled={isExporting} />
           <button
             type="button"
             className="organize-export-button"
-            onClick={onExport}
+            onClick={() => onExport(exportQuality)}
             disabled={plan.pages.length === 0 || isExporting || hasMissingSources}
           >
             {isExporting ? <span className="organize-spinner" aria-hidden="true" /> : null}
@@ -5203,7 +5207,16 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
           })
         : downloadPdfToBrowser(exported.pdfBlob, exported.downloadedName);
       const operationLabel = operation === "export" ? "exporté" : "sauvegardé";
-      const sizeReport = exportOptions ? t(" Taille source : {0} octets. Taille exportée : {1} octets. Profil : {2}.", documents.filter((doc) => organizationPlans[documentId]?.pages.some((page) => page.sourceDocumentId === doc.id) || doc.id === documentId).reduce((size, doc) => size + doc.file.size, 0).toLocaleString(locale), exported.pdfBlob.size.toLocaleString(locale), (hasRedactions ? t("PDF sécurisé aplati") : t(EXPORT_QUALITY_LABELS[exportOptions.quality]))) : "";
+      let sizeReport = "";
+      if (exportOptions) {
+        const quality = t(EXPORT_QUALITY_LABELS[exportOptions.quality]);
+        const profile = hasRedactions ? `${t("PDF sécurisé aplati")} (${quality})` : quality;
+        const sourceSize = documents
+          .filter((doc) => doc.id === documentId || organizationPlans[documentId]?.pages.some((page) => page.sourceDocumentId === doc.id))
+          .reduce((size, doc) => size + doc.file.size, 0);
+        sizeReport = t(" Taille source : {0} octets. Taille exportée : {1} octets. Profil : {2}.",
+          sourceSize.toLocaleString(locale), exported.pdfBlob.size.toLocaleString(locale), profile);
+      }
       const delivery = nativeSave
         ? locale === "en" ? `PDF ${operation === "export" ? "exported" : "saved"} successfully: ${savedFileName}.` : `PDF ${operationLabel} avec succès : ${savedFileName}.`
         : locale === "en" ? `Download requested: ${savedFileName}.` : `Téléchargement demandé : ${savedFileName}.`;
@@ -5309,11 +5322,11 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
     setExportFeedback({ kind: "success", message: t("Vous avez confirmé l’enregistrement de la copie {0}.", pending.outputName) });
   };
 
-  const exportActiveOrganizationPlan = useCallback(() => {
+  const exportActiveOrganizationPlan = useCallback((quality: ExportQuality) => {
     if (!activeDocument) {
       return;
     }
-    void generatePdfForDocument(activeDocument.id, "export");
+    void generatePdfForDocument(activeDocument.id, "export", undefined, compressionOptions(quality));
   }, [activeDocument, generatePdfForDocument]);
 
   const printActiveDocument = useCallback(async () => {
@@ -5369,27 +5382,20 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
       return;
     }
 
-    if (isDesktopRuntime()) {
-      void generatePdfForDocument(
-        activeDocument.id,
-        "save_as",
-        getSuggestedPdfSaveName(activeDocument.fileName, activeDocument.workingSaveName),
-      );
-      return;
-    }
-
     openSaveAsDialog(activeDocument.id);
-  }, [activeDocument, generatePdfForDocument, isActiveDocumentDirty, isExporting, openSaveAsDialog]);
+  }, [activeDocument, isExporting, openSaveAsDialog]);
 
   const saveActiveDocument = useCallback(() => {
     if (!activeDocument || !isActiveDocumentDirty || isExporting) {
       return;
     }
-    if (isDesktopRuntime() && activeDocument.saveDestination) {
+    if (isDesktopRuntime()) {
       void generatePdfForDocument(
         activeDocument.id,
-        "save",
-        activeDocument.fileName,
+        activeDocument.saveDestination ? "save" : "save_as",
+        activeDocument.saveDestination
+          ? activeDocument.fileName
+          : getSuggestedPdfSaveName(activeDocument.fileName, activeDocument.workingSaveName),
       );
       return;
     }
@@ -5397,7 +5403,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
   }, [activeDocument, generatePdfForDocument, isActiveDocumentDirty, isExporting, openActiveSaveAsDialog]);
 
   const saveDocumentAs = useCallback(
-    async (fileName: string) => {
+    async (fileName: string, quality: ExportQuality) => {
       if (!saveAsDocumentId || isExporting) {
         return false;
       }
@@ -5407,6 +5413,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
         documentId,
         "save_as",
         fileName,
+        compressionOptions(quality),
       );
       if (didSave) {
         setSaveAsDocumentId(null);
@@ -5951,6 +5958,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
 
       {saveAsDocument ? (
         <SaveAsDialog
+          desktop={isDesktopRuntime()}
           suggestedName={getSuggestedPdfSaveName(
             saveAsDocument.fileName,
             saveAsDocument.workingSaveName,

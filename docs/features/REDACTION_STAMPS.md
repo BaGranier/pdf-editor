@@ -14,8 +14,12 @@ intervient lors de la génération du PDF. Sur Desktop, les trois commandes de
 sauvegarde demandent une destination distincte lorsque le document est biffé.
 
 Dès qu’une zone validée concerne une page du plan, le moteur produit un
-**PDF sécurisé aplati** à 200 DPI. Enregistrer, Enregistrer sous et Exporter
-utilisent le même moteur. Un document sans zone validée conserve le parcours
+**PDF sécurisé aplati**. Le profil Qualité maximale produit des images sans
+perte à 200 DPI. Équilibré rend à 180 DPI et Taille réduite à 100 DPI. Ces
+deux profils peuvent choisir JPEG 85 ou 65 respectivement lorsque le flux
+JPEG est plus petit que le flux sans perte. La compression reçoit uniquement
+les pixels déjà expurgés. Enregistrer, Enregistrer sous et Exporter utilisent
+le même moteur. Un document sans zone validée conserve le parcours
 PDF standard. Le prévisualiseur affiche les zones avant l’export et le rendu
 peut être annulé pendant sa préparation.
 
@@ -30,8 +34,8 @@ interactif, les formulaires, la couche de texte/OCR, les liens, les calques, les
 balises, les pièces jointes et les métadonnées source disparaissent du PDF
 livré. Un OCR externe peut lire le contenu encore visible.
 
-Le moteur rouvre la copie, compare l’empreinte des images décodées aux pixels
-masqués, et contrôle le catalogue, les ressources et les flux de pages avant
+Le moteur rouvre la copie, compare l’empreinte des images décodées à celle de l’encodage
+des pixels expurgés, et contrôle le catalogue, les ressources et les flux de pages avant
 d’envoyer la réponse. Sur Desktop, l’application compare aussi les octets relus
 sur disque à la copie vérifiée par le moteur. En cas d’échec, la copie n’est pas
 présentée comme enregistrée. Conservez l’original à part.

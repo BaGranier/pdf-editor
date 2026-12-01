@@ -3,6 +3,8 @@
 import asyncio
 import io
 import json
+import math
+import random
 
 import fitz
 import pytest
@@ -471,7 +473,7 @@ def test_reordered_multi_source_plan_masks_all_copies_of_the_target_page():
         )
 
 
-def test_encrypted_copy_keeps_lossless_pixels_even_with_small_profile():
+def test_encrypted_copy_keeps_masked_pixels_with_small_profile():
     with fitz.open() as document:
         page = document.new_page(width=400, height=400)
         page.insert_text((40, 110), SECRET)
@@ -486,5 +488,91 @@ def test_encrypted_copy_keeps_lossless_pixels_even_with_small_profile():
         assert document.authenticate("synthetic-password")
         assert not document[0].get_text()
         image = image_samples(document[0])
-        assert image.width == 1112
-        assert image.pixel(150, 300) == (0, 0, 0)
+        assert image.width == 556
+        assert image.pixel(75, 150) == (0, 0, 0)
+
+
+@pytest.mark.parametrize("scanned", [False, True], ids=["tagged-text", "scan"])
+def test_secure_profiles_reduce_size_and_remove_sensitive_pixels(tmp_path, scanned):
+    with fitz.open() as visual:
+        page = visual.new_page(width=400, height=400)
+        page.insert_text((40, 110), SECRET)
+        page.draw_rect((25, 205, 200, 240), color=None, fill=(0, 0, 1))
+        texture = random.Random(41).randbytes(480 * 160 * 3)
+        image = fitz.Pixmap(fitz.csRGB, 480, 160, texture, False)
+        page.insert_image(fitz.Rect(20, 260, 380, 380), pixmap=image)
+        if scanned:
+            with fitz.open() as scan:
+                scan.new_page(width=400, height=400).insert_image(
+                    page.rect, pixmap=page.get_pixmap(dpi=250)
+                )
+                source = scan.tobytes()
+        else:
+            xref = page.get_contents()[0]
+            visual.update_stream(
+                xref,
+                b"/Span << /ActualText (SYNTHETIC_ALT_WITNESS) >> BDC\n"
+                + visual.xref_stream(xref)
+                + b"\nEMC",
+            )
+            source = visual.tobytes()
+
+    sizes = []
+    for quality, dpi in (("maximum", 200), ("balanced", 180), ("small", 100)):
+        result = export(source, [zone()], exportOptions={"quality": quality})
+        path = tmp_path / f"{quality}.pdf"
+        path.write_bytes(result)
+        sizes.append(path.stat().st_size)
+        assert_no_secret(path.read_bytes())
+        reader = PdfReader(path, strict=True)
+        assert "/Prev" not in reader.trailer
+        assert set(reader.root_object) == {"/Type", "/Pages"}
+        [page] = reader.pages
+        assert not page.extract_text()
+        [image_ref] = page["/Resources"]["/XObject"].values()
+        assert image_ref.get_object()["/Filter"] in {"/FlateDecode", "/DCTDecode"}
+        if quality == "maximum":
+            assert image_ref.get_object()["/Filter"] == "/FlateDecode"
+        assert b"SYNTHETIC_ALT_WITNESS" not in result
+        with fitz.open(path) as output:
+            pixels = image_samples(output[0])
+            assert (pixels.width, pixels.height) == (math.ceil(400 * dpi / 72),) * 2
+            left, top = math.floor(30 * dpi / 72), math.floor(90 * dpi / 72)
+            right, bottom = math.ceil(210 * dpi / 72), math.ceil(140 * dpi / 72)
+            samples = pixels.samples
+            # DCT can soften edges. The interior should remain black.
+            assert all(
+                max(
+                    samples[
+                        3 * (y * pixels.width + left + 10) : 3
+                        * (y * pixels.width + right - 10)
+                    ]
+                )
+                <= 3
+                for y in range(top + 10, bottom - 10)
+            )
+            witness = pixels.pixel(int(60 * dpi / 72), int(225 * dpi / 72))
+            assert witness == pytest.approx((0, 0, 255), abs=4)
+    assert sizes[0] > sizes[1] > sizes[2]
+
+
+@pytest.mark.parametrize("quality", ["maximum", "balanced", "small"])
+def test_profile_output_image_is_independent_of_content_under_mask(quality):
+    def source_with_patch(color):
+        with fitz.open() as doc:
+            page = doc.new_page(width=400, height=400)
+            texture = random.Random(12).randbytes(400 * 400 * 3)
+            image = fitz.Pixmap(fitz.csRGB, 400, 400, texture, False)
+            page.insert_image(page.rect, pixmap=image)
+            page.draw_rect((60, 103, 155, 125), fill=color, color=None)
+            return doc.tobytes()
+
+    images = []
+    for color in ((1, 0, 0), (0, 1, 0)):
+        result = export(
+            source_with_patch(color), [zone()], exportOptions={"quality": quality}
+        )
+        with fitz.open(stream=result) as flattened:
+            [image] = flattened[0].get_images()
+            images.append(flattened.xref_stream_raw(image[0]))
+    assert images[0] == images[1]

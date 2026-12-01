@@ -1,7 +1,8 @@
+import { ExportQualityHelp, ExportQualitySelect } from "./ExportQualitySelect";
 import { SecureExportNotice } from "./SecureExportNotice";
 import { useLocale } from "../viewer/locale";
 import { useEffect, useRef, useState } from "react";
-import { EXPORT_QUALITY_LABELS, type ExportOptions } from "../saving/exportOptions";
+import { type ExportOptions } from "../saving/exportOptions";
 
 type Props = { busy: boolean; secureExport?: boolean; onAbort?: () => void; onCancel: () => void; onExport: (options: ExportOptions) => Promise<boolean> };
 export function AdvancedExportDialog({ busy, secureExport, onAbort, onCancel, onExport }: Props) {
@@ -44,9 +45,9 @@ export function AdvancedExportDialog({ busy, secureExport, onAbort, onCancel, on
     <h2 id="advanced-export-title">{localize("Exporter / Finaliser")}</h2>
     {secureExport ? <SecureExportNotice /> : null}
     <fieldset disabled={busy}>
+      <ExportQualitySelect value={quality} onChange={setQuality} />
+      <ExportQualityHelp secureExport={secureExport} />
       {secureExport ? null : <>
-      <label>{localize("Profil")}<select aria-label={localize("Profil de compression")} value={quality} onChange={(e) => setQuality(e.target.value as ExportOptions["quality"])}>{Object.entries(EXPORT_QUALITY_LABELS).map(([value, label]) => <option key={value} value={value}>{localize(label)}</option>)}</select></label>
-      <p>{localize("Qualité maximale conserve les images. Équilibré et Taille réduite recompressent les images et réduisent leur résolution ; texte et formes restent vectoriels.")}</p>
       <label><input type="checkbox" checked={flattenForms} onChange={(e) => setFlattenForms(e.target.checked)} />{localize("Finaliser les champs de formulaire")}</label>
       <label><input type="checkbox" checked={flattenAnnotations} onChange={(e) => setFlattenAnnotations(e.target.checked)} />{localize("Finaliser les annotations")}</label>
       <p>{localize("Les objets ajoutés sont toujours intégrés au PDF. La finalisation rend les champs ou annotations permanents. Le contenu des commentaires et les pièces jointes des annotations finalisées sont supprimés.")}</p>

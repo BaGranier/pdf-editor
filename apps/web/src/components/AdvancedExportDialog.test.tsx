@@ -34,6 +34,22 @@ describe("AdvancedExportDialog security", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Export non enregistré");
   });
 
+  it("offers all compression profiles for a secure copy", async () => {
+    const onExport = vi.fn().mockResolvedValue(true);
+    render(<AdvancedExportDialog busy={false} secureExport onCancel={vi.fn()} onExport={onExport} />);
+    const profile = screen.getByLabelText("Profil de compression");
+    expect(profile).toHaveValue("maximum");
+    for (const name of ["Qualité maximale", "Équilibré", "Taille réduite"]) {
+      expect(screen.getByRole("option", { name })).toBeVisible();
+    }
+    expect(screen.queryByLabelText("Finaliser les champs de formulaire")).not.toBeInTheDocument();
+    fireEvent.change(profile, { target: { value: "balanced" } });
+    fireEvent.click(screen.getByRole("button", { name: "Exporter" }));
+    await waitFor(() => expect(onExport).toHaveBeenCalledWith(
+      expect.objectContaining({ quality: "balanced", flattenForms: false, flattenAnnotations: false }),
+    ));
+  });
+
   it("keeps keyboard focus in the dialog and handles Escape", () => {
     const onCancel = vi.fn();
     render(<AdvancedExportDialog busy={false} onCancel={onCancel} onExport={vi.fn()} />);

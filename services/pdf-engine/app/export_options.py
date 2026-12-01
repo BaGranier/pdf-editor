@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
-import secrets
 import math
+import secrets
 from typing import Literal
 
 import fitz
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, SecretStr, model_validator
+
+
+BALANCED_IMAGE_DPI = 180
+SMALL_IMAGE_DPI = 100
+BALANCED_JPEG_QUALITY = 85
+SMALL_JPEG_QUALITY = 65
 
 
 class ExportOptions(BaseModel):
@@ -46,7 +52,9 @@ def compress_export_images(document: fitz.Document, quality: str) -> None:
     Complex colour spaces, masks and oversized images retain their source data.
     """
     target, threshold, jpeg_quality = (
-        (180, 225, 85) if quality == "balanced" else (100, 125, 65)
+        (BALANCED_IMAGE_DPI, 225, BALANCED_JPEG_QUALITY)
+        if quality == "balanced"
+        else (SMALL_IMAGE_DPI, 125, SMALL_JPEG_QUALITY)
     )
     images: dict[int, tuple[tuple, float, float]] = {}
     for page in document:
@@ -117,7 +125,9 @@ def finalize_export(
             page_count = document.page_count
             if not verified_images and options.quality != "maximum":
                 compress_export_images(document, options.quality)
-            if not verified_images and (options.flatten_forms or options.flatten_annotations):
+            if not verified_images and (
+                options.flatten_forms or options.flatten_annotations
+            ):
                 document.bake(
                     widgets=options.flatten_forms, annots=options.flatten_annotations
                 )

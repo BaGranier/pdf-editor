@@ -287,3 +287,10 @@ MVP-004 reste une référence historique.
 - Recherche de biffage fondée sur les glyphes du document, y compris dans les PDF balisés.
 - Guide hors connexion dans les Paramètres et version desktop lue à l’exécution.
 - Livraison Linux 0.2.3. Qualification native Windows et recette avec le fichier original `jbl.pdf` à poursuivre.
+
+### 2026-12-01 — PDF-EDITOR-REG-003
+
+- Profils Qualité maximale, Équilibré et Taille réduite accessibles à l’enregistrement et à l’export.
+- Paramètres historiques de recompression conservés pour les PDF standard et texte toujours sélectionnable.
+- Copies biffées rendues à 200, 180 ou 100 DPI avec remplacement des pixels et vérification après réouverture.
+- Livraison Linux 0.2.4. Recette Windows native et essai sur le fichier original `jbl.pdf` à poursuivre.

@@ -939,6 +939,9 @@ describe("App", () => {
     const dialog = screen.getByRole("dialog", { name: "Enregistrer sous" });
     const nameInput = within(dialog).getByLabelText("Nom du fichier");
     expect(nameInput).toHaveValue("contrat-modifie.pdf");
+    const profile = within(dialog).getByLabelText("Profil de compression");
+    expect(profile).toHaveValue("maximum");
+    fireEvent.change(profile, { target: { value: "small" } });
 
     fireEvent.change(nameInput, { target: { value: ".pdf" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
@@ -970,8 +973,8 @@ describe("App", () => {
       { body: FormData },
     ];
     expect(
-      JSON.parse(String(saveAsRequest.body.get("plan"))).outputName,
-    ).toBe("contrat client (été).pdf");
+      JSON.parse(String(saveAsRequest.body.get("plan"))),
+    ).toMatchObject({ outputName: "contrat client (été).pdf", exportOptions: { quality: "small" } });
 
     const reopenedLayer = await screen.findByLabelText(
       "Couche d'édition de la page 1",
@@ -1823,13 +1826,18 @@ describe("App", () => {
       render(<App />);
       await screen.findByRole("region", { name: "Aperçu PDF tagged.pdf" });
       fireEvent.click(navigationTool("Organiser"));
+      const profile = screen.getByLabelText("Profil de compression");
+      expect(profile).toHaveValue("maximum");
+      fireEvent.change(profile, { target: { value: "balanced" } });
       fireEvent.click(screen.getByRole("button", { name: "Exporter le PDF" }));
       await screen.findByRole("region", { name: "Aperçu PDF copy.pdf" });
       expect(confirm).not.toHaveBeenCalled();
       expect(fetchMock).toHaveBeenCalledOnce();
       const request = fetchMock.mock.calls[0][1].body as FormData;
       expect(request.has("taggedImageCopy")).toBe(false);
-      expect(JSON.parse(String(request.get("plan"))).redactions).toHaveLength(1);
+      const plan = JSON.parse(String(request.get("plan")));
+      expect(plan.redactions).toHaveLength(1);
+      expect(plan.exportOptions).toMatchObject({ quality: "balanced" });
       expect(download).toHaveBeenCalledOnce();
     } finally {
       download.mockRestore();
