@@ -46,6 +46,9 @@ describe("executePdfExport", () => {
       .mockResolvedValueOnce(new Response("%PDF-unverified"))
       .mockResolvedValueOnce(new Response("%PDF-verified", {
         headers: { "X-Pdf-Secure-Redaction": "verified" },
+      }))
+      .mockResolvedValueOnce(new Response("%PDF-flat", {
+        headers: { "X-Pdf-Secure-Redaction": "verified", "X-Pdf-Redaction-Mode": "flattened" },
       }));
     const request = {
       backendUrl: "http://backend.test",
@@ -57,6 +60,7 @@ describe("executePdfExport", () => {
     expect(await executePdfExport(request)).toMatchObject({
       ok: false, kind: "backend", message: "Le moteur n’a pas confirmé le biffage sécurisé.",
     });
+    expect(await executePdfExport(request)).toMatchObject({ ok: false, kind: "backend" });
     expect(await executePdfExport(request)).toMatchObject({ ok: true });
   });
 

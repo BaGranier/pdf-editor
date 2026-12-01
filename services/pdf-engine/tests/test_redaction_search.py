@@ -4,7 +4,12 @@ import pytest
 from fastapi import HTTPException
 from app.redaction_geometry import ResolveMatches, resolve_matches
 from app import main
-from test_secure_redaction import SECRET, assert_no_secret
+from test_secure_redaction import (
+    SECRET,
+    assert_no_secret,
+    assert_preserved_area,
+    image_samples,
+)
 
 
 def proof_for(doc, page_index, text, occurrence=0):
@@ -66,11 +71,10 @@ def test_all_occurrences_removed_on_rotated_mixed_pages(rotation):
         source = doc.tobytes()
     output = export_resolved(source, matches)
     assert_no_secret(output)
-    with fitz.open(stream=output, filetype="pdf") as doc:
-        assert all(
-            "PUBLIC" in page.get_text() and "NEIGHBOR" in page.get_text()
-            for page in doc
-        )
+    with fitz.open(stream=output) as doc, fitz.open(stream=source) as original:
+        for page, before in zip(doc, original, strict=True):
+            assert_preserved_area(before, page, (35, 203, 140, 230))
+            assert image_samples(page).pixel(150, 300) == (0, 0, 0)
 
 
 def test_single_occurrence_does_not_remove_second():
@@ -80,8 +84,11 @@ def test_single_occurrence_does_not_remove_second():
         matches = [proof_for(doc, 0, SECRET)]
         source = doc.tobytes()
     output = export_resolved(source, matches)
-    with fitz.open(stream=output, filetype="pdf") as doc:
-        assert doc[0].get_text().count(SECRET) == 1
+    assert_no_secret(output)
+    with fitz.open(stream=output) as doc, fitz.open(stream=source) as original:
+        _, other = original[0].search_for(SECRET)
+        assert_preserved_area(original[0], doc[0], other)
+        assert image_samples(doc[0]).pixel(150, 270) == (0, 0, 0)
 
 
 def test_multiline_expression_produces_separate_rects():
@@ -122,5 +129,4 @@ def test_ocr_layer_and_scan_pixels_are_both_removed():
     assert_no_secret(output)
     with fitz.open(stream=output, filetype="pdf") as doc:
         assert doc[0].get_pixmap().pixel(50, 110) == (0, 0, 0)
-        image = doc[0].get_images(full=True)[0]
-        assert fitz.Pixmap(doc, image[0]).pixel(50, 110) == (255, 255, 255)
+        assert image_samples(doc[0]).pixel(140, 301) == (0, 0, 0)

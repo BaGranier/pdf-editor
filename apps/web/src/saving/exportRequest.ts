@@ -6,7 +6,7 @@ export type PdfExportWarning = {
   editId: string;
   page: number;
   rendering: "expanded" | "partial";
-} | { type: "redaction_rasterized"; page: number };
+};
 
 export type ExecutePdfExportInput = {
   backendUrl: string;
@@ -15,6 +15,7 @@ export type ExecutePdfExportInput = {
   fetchImpl?: typeof fetch;
   readBodyAsArrayBuffer?: boolean;
   requireSecureRedaction?: boolean;
+  signal?: AbortSignal;
 };
 
 export type ExecutePdfExportResult =
@@ -26,7 +27,7 @@ export type ExecutePdfExportResult =
       outputWarning: string | null;
       warnings: PdfExportWarning[];
     }
-  | { ok: false; kind: "network" | "backend"; message: string; taggedImageCopyAvailable?: true };
+  | { ok: false; kind: "network" | "backend"; message: string };
 
 export function parsePdfExportWarnings(value: string | null): PdfExportWarning[] {
   if (!value) {
@@ -41,9 +42,8 @@ export function parsePdfExportWarnings(value: string | null): PdfExportWarning[]
             typeof warning === "object" &&
             warning !== null &&
             Number.isInteger(warning.page) && warning.page > 0 &&
-            (warning.type === "redaction_rasterized" ||
-              (warning.type === "text_overflow" && typeof warning.editId === "string" &&
-                ["expanded", "partial"].includes(warning.rendering))),
+            warning.type === "text_overflow" && typeof warning.editId === "string" &&
+            ["expanded", "partial"].includes(warning.rendering),
         )
       : [];
   } catch {
@@ -58,7 +58,7 @@ export async function executePdfExport(
   try {
     const response = await (input.fetchImpl ?? backendFetch)(
       `${input.backendUrl}/pdf/export/organize`,
-      { method: "POST", body: input.formData },
+      { method: "POST", body: input.formData, ...(input.signal ? { signal: input.signal } : {}) },
     );
 
     if (!response.ok) {
@@ -69,16 +69,12 @@ export async function executePdfExport(
       } catch {
         // The backend may return an empty or non-JSON error response.
       }
-      return {
-        ok: false,
-        kind: "backend",
-        message: detail,
-        ...(response.status === 422 && response.headers?.get("x-pdf-tagged-image-copy") === "available"
-          ? { taggedImageCopyAvailable: true as const }
-          : {}),
-      };
+      return { ok: false, kind: "backend", message: detail };
     }
-    if (input.requireSecureRedaction && response.headers.get("x-pdf-secure-redaction") !== "verified") {
+    if (input.requireSecureRedaction && (
+      response.headers.get("x-pdf-secure-redaction") !== "verified" ||
+      response.headers.get("x-pdf-redaction-mode") !== "flattened"
+    )) {
       return { ok: false, kind: "backend", message: "Le moteur n’a pas confirmé le biffage sécurisé." };
     }
 

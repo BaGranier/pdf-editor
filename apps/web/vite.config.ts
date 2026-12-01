@@ -35,7 +35,10 @@ function pdfJsAssets(): Plugin {
   };
 }
 
+const { version } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf-8")) as { version: string };
+
 export default defineConfig({
+  define: { "import.meta.env.VITE_APP_VERSION": JSON.stringify(version) },
   plugins: [react(), pdfLinkWorker(), process.env.VITE_LINUX_DESKTOP === "1" && pdfJsAssets(), {
     name: "font-attribution-notice",
     configureServer(server) {

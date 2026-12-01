@@ -46,18 +46,12 @@ from app.redaction_index import (
     without_text_overlap,
 )
 from app.redaction_forms import (
-    DPI,
-    MAX_PAGE_PIXELS,
-    MAX_TOTAL_PIXELS,
     alternative_content_marker,
-    export_tagged_image_copy,
+    export_flattened_redaction,
     has_optional_content_marker,
-    intersects_form,
-    rasterize_page,
-    related_raster_pages,
-    stream_digest,
 )
 from app.redaction_geometry import ResolveMatches, resolve_matches
+from app.secure_export_worker import run_secure_export
 from app.export_options import ExportOptions, finalize_export
 from app.conversion import router as conversion_router
 from app.conversion.errors import ConversionError
@@ -712,11 +706,6 @@ class ExportWarning(BaseModel):
     rendering: Literal["expanded", "partial"]
 
 
-class RasterizedRedactionWarning(BaseModel):
-    type: Literal["redaction_rasterized"] = "redaction_rasterized"
-    page: int = Field(ge=1)
-
-
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 OUTPUT_DIR = PROJECT_ROOT / "data" / "output"
 BUNDLED_FONT_DIR = (
@@ -752,7 +741,7 @@ app.add_middleware(
         "X-Pdf-Output-Warning",
         "X-Pdf-Export-Warnings",
         "X-Pdf-Secure-Redaction",
-        "X-Pdf-Tagged-Image-Copy",
+        "X-Pdf-Redaction-Mode",
         "X-Conversion-Format",
         "X-Conversion-Duration-Ms",
         "X-Conversion-Input-Bytes",
@@ -1489,7 +1478,7 @@ def apply_visual_edits(
     text_edits_by_output_page: dict[int, list[AddTextEdit]],
     signature_edits_by_output_page: dict[int, list[SignatureEdit]],
     signature_images: dict[str, bytes],
-    export_warnings: list[ExportWarning | RasterizedRedactionWarning] | None = None,
+    export_warnings: list[ExportWarning] | None = None,
     shape_edits_by_output_page: dict[int, list[ShapeEdit]] | None = None,
     freehand_edits_by_output_page: dict[int, list[FreehandEdit]] | None = None,
     text_markup_edits_by_output_page: dict[int, list[TextMarkupEdit]] | None = None,
@@ -2321,277 +2310,58 @@ def _redaction_rect(page: fitz.Page, edit: RedactionEdit | StampEdit) -> fitz.Re
     return rect
 
 
-TAGGED_IMAGE_UNSUPPORTED_KEYS = re.compile(
-    r"/(?:AcroForm|FT|XFA|Sig|ByteRange|OCProperties|OCG|OCMD|OC|"
-    r"Alternates|EmbeddedFiles|Filespec|JavaScript|JS|AA|OpenAction|"
-    r"Collection|AF|RichMedia|Launch|SubmitForm|ImportData|Rendition|"
-    r"PieceInfo|Redact|Type3|CharProcs|Pattern)\b"
-)
-
-
-def _tagged_image_copy_zones(
-    document: fitz.Document, source_id: str, plan: OrganizeExportPlan
-) -> dict[int, list[fitz.Rect]] | None:
-    """Qualify the narrow alternative: a fresh, image-only copy of one tagged PDF."""
-    if (
-        not plan.redactions
-        or set(plan.model_dump(exclude_defaults=True))
-        - {"schema_version", "output_name", "pages", "redactions", "save_to_output_dir"}
-    ):
-        return None
-    if document.is_encrypted or document.is_repaired or document.get_sigflags() > 0:
-        return None
-    catalog = document.pdf_catalog()
-    if document.xref_get_key(catalog, "StructTreeRoot")[0] not in {"xref", "dict"}:
-        return None
-    if document.get_ocgs() or document.get_layers():
-        return None
-    # A catalog action that only sets the initial page is discarded with the catalog.
-    initial_page_action = (
-        document.xref_get_key(catalog, "OpenAction/S") == ("name", "/GoTo")
-        and document.xref_get_key(catalog, "OpenAction/D")[0]
-        in {"array", "name", "string"}
-        and document.xref_get_key(catalog, "OpenAction/Next")[0] == "null"
-    )
-    for xref in range(1, document.xref_length()):
-        if any(
-            marker != "/OpenAction" or xref != catalog or not initial_page_action
-            for marker in TAGGED_IMAGE_UNSUPPORTED_KEYS.findall(
-                document.xref_object(xref)
-            )
-        ):
-            return None
-        if (
-            document.xref_is_stream(xref)
-            and document.xref_get_key(xref, "Subtype") == ("name", "/Form")
-            and has_optional_content_marker(document.xref_stream(xref))
-        ):
-            return None
-    if len(plan.pages) != document.page_count or any(
-        page.source_document_id not in {None, source_id}
-        or page.source_page_index != index
-        or page.rotation != 0
-        for index, page in enumerate(plan.pages)
-    ):
-        return None
-
-    total_pixels = 0
-    for page in document:
-        if has_optional_content_marker(page.read_contents()):
-            return None
-        pixels = math.ceil(page.rect.width * DPI / 72) * math.ceil(
-            page.rect.height * DPI / 72
-        )
-        total_pixels += pixels
-        if pixels <= 0 or pixels > MAX_PAGE_PIXELS or total_pixels > MAX_TOTAL_PIXELS:
-            return None
-    zones: dict[int, list[fitz.Rect]] = {}
-    for edit in plan.redactions:
-        if edit.source_document_id not in {None, source_id} or edit.page > len(
-            document
-        ):
-            return None
-        page = document[edit.page - 1]
-        original_rotation = page.rotation
-        page.set_rotation(0)
-        try:
-            zones.setdefault(page.number, []).append(_redaction_rect(page, edit))
-        finally:
-            page.set_rotation(original_rotation)
-    return zones
-
-
-def _try_tagged_image_copy(
-    sources: dict[str, bytes], plan: OrganizeExportPlan, *, generate: bool
-) -> bool | bytes:
-    if len(sources) != 1:
-        return False
-    source_id, source = next(iter(sources.items()))
-    try:
+def _secure_render_catalog_needed(
+    sources: dict[str, bytes], readers: dict[str, PdfReader], plan: OrganizeExportPlan
+) -> bool:
+    """Preserve the visible default of optional content, or refuse an ambiguous compose."""
+    keep_catalog = False
+    for source in sources.values():
         with fitz.open(stream=source, filetype="pdf") as document:
-            zones = _tagged_image_copy_zones(document, source_id, plan)
-            if zones is None:
-                return False
-            return export_tagged_image_copy(document, zones) if generate else True
-    except (HTTPException, RuntimeError, ValueError):
-        if generate:
-            raise _redaction_error(
-                "la copie en images ne peut pas être vérifiée."
-            ) from None
-        return False
+            if document.is_encrypted or document.is_repaired:
+                raise _redaction_error("PDF chiffré ou réparé non pris en charge.")
+            catalog = document.pdf_catalog()
+            if document.xref_get_key(catalog, "AcroForm/XFA")[0] != "null":
+                raise _redaction_error("formulaire dynamique XFA non pris en charge.")
+            layered = document.xref_get_key(catalog, "OCProperties")[0] != "null"
+            if layered and not document.get_ocgs():
+                raise _redaction_error("configuration des calques non vérifiable.")
+            if not layered and (
+                any(has_optional_content_marker(page.read_contents()) for page in document)
+                or any(
+                    has_optional_content_marker(document.xref_stream(xref))
+                    for xref in {entry[0] for page in document for entry in page.get_xobjects()}
+                )
+            ):
+                raise _redaction_error("calques sans configuration vérifiable.")
+            keep_catalog |= layered
+    if keep_catalog and not _has_original_page_order(plan, readers):
+        raise _redaction_error("conservez l’ordre source pour exporter un PDF à calques.")
+    return keep_catalog
 
 
-def _apply_secure_redactions(
-    source: bytes,
-    zones: dict[int, list[RedactionEdit]],
-    form_pages: set[int],
-    export_warnings: list[ExportWarning | RasterizedRedactionWarning] | None = None,
+def _flatten_secure_export(
+    composed: bytes, edits: dict[int, list[RedactionEdit]], options: ExportOptions | None
 ) -> bytes:
-    """Last content mutation: remove text, intersecting vectors and image pixels.
-
-    Shared touched images are refused: another placement could retain the original
-    bitmap. Resource cleaning and full garbage collection discard orphan streams.
-    No incremental save is used, even when the input has historical revisions.
-    """
-    if not zones:
-        return source
     try:
-        with fitz.open(stream=source, filetype="pdf") as document:
-            image_uses: dict[int, int] = {}
-            replaced_images: set[int] = set()
-            verified_zones: dict[int, list[fitz.Rect]] = {}
-            raster_pages = related_raster_pages(document, form_pages)
-            original_streams = set()
-            raster_digests: dict[int, bytes] = {}
-            total_pixels = 0
-            for index in sorted(raster_pages):
-                page = document[index]
-                pixels = math.ceil(page.rect.width * DPI / 72) * math.ceil(
-                    page.rect.height * DPI / 72
-                )
-                total_pixels += pixels
-                if pixels > MAX_PAGE_PIXELS or total_pixels > MAX_TOTAL_PIXELS:
-                    raise _redaction_error(
-                        "pages XObject trop volumineuses à reconstruire. Exportez un ensemble de pages plus petit."
-                    )
-                original_streams.update(
-                    stream_digest(document, xref) for xref in page.get_contents()
-                )
-                original_streams.update(
-                    stream_digest(document, item[0]) for item in page.get_xobjects()
-                )
-                original_streams.update(
-                    stream_digest(document, xref)
-                    for image_info in page.get_images(full=True)
-                    for xref in image_info[:2]
-                    if xref
-                )
-            for page in document:
-                for image in page.get_image_info(xrefs=True):
-                    xref = image["xref"]
-                    if xref:
-                        image_uses[xref] = image_uses.get(xref, 0) + 1
-            for index, edits in zones.items():
+        with fitz.open(stream=composed, filetype="pdf") as document:
+            if document.is_repaired:
+                raise _redaction_error("composition PDF non vérifiable.")
+            zones: dict[int, list[fitz.Rect]] = {}
+            for index, page_edits in edits.items():
                 page = document[index]
                 rotation = page.rotation
                 page.set_rotation(0)
-                rects = [_redaction_rect(page, edit) for edit in edits]
-                verified_zones[index] = rects
-                resources = document.xref_get_key(page.xref, "Resources")
-                if resources[0] == "xref":
-                    resource_xref = int(resources[1].split()[0])
-                    resources = ("dict", document.xref_object(resource_xref))
-                if index not in raster_pages and re.search(
-                    r"/(?:Pattern|Shading)\b", resources[1]
-                ):
-                    raise _redaction_error("motifs ou ombrages sur une page à biffer.")
-                # Remove the annotation object and its popup, including any contents
-                # or appearance stream associated with a touched annotation.
-                for annot in list(page.annots() or ()):
-                    if any(annot.rect.intersects(rect) for rect in rects):
-                        page.delete_annot(annot)
-                for link in page.get_links():
-                    if any(link["from"].intersects(rect) for rect in rects):
-                        page.delete_link(link)
-                if index in raster_pages:
-                    page.set_rotation(rotation)
-                    continue
-                masked_images = {
-                    item[0]
-                    for item in page.get_images(full=True)
-                    if item[1] or document.xref_get_key(item[0], "Mask")[0] != "null"
-                }
-                for image in page.get_image_info(xrefs=True):
-                    if any(fitz.Rect(image["bbox"]).intersects(rect) for rect in rects):
-                        if image["xref"] in masked_images:
-                            raise _redaction_error(
-                                "image avec masque de transparence sous une zone non qualifiée."
-                            )
-                        if not image["xref"] or image_uses[image["xref"]] > 1:
-                            raise _redaction_error(
-                                "image partagée ou inline sous une zone ; "
-                                "isolez cette image avant de biffer."
-                            )
-                        replaced_images.add(image["xref"])
-                for rect in rects:
-                    page.add_redact_annot(rect, fill=(0, 0, 0), cross_out=False)
-                if not page.apply_redactions(
-                    images=fitz.PDF_REDACT_IMAGE_PIXELS,
-                    graphics=fitz.PDF_REDACT_LINE_ART_REMOVE_IF_TOUCHED,
-                    text=fitz.PDF_REDACT_TEXT_REMOVE,
-                ):
-                    raise _redaction_error("les zones n’ont pas été appliquées.")
+                zones[index] = [_redaction_rect(page, edit) for edit in page_edits]
                 page.set_rotation(rotation)
-            for index in sorted(raster_pages):
-                raster_digests[index] = rasterize_page(
-                    document, index, verified_zones.get(index, [])
-                )
-            for page in document:
-                page.clean_contents(sanitize=True)
-                if replaced_images.intersection(
-                    image[0] for image in page.get_images(full=True)
-                ):
-                    raise _redaction_error("une image d’origine est encore référencée.")
-            page_count = document.page_count
-            output = document.tobytes(
-                garbage=2, clean=True, deflate=True, incremental=False
-            )
-        with fitz.open(stream=output, filetype="pdf") as verified:
-            if verified.is_repaired or verified.page_count != page_count:
-                raise _redaction_error("le PDF réécrit ne peut pas être vérifié.")
-            if original_streams:
-                for xref in range(1, verified.xref_length()):
-                    if (
-                        verified.xref_is_stream(xref)
-                        and stream_digest(verified, xref) in original_streams
-                    ):
-                        raise _redaction_error(
-                            "un flux XObject ou une ressource d’origine reste accessible."
-                        )
-            for index in raster_pages:
-                page = verified[index]
-                images = page.get_images()
-                if page.get_xobjects() or len(images) != 1 or page.get_texttrace():
-                    raise _redaction_error(
-                        f"ressources de la page reconstruite {index + 1} non vérifiables."
-                    )
-                pixmap = fitz.Pixmap(verified, images[0][0])
-                if hashlib.sha256(pixmap.samples_mv).digest() != raster_digests[index]:
-                    raise _redaction_error(
-                        f"pixels de la page reconstruite {index + 1} non vérifiables."
-                    )
-            for index, rects in verified_zones.items():
-                page = verified[index]
-                page.set_rotation(0)
-                inverse = ~page.transformation_matrix
-                pdf_zones = [rect * inverse for rect in rects]
-                for line in text_lines(page):
-                    for glyph, bounds in line:
-                        center = (fitz.Rect(bounds).tl + fitz.Rect(bounds).br) / 2
-                        if glyph.strip() and any(
-                            rect.contains(center) for rect in pdf_zones
-                        ):
-                            raise _redaction_error(
-                                f"du texte subsiste dans une zone de la page {index + 1}."
-                            )
-        if export_warnings is not None:
-            export_warnings.extend(
-                RasterizedRedactionWarning(page=index + 1)
-                for index in sorted(raster_pages)
-            )
-        return output
-    except HTTPException:
-        raise
-    except (RuntimeError, ValueError) as error:
-        raise _redaction_error(
-            "le moteur ne peut pas garantir cette opération. Isolez les pages concernées et réessayez."
-        ) from error
+            return export_flattened_redaction(document, zones, options)
+    except (RuntimeError, ValueError, OverflowError) as error:
+        raise _redaction_error("la copie aplatie ne peut pas être vérifiée.") from error
 
 
 def export_organized_pdf(
     sources: dict[str, bytes],
     plan: OrganizeExportPlan,
-    export_warnings: list[ExportWarning | RasterizedRedactionWarning] | None = None,
+    export_warnings: list[ExportWarning] | None = None,
     image_binaries: dict[str, bytes] | None = None,
 ) -> bytes:
     if not plan.pages:
@@ -2618,15 +2388,6 @@ def export_organized_pdf(
                 raise HTTPException(
                     status_code=422, detail="PDF source du tampon illisible."
                 ) from error
-    source_forms: dict[str, set[int]] = {}
-    if plan.redactions:
-        source_forms = {
-            source_id: _check_redaction_source(source)
-            for source_id, source in sources.items()
-        }
-        if plan.form_values or plan.form_locks:
-            raise _redaction_error("formulaires ajoutés non qualifiés.")
-
     readers = {
         document_id: read_source_pdf(source) for document_id, source in sources.items()
     }
@@ -2657,23 +2418,10 @@ def export_organized_pdf(
             edit
         )
     redactions_by_output_page: dict[int, list[RedactionEdit]] = {}
-    affected_source_forms = {
-        (source_id, page_index)
-        for (source_id, page_index), redactions in redactions_by_source_page.items()
-        if page_index in source_forms[source_id]
-        and intersects_form(
-            readers[source_id].pages[page_index],
-            [
-                fitz.Rect(edit.rect.x0, edit.rect.y0, edit.rect.x1, edit.rect.y1)
-                for edit in redactions
-            ],
-        )
-    }
-    affected_output_forms: set[int] = set()
-
     writer = PdfWriter()
     preserve_acroform = _can_preserve_acroform(plan, readers)
-    preserve_catalog = preserve_acroform or (
+    render_catalog = bool(plan.redactions) and _secure_render_catalog_needed(sources, readers, plan)
+    preserve_catalog = render_catalog or preserve_acroform or (
         _has_original_page_order(plan, readers)
         and not plan.redactions
         and not any(_reader_has_acroform(reader) for reader in readers.values())
@@ -2876,12 +2624,6 @@ def export_organized_pdf(
         )
         if page_redactions:
             redactions_by_output_page[output_page_index] = page_redactions
-            if (
-                source_document_id,
-                page_plan.source_page_index,
-            ) in affected_source_forms:
-                affected_output_forms.add(output_page_index)
-
         if page_plan.source_page_index >= len(reader.pages):
             raise HTTPException(
                 status_code=422,
@@ -2958,9 +2700,8 @@ def export_organized_pdf(
         font_resources=font_resources,
         stamp_edits_by_output_page=stamps_by_output_page,
     )
-    composed = _apply_secure_redactions(
-        composed, redactions_by_output_page, affected_output_forms, export_warnings
-    )
+    if redactions_by_output_page:
+        return _flatten_secure_export(composed, redactions_by_output_page, plan.export_options)
     return finalize_export(composed, plan.export_options)
 
 
@@ -3283,7 +3024,7 @@ async def export_organize_pdf(
     file: Annotated[UploadFile | None, File(description="PDF source legacy")] = None,
     image_files: Annotated[list[UploadFile] | None, File(alias="imageFiles")] = None,
     image_ids: Annotated[str | None, Form(alias="imageIds")] = None,
-    tagged_image_copy: Annotated[bool, Form(alias="taggedImageCopy")] = False,
+    request: Request = None,
 ) -> Response:
     source_files = files or ([] if file is None else [file])
     if not source_files:
@@ -3344,48 +3085,25 @@ async def export_organize_pdf(
         raise HTTPException(status_code=400, detail="Un fichier PDF source est vide.")
 
     output_name = build_output_name(source_files[0].filename, organize_plan.output_name)
-    export_warnings: list[ExportWarning | RasterizedRedactionWarning] = []
-    if tagged_image_copy:
-        copy = _try_tagged_image_copy(sources, organize_plan, generate=True)
-        if not isinstance(copy, bytes):
-            raise _redaction_error(
-                "ce plan ou ce PDF ne permet pas une copie en images."
-            )
-        result = copy
-        export_warnings.extend(
-            RasterizedRedactionWarning(page=index + 1)
-            for index in range(len(organize_plan.pages))
-        )
-    else:
-        try:
-            result = export_organized_pdf(
-                sources, organize_plan, export_warnings, image_binaries
-            )
-        except HTTPException as error:
-            if (
-                error.status_code == 422
-                and isinstance(error.detail, str)
-                and error.detail.startswith("Biffage sécurisé refusé")
-                and _try_tagged_image_copy(sources, organize_plan, generate=False)
-            ):
-                error.headers = {
-                    **(error.headers or {}),
-                    "X-Pdf-Tagged-Image-Copy": "available",
-                }
-            raise
-
+    export_warnings: list[ExportWarning] = []
     output_headers: dict[str, str] = {}
+    if organize_plan.redactions and request is not None:
+        result, warnings = await run_secure_export(request, plan, sources, image_binaries)
+    else:
+        result = export_organized_pdf(sources, organize_plan, export_warnings, image_binaries)
+        warnings = [warning.model_dump(by_alias=True) for warning in export_warnings]
     if organize_plan.redactions:
         # All requested zones refer to composed pages and passed the secure rewrite.
         output_headers["X-Pdf-Secure-Redaction"] = "verified"
+        output_headers["X-Pdf-Redaction-Mode"] = "flattened"
         logger.info(
             "redaction_verified zones=%d pages=%d",
             len(organize_plan.redactions),
             len(organize_plan.pages),
         )
-    if export_warnings:
+    if warnings:
         output_headers["X-Pdf-Export-Warnings"] = json.dumps(
-            [warning.model_dump(by_alias=True) for warning in export_warnings],
+            warnings,
             ensure_ascii=True,
             separators=(",", ":"),
         )

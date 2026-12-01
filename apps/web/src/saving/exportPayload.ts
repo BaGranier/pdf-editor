@@ -62,6 +62,14 @@ export type BuildPdfExportPayloadResult =
   | { ok: true; formData: FormData; outputName: string; redactionPages?: number[] }
   | { ok: false; message: string };
 
+export function getRedactedOutputPages(plan: OrganizePagePlan, edits: PdfEditsByDocument): number[] {
+  return plan.pages.flatMap(({ sourceDocumentId, sourcePageIndex }, index) =>
+    getDocumentEditingState(edits, sourceDocumentId).edits.some(
+      (edit) => edit.type === "redaction" && edit.page === sourcePageIndex + 1,
+    ) ? [index + 1] : [],
+  );
+}
+
 function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -134,10 +142,7 @@ export function buildPdfExportPayload(
     }),
   );
   const redactions = exportedEdits.filter((edit) => edit.type === "redaction");
-  const redactedSources = new Set(redactions.map((edit) => `${edit.sourceDocumentId}:${edit.page}`));
-  const redactionPages = organizationPlan.pages.flatMap((page, index) =>
-    redactedSources.has(`${page.sourceDocumentId}:${page.sourcePageIndex + 1}`) ? [index + 1] : [],
-  );
+  const redactionPages = getRedactedOutputPages(organizationPlan, input.editsByDocument);
   const textEdits = exportedEdits.filter((edit): edit is AddTextEdit & ExportedEdit => edit.type === "add_text");
   const nativeTextEdits = exportedEdits.filter((edit): edit is NativeTextEdit & ExportedEdit => edit.type === "native_text");
   const signatureEdits = exportedEdits.filter((edit): edit is SignatureEdit & ExportedEdit => edit.type === "signature");

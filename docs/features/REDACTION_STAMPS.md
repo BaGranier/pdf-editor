@@ -13,73 +13,47 @@ des occurrences. Les zones validées s’affichent en noir. La suppression du co
 intervient lors de la génération du PDF. Sur Desktop, les trois commandes de
 sauvegarde demandent une destination distincte lorsque le document est biffé.
 
-Le moteur applique le biffage après la composition et les éditions. Il supprime le
-texte, remplace les pixels concernés et retire les tracés vectoriels intersectés
-dans leur intégralité. Il supprime aussi les annotations et liens touchés. Il
-nettoie les ressources, réécrit le fichier dans son intégralité et rouvre le PDF
-pour rechercher du texte résiduel dans les zones. Une erreur arrête la génération.
-Une zone doit correspondre à une page incluse dans l’export. L’interface exige
-la confirmation du moteur avant de livrer une copie biffée. Sur Desktop,
-l’application compare les octets relus sur disque avec la sortie vérifiée
-avant de signaler l’enregistrement.
+Dès qu’une zone validée concerne une page du plan, le moteur produit un
+**PDF sécurisé aplati** à 200 DPI. Enregistrer, Enregistrer sous et Exporter
+utilisent le même moteur. Un document sans zone validée conserve le parcours
+PDF standard. Le prévisualiseur affiche les zones avant l’export et le rendu
+peut être annulé pendant sa préparation.
 
-Le moteur refuse les PDF réparés ou chiffrés, les formulaires, les signatures,
-les calques, les représentations alternatives et les pièces jointes. Sur le
-parcours vectoriel, les images partagées, inline ou masquées touchées peuvent
-être refusées. Le biffage porte sur les zones choisies.
-Les informations situées ailleurs dans le document peuvent rester dans la copie.
-Un refus pour un calque ou du contenu alternatif indique le marqueur PDF
-détecté. Le journal du moteur peut aider à retrouver la règle et le numéro
-d’objet. Il exclut le nom du fichier, les termes et le contenu du document.
+Le moteur compose d’abord les pages et les éditions visibles. La recherche de
+biffage utilise les coordonnées des glyphes plutôt que le texte de remplacement
+des PDF balisés. Pour chaque page composée, le moteur remplace les échantillons
+RGB de la zone par du noir opaque. Il arrondit les limites vers l’extérieur
+et ajoute un pixel de marge quand la page le permet. Il construit un PDF neuf
+avec ces images uniquement et conserve l’ordre, les dimensions affichées et la
+rotation. Les annotations visibles peuvent rester dans l’image. Leur contenu
+interactif, les formulaires, la couche de texte/OCR, les liens, les calques, les
+balises, les pièces jointes et les métadonnées source disparaissent du PDF
+livré. Un OCR externe peut lire le contenu encore visible.
 
-### Copie en images d’un PDF balisé
+Le moteur rouvre la copie, compare l’empreinte des images décodées aux pixels
+masqués, et contrôle le catalogue, les ressources et les flux de pages avant
+d’envoyer la réponse. Sur Desktop, l’application compare aussi les octets relus
+sur disque à la copie vérifiée par le moteur. En cas d’échec, la copie n’est pas
+présentée comme enregistrée. Conservez l’original à part.
 
-Si le mode standard refuse un PDF balisé compatible, **Enregistrer sous…**
-peut proposer une nouvelle copie de toutes les pages en images à 200 dpi.
-Une confirmation distincte indique la perte de recherche et de sélection
-du texte, des liens, des annotations et des balises d’accessibilité. La
-copie conserve la taille d’affichage, la rotation et l’ordre du document.
-La source reste intacte.
+Les PDF réparés, chiffrés ou à formulaire dynamique XFA sont refusés. Les
+calques avec configuration vérifiable sont rendus selon leur état source dans
+un plan conservant l’ordre d’origine. Une configuration de calques inconnue
+ou une réorganisation de ces calques déclenche un refus. Le garde-fou de
+qualification vectorielle reste actif sur le parcours historique de résolution
+des occurrences. La copie aplatie n’installe aucun objet de la source.
 
-Ce parcours concerne un seul document, dans l’ordre d’origine et avec
-uniquement des zones de biffage. Les calques, formulaires, signatures,
-scripts, pièces jointes et PDF chiffrés ou réparés restent refusés. Les
-limites de reconstruction s’appliquent à l’ensemble des pages.
+### Budgets et vérification
 
-Le moteur remplace les pixels des zones avant de les intégrer dans un PDF
-neuf. Il rouvre ce PDF, compare les pixels à ceux du rendu biffé et vérifie
-que ses seuls flux sont les images et leurs instructions de placement.
-Les objets, les métadonnées et le texte de remplacement de la source ne
-sont jamais importés dans cette copie. La recherche et la vérification des
-occurrences se font dans la source avant de créer la copie.
+Le moteur rend une page à la fois, avec un plafond de 24 mégapixels par page
+et 1,5 gigapixel cumulé. La requête de rendu sécurisée est limitée à 160 Mio
+de sources et d’images. Les images comprimées sont limitées à 100 Mio dans la
+copie. L’export refuse un dépassement ou un rendu impossible à vérifier.
 
-### Form XObjects
-
-Un Form XObject contient du contenu graphique réutilisable. La version de
-PyMuPDF verrouillée sait modifier certaines utilisations, mais la présence
-d’une copie dans une autre ressource rend le contrôle du texte extrait de la
-page insuffisant. Le moteur vérifie les enveloppes transformées des placements.
-Il conserve le parcours vectoriel si les zones restent hors des enveloppes.
-
-En cas d’intersection, le moteur reconstruit à 200 dpi les pages touchées et
-celles qui partagent les ressources à retirer. Il écrase les pixels protégés
-avant d’intégrer l’image. Le moteur remplace les flux et ressources de page,
-supprime les objets devenus inaccessibles, puis compare les pixels intégrés
-et recherche les anciens flux décompressés. Les autres occurrences restent
-visibles. Les pages reconstruites perdent leur couche de texte et leur
-accessibilité textuelle. La sauvegarde indique les numéros de ces pages.
-Les annotations et liens hors zone sont conservés selon la politique
-d’export. Les pages trop grandes ou les ensembles au-delà du budget sont
-refusés. Exportez alors un ensemble de pages plus petit.
-
-## Qualification
-
-Les fixtures sont créées en Python, sans documents personnels. Les tests rouvrent
-la sortie et contrôlent extraction/recherche, pixels, dessins, ressources d'images,
-objets et flux décodés ainsi que les octets et les anciennes révisions incrémentales.
-Les contrôles de chaîne sentinelle, seuls, ne constituent pas une preuve générale
-contre toutes les représentations/encodages possibles d'une information. Les
-structures refusées restent à qualifier séparément avant élargissement du support.
+Les tests génèrent des PDF synthétiques avec texte, scan/OCR, rotations, CropBox,
+annotations, calques et texte alternatif. Ils rouvrent le PDF produit et
+inspectent les pixels extraits, le texte, les objets, les flux et les anciennes
+révisions. Les zones hors biffage sont comparées au rendu de la source.
 
 ## Tampons
 

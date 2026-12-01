@@ -279,3 +279,11 @@ MVP-004 reste une référence historique.
 - Paquet installé et lancé sous Ubuntu 24.04.5 isolé. Empreintes du shell et du moteur conformes au paquet.
 - Refus standard et copie confirmée vérifiés avec le moteur installé. Copie image des 17 pages de `jbl.pdf` contrôlée via Poppler, source intacte.
 - Dans la fenêtre du paquet installé, recherche, consentement, annulation et enregistrement validés sur un PDF synthétique. Copie rouverte après redémarrage.
+
+### 2026-12-01 — PDF-EDITOR-SECURE-EXPORT-002
+
+- Export image à 200 DPI automatique dès qu’une page exportée contient une zone de biffage validée.
+- Pixels expurgés avant insertion, puis vérifiés après réouverture du PDF neuf.
+- Recherche de biffage fondée sur les glyphes du document, y compris dans les PDF balisés.
+- Guide hors connexion dans les Paramètres et version desktop lue à l’exécution.
+- Livraison Linux 0.2.3. Qualification native Windows et recette avec le fichier original `jbl.pdf` à poursuivre.

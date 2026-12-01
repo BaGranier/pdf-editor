@@ -5,11 +5,8 @@ from __future__ import annotations
 import hashlib
 import math
 import re
-from collections import defaultdict
-from collections.abc import Iterable
 
 import fitz
-from pypdf import PageObject, Transformation
 from pypdf.errors import PdfReadError
 from pypdf.generic import (
     ArrayObject,
@@ -19,9 +16,14 @@ from pypdf.generic import (
     NameObject,
 )
 
+from fastapi import HTTPException
+
+from app.export_options import ExportOptions, finalize_export
+
 DPI = 200
 MAX_PAGE_PIXELS = 24_000_000
-MAX_TOTAL_PIXELS = 96_000_000
+MAX_TOTAL_PIXELS = 1_500_000_000
+MAX_IMAGE_BYTES = 100 * 1024 * 1024
 
 
 ALTERNATIVE_OPERATORS = frozenset({b"BDC", b"BMC", b"DP", b"MP"})
@@ -87,80 +89,13 @@ def has_optional_content_marker(data: bytes) -> bool:
         return True
 
 
-def intersects_form(page: PageObject, zones: Iterable[fitz.Rect]) -> bool:
-    """Only prove a Form off-zone when its full transformed BBox is off-zone."""
-    try:
-        resources = page["/Resources"].get_object()
-        xobjects = resources.get("/XObject", DictionaryObject()).get_object()
-        contents = page.get_contents()
-        if contents is None:
-            return False
-        matrix = Transformation()
-        stack: list[Transformation] = []
-        for operands, operator in contents.operations:
-            if operator == b"q":
-                stack.append(matrix)
-            elif operator == b"Q":
-                matrix = stack.pop()
-            elif operator == b"cm":
-                matrix = Transformation(tuple(map(float, operands))).transform(matrix)
-            elif operator == b"Do":
-                xobject = xobjects[operands[0]].get_object()
-                if xobject.get("/Subtype") != "/Form":
-                    continue
-                x0, y0, x1, y1 = map(float, xobject["/BBox"])
-                transform = Transformation(
-                    tuple(map(float, xobject.get("/Matrix", (1, 0, 0, 1, 0, 0))))
-                ).transform(matrix)
-                points = [
-                    transform.apply_on((x, y)) for x in (x0, x1) for y in (y0, y1)
-                ]
-                xs, ys = zip(*points, strict=True)
-                bound = fitz.Rect(min(xs), min(ys), max(xs), max(ys))
-                if not all(math.isfinite(value) for value in bound) or bound.is_empty:
-                    return True
-                if any(bound.intersects(rect) for rect in zones):
-                    return True
-    except (KeyError, IndexError, TypeError, ValueError, ArithmeticError, PdfReadError):
-        return True
-    return False
-
-
-def related_raster_pages(document: fitz.Document, affected: set[int]) -> set[int]:
-    """Close over shared Form and image resources so original streams cannot leak."""
-    if not affected:
-        return set()
-    pages_by_resource: dict[int, set[int]] = defaultdict(set)
-    resources_by_page = []
-    for page in document:
-        resources = {item[0] for item in page.get_xobjects()}
-        resources.update(item[0] for item in page.get_images(full=True))
-        resources.update(item[1] for item in page.get_images(full=True) if item[1])
-        resources_by_page.append(resources)
-        for xref in resources:
-            pages_by_resource[xref].add(page.number)
-    result = affected.copy()
-    pending = list(affected)
-    visited_resources: set[int] = set()
-    while pending:
-        for xref in resources_by_page[pending.pop()] - visited_resources:
-            visited_resources.add(xref)
-            for number in pages_by_resource[xref] - result:
-                result.add(number)
-                pending.append(number)
-    return result
-
-
-def stream_digest(document: fitz.Document, xref: int) -> bytes:
-    return hashlib.sha256(document.xref_stream(xref)).digest()
-
-
 def redacted_pixmap(page: fitz.Page, zones: list[fitz.Rect]) -> fitz.Pixmap:
-    """Render an unrotated page and overwrite the source samples."""
+    """Render an unrotated page and replace its sensitive pixels."""
     scale = DPI / 72
-    pixmap = page.get_pixmap(dpi=DPI, colorspace=fitz.csRGB, alpha=False, annots=False)
+    pixmap = page.get_pixmap(dpi=DPI, colorspace=fitz.csRGB, alpha=False, annots=True)
     if pixmap.width * pixmap.height > MAX_PAGE_PIXELS:
         raise ValueError("Raster page exceeds budget")
+    bounds = fitz.IRect(pixmap.irect)
     for rect in zones:
         # Include partial pixels at each edge. Never preserve original samples under the fill.
         box = fitz.IRect(
@@ -169,33 +104,34 @@ def redacted_pixmap(page: fitz.Page, zones: list[fitz.Rect]) -> fitz.Pixmap:
             math.ceil(rect.x1 * scale),
             math.ceil(rect.y1 * scale),
         )
+        if not bounds.contains(box):
+            raise ValueError("Invalid raster projection")
+        # Remove antialiasing at the edge, including one extra pixel where available.
+        box = fitz.IRect(box.x0 - 1, box.y0 - 1, box.x1 + 1, box.y1 + 1) & bounds
         if not pixmap.set_rect(box, (0, 0, 0)):
             raise ValueError("Raster mask did not intersect the page")
     return pixmap
 
 
-def rasterize_page(
-    document: fitz.Document, number: int, zones: list[fitz.Rect]
-) -> bytes:
-    """Overwrite the pixels before building entirely new page resources."""
-    page = document[number]
-    rotation = page.rotation
-    page.set_rotation(0)
-    pixmap = redacted_pixmap(page, zones)
-    xref = page.xref
-    document.xref_set_key(xref, "Contents", "null")
-    document.xref_set_key(xref, "Resources", "<<>>")
-    document.xref_set_key(xref, "Thumb", "null")
-    page.insert_image(page.rect, pixmap=pixmap, keep_proportion=False)
-    page.set_rotation(rotation)
-    return hashlib.sha256(pixmap.samples_mv).digest()
-
-
-def export_tagged_image_copy(
-    document: fitz.Document, zones: dict[int, list[fitz.Rect]]
+def export_flattened_redaction(
+    document: fitz.Document,
+    zones: dict[int, list[fitz.Rect]],
+    options: ExportOptions | None,
 ) -> bytes:
     """Rebuild from masked RGB pixels. No objects are imported from the source."""
     expected: list[tuple[fitz.Rect, int, bytes]] = []
+    sizes = [
+        math.ceil(page.rect.width * DPI / 72) * math.ceil(page.rect.height * DPI / 72)
+        for page in document
+    ]
+    if (
+        any(size <= 0 or size > MAX_PAGE_PIXELS for size in sizes)
+        or sum(sizes) > MAX_TOTAL_PIXELS
+    ):
+        raise HTTPException(
+            422, "Le PDF sécurisé aplati dépasse le budget de rendu à 200 DPI."
+        )
+    stored_bytes = 0
     with fitz.open() as image_pdf:
         for page in document:
             rotation = page.rotation
@@ -209,15 +145,40 @@ def export_tagged_image_copy(
             )
             # The pixels are RGB already. Keep the output graph confined to page
             # instructions and image samples, including after garbage collection.
-            image_pdf.xref_set_key(image_xref, "ColorSpace", "/DeviceRGB")
+            image_pdf.update_object(
+                image_xref,
+                f"<< /Type /XObject /Subtype /Image /ColorSpace /DeviceRGB "
+                f"/Width {pixels.width} /Height {pixels.height} /BitsPerComponent 8 >>",
+            )
+            image_pdf.update_stream(image_xref, pixels.samples, compress=True)
+            stored_bytes += int(image_pdf.xref_get_key(image_xref, "Length")[1])
+            if stored_bytes > MAX_IMAGE_BYTES:
+                raise HTTPException(
+                    422, "Le PDF sécurisé aplati dépasse la taille maximale de 100 Mio."
+                )
             target_page.set_rotation(rotation)
             expected.append(
                 (target_page.rect, rotation, hashlib.sha256(pixels.samples_mv).digest())
             )
         output = image_pdf.tobytes(garbage=2, deflate=True, incremental=False)
 
+    if options is not None:
+        # Keep the verified image pixels lossless, including when encrypting the copy.
+        output = finalize_export(output, options, verified_images=True)
     with fitz.open(stream=output, filetype="pdf") as verified:
-        if verified.is_repaired or len(verified) != len(expected):
+        if verified.is_encrypted:
+            if options is None or not verified.authenticate(
+                options.owner_password.get_secret_value()
+                or options.open_password.get_secret_value()
+            ):
+                raise ValueError("Cannot verify encrypted copy")
+        if (
+            verified.is_repaired
+            or len(verified) != len(expected)
+            or verified.xref_get_key(-1, "Prev")[0] != "null"
+            or set(verified.xref_get_keys(verified.pdf_catalog())) != {"Type", "Pages"}
+            or verified.xref_get_key(-1, "Info")[0] != "null"
+        ):
             raise ValueError("Invalid image copy")
         rendered_streams = set()
         for page, (size, rotation, digest) in zip(verified, expected, strict=True):
@@ -238,7 +199,15 @@ def export_tagged_image_copy(
             ):
                 raise ValueError("Unexpected resources in image copy")
             image = fitz.Pixmap(verified, images[0][0])
-            if image.n != 3 or hashlib.sha256(image.samples_mv).digest() != digest:
+            if (
+                image.alpha
+                or image.n != 3
+                or any(
+                    verified.xref_get_key(images[0][0], key)[0] != "null"
+                    for key in ("Mask", "SMask", "SMaskInData")
+                )
+                or hashlib.sha256(image.samples_mv).digest() != digest
+            ):
                 raise ValueError("Image copy does not match verified pixels")
             rendered_streams.update((contents[0], images[0][0]))
         if rendered_streams != {

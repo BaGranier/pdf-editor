@@ -107,15 +107,17 @@ def compress_export_images(document: fitz.Document, quality: str) -> None:
         document.xref_set_key(xref, "Filter", "/DCTDecode")
 
 
-def finalize_export(source: bytes, options: ExportOptions | None) -> bytes:
+def finalize_export(
+    source: bytes, options: ExportOptions | None, *, verified_images: bool = False
+) -> bytes:
     if options is None:
         return source  # Historical payloads retain their previous output policy.
     try:
         with fitz.open(stream=source, filetype="pdf") as document:
             page_count = document.page_count
-            if options.quality != "maximum":
+            if not verified_images and options.quality != "maximum":
                 compress_export_images(document, options.quality)
-            if options.flatten_forms or options.flatten_annotations:
+            if not verified_images and (options.flatten_forms or options.flatten_annotations):
                 document.bake(
                     widgets=options.flatten_forms, annots=options.flatten_annotations
                 )
@@ -139,7 +141,7 @@ def finalize_export(source: bytes, options: ExportOptions | None) -> bytes:
                 deflate=True,
                 deflate_images=True,
                 deflate_fonts=True,
-                use_objstms=1,
+                use_objstms=0 if verified_images else 1,
                 encryption=fitz.PDF_ENCRYPT_AES_256
                 if encrypted
                 else fitz.PDF_ENCRYPT_NONE,

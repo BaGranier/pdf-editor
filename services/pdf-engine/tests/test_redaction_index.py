@@ -9,7 +9,14 @@ from fastapi import UploadFile
 
 from app import main
 from app.ocr_runtime import bundled_runtime
-from test_secure_redaction import SECRET, assert_no_secret, export, zone
+from test_secure_redaction import (
+    SECRET,
+    assert_no_secret,
+    assert_preserved_area,
+    export,
+    image_samples,
+    zone,
+)
 
 
 def index(source, **options):
@@ -52,9 +59,9 @@ def test_large_mixed_size_index_and_export():
     assert all(not page["issue"] for page in indexed)
     result = export(source, [find_zone(page, "native", SECRET) for page in indexed])
     assert_no_secret(result)
-    with fitz.open(stream=result, filetype="pdf") as doc:
+    with fitz.open(stream=result) as doc, fitz.open(stream=source) as original:
         assert doc.page_count == 250
-        assert "Témoin 249" in doc[-1].get_text()
+        assert_preserved_area(original[-1], doc[-1], (35, 65, 110, 89))
         assert doc[249].rotation == 90
 
 
@@ -94,15 +101,24 @@ def test_partial_unsaved_text_and_comment_anchor(rotation):
     )
     with fitz.open(stream=result, filetype="pdf") as doc:
         page = doc[0]
-        content = page.get_text()
-        assert SECRET not in content
-        assert "Début" in content and "FIN" in content
-        assert "UNTOUCHED" in content
+        assert not page.get_text()
         assert page.rotation == rotation
-        [note] = list(page.annots())
-        assert note.type[0] == fitz.PDF_ANNOT_HIGHLIGHT
-        assert (
-            len(note.vertices) == 4 and note.info["content"] == "Note sur la sélection"
+        assert not list(page.annots())
+        coordinates = redaction["rect"]
+        with fitz.open(stream=source) as original:
+            source_page = original[0]
+            source_page.set_rotation(0)
+            rect = fitz.Rect(*(coordinates[key] for key in ("x0", "y0", "x1", "y1")))
+            rect *= source_page.transformation_matrix
+        pixels = image_samples(page)
+        scale = 200 / 72
+        assert pixels.pixel(
+            int((rect.x0 + rect.x1) * scale / 2), int((rect.y0 + rect.y1) * scale / 2)
+        ) == (0, 0, 0)
+        scanline = int((rect.y0 + rect.y1) * scale / 2)
+        assert any(
+            pixels.pixel(x, scanline)[0] < 180
+            for x in range(int(rect.x1 * scale) + 5, int(rect.x1 * scale) + 90)
         )
         for xref in range(1, doc.xref_length()):
             if doc.xref_is_stream(xref):
@@ -200,7 +216,9 @@ def test_ocr_failure_reports_page_and_keeps_native_text(monkeypatch):
 
 
 @pytest.mark.parametrize("batch_fails", [False, True])
-def test_linux_batches_only_visual_pages_and_preserves_progress(monkeypatch, batch_fails):
+def test_linux_batches_only_visual_pages_and_preserves_progress(
+    monkeypatch, batch_fails
+):
     calls = []
 
     async def languages():

@@ -25,9 +25,10 @@ def text_lines(
     page: fitz.Page, *, scale: float = 1, transform: fitz.Matrix | None = None
 ) -> list[list[tuple[str, list[float]]]]:
     inverse = transform if transform is not None else ~page.transformation_matrix
-    raw = page.get_text(
-        "rawdict", flags=fitz.TEXTFLAGS_RAWDICT & ~fitz.TEXT_PRESERVE_IMAGES, sort=True
-    )
+    # Search the rendered glyphs. Replacement text may describe a whole span
+    # and its character positions are not safe to use as redaction coordinates.
+    flags = (fitz.TEXTFLAGS_RAWDICT & ~fitz.TEXT_PRESERVE_IMAGES) | fitz.TEXT_IGNORE_ACTUALTEXT
+    raw = page.get_text("rawdict", flags=flags, sort=True)
     lines = []
     for block in raw["blocks"]:
         for line in block.get("lines", []):

@@ -1,3 +1,4 @@
+import { SecureExportNotice } from "./SecureExportNotice";
 import { useLocale } from "../viewer/locale";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { normalizePdfFileName } from "../saving/fileName";
@@ -5,6 +6,8 @@ import { normalizePdfFileName } from "../saving/fileName";
 type SaveAsDialogProps = {
   suggestedName: string;
   isSaving: boolean;
+  secureExport?: boolean;
+  onAbort?: () => void;
   errorMessage: string | null;
   onCancel: () => void;
   onSave: (fileName: string) => Promise<boolean>;
@@ -13,6 +16,8 @@ type SaveAsDialogProps = {
 export function SaveAsDialog({
   suggestedName,
   isSaving,
+  secureExport,
+  onAbort,
   errorMessage,
   onCancel,
   onSave,
@@ -70,6 +75,7 @@ export function SaveAsDialog({
       >
         <h2 id={titleId}>{localize("Enregistrer sous")}</h2>
         <p>{localize("Le navigateur choisit le dossier de téléchargement. Vérifiez la copie avant de confirmer l’enregistrement dans l’éditeur.")}</p>
+        {secureExport ? <SecureExportNotice /> : null}
         <label htmlFor={`${titleId}-file-name`}>{localize("Nom du fichier")}</label>
         <input
           id={`${titleId}-file-name`}
@@ -91,7 +97,7 @@ export function SaveAsDialog({
           </p>
         ) : null}
         <div className="unsaved-dialog__actions">
-          <button type="button" onClick={onCancel} disabled={isSaving}>
+          <button type="button" onClick={isSaving ? onAbort : onCancel} disabled={isSaving && !onAbort}>
             {localize("Annuler")}
           </button>
           <button type="submit" disabled={isSaving}>

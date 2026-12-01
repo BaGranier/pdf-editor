@@ -10,9 +10,13 @@ import { validatePdf } from "../helpers/pdf-validation";
 const fixture = path.join(fixtureDirectory, "redaction-stamps.pdf");
 
 test("search redaction watermark: auto-fit stamp, verified search, linked pages and secure export", async ({ page, browser }, testInfo) => {
-  const original = readFileSync(fixture);
+  const tagged = testInfo.outputPath("tagged-search.pdf");
+  execFileSync("uv", ["run", "--project", "../../services/pdf-engine", "python", "-c",
+    String.raw`import fitz,sys; d=fitz.open(sys.argv[1]); x=d[0].get_contents()[0]; d.update_stream(x, b'/Artifact << /O /Layout >> BDC EMC\n/Span << /ActualText (SYNTHETIC_ALT_WITNESS) >> BDC\n' + d.xref_stream(x) + b'\nEMC\n'); d.save(sys.argv[2])`,
+    fixture, tagged], { env: { ...process.env, UV_CACHE_DIR: path.resolve("../../.uv-cache") } });
+  const original = readFileSync(tagged);
   await openApp(page);
-  await openPdf(page, fixture);
+  await openPdf(page, tagged);
   await chooseNavigationTool(page, "Tampon");
   await page.getByLabel("Tampon prédéfini").selectOption("REÇU");
   const layer = page.getByLabel("Couche d'édition de la page 1", { exact: true });
@@ -81,17 +85,15 @@ test("search redaction watermark: auto-fit stamp, verified search, linked pages 
   await page.screenshot({ path: testInfo.outputPath("pending-watermark.png") });
   await enterOrganizeMode(page);
   await page.getByLabel("Nom du PDF exporté").fill("searched-watermark.pdf");
-  page.once("dialog", (dialog) => dialog.accept());
+  await expect(page.getByText(/^PDF sécurisé aplati/).first()).toBeVisible();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Exporter le PDF", exact: true }).click();
   const output = testInfo.outputPath("searched-watermark.pdf");
   await (await download).saveAs(output);
   const pdf = validatePdf(output, 2);
-  expect(pdf.text).not.toContain("SECRET_TEST_12345");
-  expect(pdf.text).toContain("CONFIDENTIEL");
-  expect(pdf.text).toContain("REÇU");
-  expect(pdf.text).toContain("PUBLIC_NEIGHBOR_PAGE_1");
-  execFileSync("uv", ["run", "--project", "../../services/pdf-engine", "python", "-c", "import fitz,sys; d=fitz.open(sys.argv[1]); assert all(d[i].get_pixmap().pixel(50,110)==(0,0,0) for i in range(2)); assert b'SECRET_TEST_12345' not in open(sys.argv[1],'rb').read()", output], { env: { ...process.env, UV_CACHE_DIR: path.resolve("../../.uv-cache") } });
+  expect(pdf.text.trim()).toBe("");
+  expect(pdf.imageCount).toBe(2);
+  execFileSync("uv", ["run", "--project", "../../services/pdf-engine", "python", "-c", "import fitz,sys; d=fitz.open(sys.argv[1]); assert all(d[i].get_pixmap().pixel(50,110)==(0,0,0) for i in range(2)); assert all(b'SYNTHETIC_ALT_WITNESS' not in d.xref_stream(x) for x in range(1,d.xref_length()) if d.xref_is_stream(x))", output], { env: { ...process.env, UV_CACHE_DIR: path.resolve("../../.uv-cache") } });
   await expect(page.getByRole("button", { name: "searched-watermark.pdf, document actif" })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("exported-watermark.png") });
   const reopened = await browser.newContext();
@@ -99,13 +101,13 @@ test("search redaction watermark: auto-fit stamp, verified search, linked pages 
     const freshPage = await reopened.newPage();
     await openApp(freshPage);
     await openPdf(freshPage, output);
-    await expect(freshPage.getByTestId("pdf-viewer").getByText("PUBLIC_NEIGHBOR_PAGE_1", { exact: true })).toBeVisible();
+    await expect(freshPage.getByTestId("pdf-viewer").getByText("PUBLIC_NEIGHBOR_PAGE_1", { exact: true })).toHaveCount(0);
     await expect(freshPage.getByTestId("pdf-viewer").getByText("SECRET_TEST_12345", { exact: true })).toHaveCount(0);
     await expect(freshPage.getByLabel("Biffage page 1", { exact: true })).toHaveCount(0);
   } finally {
     await reopened.close();
   }
-  expect(readFileSync(fixture)).toEqual(original);
+  expect(readFileSync(tagged)).toEqual(original);
 });
 
 test("redaction stays pending if a backend returns unverified PDF bytes", async ({ page }) => {
@@ -124,12 +126,39 @@ test("redaction stays pending if a backend returns unverified PDF bytes", async 
   let downloads = 0;
   page.on("download", () => { downloads += 1; });
   await enterOrganizeMode(page);
-  page.once("dialog", (confirmation) => confirmation.accept());
   await page.getByRole("button", { name: "Exporter le PDF", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Aucun PDF biffé n’a été enregistré.");
   expect(downloads).toBe(0);
   await chooseNavigationTool(page, "Revenir à la lecture");
   await expect(page.getByLabel("Biffage page 1", { exact: true })).toBeVisible();
+});
+
+test("cancel a secure export during preparation without downloading", async ({ page }) => {
+  await openApp(page);
+  await openPdf(page, fixture);
+  await chooseNavigationTool(page, "Biffer");
+  await page.getByRole("button", { name: "Rechercher et biffer…", exact: true }).click();
+  await page.getByLabel("Terme à biffer").fill("SECRET_TEST_12345");
+  await expect(page.getByLabel("Compteur des occurrences")).toHaveText("2 occurrences · 0 sélectionnées");
+  await page.getByRole("button", { name: "Biffer toutes les occurrences de la page" }).click();
+  await enterOrganizeMode(page);
+
+  let finishRequest: () => void = () => undefined;
+  const pending = new Promise<void>((resolve) => { finishRequest = resolve; });
+  await page.route("**/pdf/export/organize", async (route) => {
+    await pending;
+    await route.abort().catch(() => undefined);
+  });
+  const downloads: string[] = [];
+  page.on("download", (download) => { downloads.push(download.suggestedFilename()); });
+  try {
+    await page.getByRole("button", { name: "Exporter le PDF", exact: true }).click();
+    await page.getByRole("button", { name: "Annuler l’export", exact: true }).click();
+    await expect(page.getByText("Export annulé.", { exact: true })).toBeVisible();
+    expect(downloads).toEqual([]);
+  } finally {
+    finishRequest();
+  }
 });
 
 test("visual mask explicitly preserves recoverable source text", async ({ page }, testInfo) => {
@@ -267,13 +296,10 @@ test("sélection directe et commentaire ancré, puis biffage du texte ajouté sa
 
   await enterOrganizeMode(page);
   const download = page.waitForEvent("download");
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Exporter le PDF", exact: true }).click();
   const output = testInfo.outputPath("direct-redaction.pdf");
   await (await download).saveAs(output);
   const checked = validatePdf(output, 2);
-  expect(checked.text.match(/SECRET_TEST_12345/g)).toHaveLength(1);
-  expect(checked.text).toContain("Avant");
-  expect(checked.text).toContain("Après");
-  expect(checked.text).not.toContain("PRIVÉ");
+  expect(checked.text.trim()).toBe("");
+  expect(checked.imageCount).toBe(2);
 });

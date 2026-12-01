@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useFloatingPosition } from "../hooks/useFloatingPosition";
 import { useLocale, type Locale } from "../viewer/locale";
+import { SettingsGuide } from "./SettingsGuide";
 import { ToolbarIcon } from "./ToolbarIcon";
 
 export function SettingsPanel({ children, onClose, onLocale, author, onAuthor, onReset, resetDisabled }: {
@@ -41,5 +42,6 @@ export function SettingsPanel({ children, onClose, onLocale, author, onAuthor, o
       </button>
     </fieldset>
     <fieldset><legend>{t("Apparence")}</legend>{children}</fieldset>
+    <SettingsGuide />
   </section>, document.body);
 }

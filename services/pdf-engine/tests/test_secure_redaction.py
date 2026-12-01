@@ -11,6 +11,7 @@ from pydantic import ValidationError
 from pypdf import PdfReader
 
 from app import main
+from app.redaction_forms import DPI
 
 SECRET = "SECRET_TEST_12345"
 
@@ -37,7 +38,9 @@ def assert_no_secret(output):
     assert SECRET.encode() not in output
     with fitz.open(stream=output, filetype="pdf") as doc:
         for page in doc:
-            assert SECRET not in page.get_text()
+            assert not page.get_text()
+            assert len(page.get_images()) == 1
+            assert not page.get_fonts()
             assert not page.search_for(SECRET)
             assert not list(page.annots() or [])
         for xref in range(1, doc.xref_length()):
@@ -46,6 +49,30 @@ def assert_no_secret(output):
                 stream = doc.xref_stream(xref)
                 assert SECRET.encode() not in stream
                 assert SECRET.encode().hex().encode() not in stream.lower()
+
+
+def image_samples(page):
+    [image] = page.get_images(full=True)
+    pixels = fitz.Pixmap(page.parent, image[0])
+    assert not image[1] and pixels.n == 3 and not pixels.alpha
+    return pixels
+
+
+def assert_preserved_area(source, copy, rect):
+    """Compare the extracted RGB image with the source raster outside the mask."""
+    source.set_rotation(0)
+    expected = source.get_pixmap(dpi=DPI, colorspace=fitz.csRGB, alpha=False)
+    actual = image_samples(copy)
+    assert (expected.width, expected.height) == (actual.width, actual.height)
+    expected.set_origin(0, 0)
+    scale = DPI / 72
+    bounds = (fitz.Rect(rect) * fitz.Matrix(scale, scale)).irect
+    assert any(value < 240 for value in expected.samples)
+    assert all(
+        expected.pixel(x, y) == actual.pixel(x, y)
+        for y in range(bounds.y0, bounds.y1)
+        for x in range(bounds.x0, bounds.x1)
+    )
 
 
 @pytest.mark.parametrize("rotation", [0, 90, 180, 270])
@@ -61,9 +88,15 @@ def test_native_text_rotation_crop_and_neighbor(rotation, crop):
         source = doc.tobytes()
     result = export(source, [zone()])
     assert_no_secret(result)
-    with fitz.open(stream=result, filetype="pdf") as doc:
+    with (
+        fitz.open(stream=result, filetype="pdf") as doc,
+        fitz.open(stream=source) as original,
+    ):
         page = doc[0]
-        assert "PUBLIC_NEIGHBOR" in page.get_text()
+        offset = 20 if crop else 0
+        assert_preserved_area(
+            original[0], page, (30 - offset, 203 - offset, 170 - offset, 228 - offset)
+        )
         assert page.rotation == rotation
         page.set_rotation(0)
         # Native PDF (50, 290) corresponds to MuPDF (50, 110), offset by CropBox.
@@ -86,9 +119,11 @@ def test_redaction_zone_and_metadata_are_checked_separately():
 
     result = export(original_bytes, [zone()])
     assert_no_secret(result)
-    with fitz.open(stream=result, filetype="pdf") as copy:
-        assert copy[0].search_for(outside)
-        # Recomposition drops this document-level field. It is not a metadata scrub.
+    with (
+        fitz.open(stream=result, filetype="pdf") as copy,
+        fitz.open(stream=original_bytes) as original,
+    ):
+        assert_preserved_area(original[0], copy[0], (35, 205, 200, 230))
         assert copy.metadata["subject"] == ""
     with fitz.open(stream=original_bytes, filetype="pdf") as source:
         assert source[0].search_for(SECRET)
@@ -111,17 +146,18 @@ def test_scan_pixels_and_vector_content_removed():
     with fitz.open(stream=result, filetype="pdf") as doc:
         page = doc[0]
         assert page.get_pixmap().pixel(50, 110) == (0, 0, 0)
-        assert not any(d["color"] == (1, 0, 0) for d in page.get_drawings())
-        assert any(d["color"] == (0, 0, 1) for d in page.get_drawings())
+        assert not page.get_drawings()
         images = page.get_images(full=True)
         assert len(images) == 1
         pixels = fitz.Pixmap(doc, images[0][0])
         # Pixel data itself is replaced, not merely hidden by a black rectangle.
-        assert pixels.pixel(50, 110)[:3] == (255, 255, 255)
-        assert pixels.pixel(50, 220)[:3] != (0, 0, 0)
+        scale = DPI / 72
+        for y in range(260, 380):
+            assert all(pixels.pixel(x, y) == (0, 0, 0) for x in range(100, 550))
+        assert pixels.pixel(int(50 * scale), int(240 * scale)) == (0, 0, 255)
 
 
-def test_shared_image_refused():
+def test_shared_image_is_rasterized_independently_on_each_page():
     pixels = fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, 100, 100), False)
     pixels.clear_with(255)
     with fitz.open() as doc:
@@ -133,13 +169,13 @@ def test_shared_image_refused():
             fitz.Rect(0, 0, 400, 400), xref=xref
         )
         source = doc.tobytes()
-    with pytest.raises(HTTPException, match="") as error:
-        export(source, [zone()])
-    assert "partagée" in error.value.detail
+    with fitz.open(stream=export(source, [zone()])) as copy:
+        assert image_samples(copy[0]).pixel(150, 300) == (0, 0, 0)
+        assert image_samples(copy[1]).pixel(150, 300) == (255, 255, 255)
 
 
 @pytest.mark.parametrize("kind", ["form", "layer", "attachment", "alternative"])
-def test_complex_sources_fail_closed(kind):
+def test_complex_source_guard_and_fresh_image_output(kind):
     with fitz.open() as doc:
         page = doc.new_page(width=400, height=400)
         page.insert_text((40, 110), SECRET)
@@ -165,13 +201,29 @@ def test_complex_sources_fail_closed(kind):
             )
         source = doc.tobytes()
     with pytest.raises(HTTPException) as error:
-        export(source, [zone()])
+        main._check_redaction_source(source)
     assert error.value.status_code == 422
     if kind == "layer":
         assert "/OCProperties" in error.value.detail
     if kind == "alternative":
         assert "flux PDF (/ActualText)" in error.value.detail
         assert "ALTERNATE_WITNESS" not in error.value.detail
+    flattened = export(source, [zone()])
+    assert_no_secret(flattened)
+    reader = PdfReader(io.BytesIO(flattened), strict=True)
+    assert all(
+        key not in reader.trailer["/Root"]
+        for key in (
+            "/OCProperties",
+            "/StructTreeRoot",
+            "/AcroForm",
+            "/Names",
+            "/Metadata",
+            "/OpenAction",
+        )
+    )
+    with fitz.open(stream=flattened) as copy:
+        assert image_samples(copy[0]).pixel(150, 300) == (0, 0, 0)
 
 
 def test_refuses_a_zone_without_a_corresponding_output_page(tmp_path, monkeypatch):
@@ -229,8 +281,8 @@ def test_redacted_copy_is_verified_and_reopened_from_disk(tmp_path, monkeypatch)
         assert_no_secret(copy.read_bytes())
         reader = PdfReader(copy, strict=True)
         for page in reader.pages:
-            assert SECRET not in page.extract_text()
-            assert "PUBLIC_NEIGHBOR" in page.extract_text()
+            assert not page.extract_text()
+            assert "/Font" not in page["/Resources"]
     assert path.read_bytes() == original
     assert not list(main.OUTPUT_DIR.glob("*.tmp"))
     impossible_directory = tmp_path / "file-as-output-directory"
@@ -289,8 +341,8 @@ def test_portrait_landscape_multiline_and_invisible_ocr(size):
         source = doc.tobytes()
     result = export(source, [zone(rect=(30, height - 140, 230, height - 90))])
     assert_no_secret(result)
-    with fitz.open(stream=result, filetype="pdf") as doc:
-        assert "PUBLIC_NEIGHBOR" in doc[0].get_text()
+    with fitz.open(stream=result) as doc, fitz.open(stream=source) as original:
+        assert_preserved_area(original[0], doc[0], (35, 203, 160, 225))
 
 
 def test_malformed_and_encrypted_sources_fail_with_readable_error():
@@ -320,10 +372,11 @@ def test_encoded_alternative_text_name_is_refused():
         )
         source = doc.tobytes()
     with pytest.raises(HTTPException):
-        export(source, [zone()])
+        main._check_redaction_source(source)
+    assert_no_secret(export(source, [zone()]))
 
 
-def test_image_soft_mask_under_zone_is_refused():
+def test_image_soft_mask_under_zone_is_replaced():
     pixels = fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, 100, 100), True)
     pixels.clear_with(255)
     pixels.set_alpha(bytes([128] * 10_000))
@@ -331,12 +384,11 @@ def test_image_soft_mask_under_zone_is_refused():
         page = doc.new_page(width=400, height=400)
         page.insert_image(page.rect, stream=pixels.tobytes("png"))
         source = doc.tobytes()
-    with pytest.raises(HTTPException) as error:
-        export(source, [zone()])
-    assert "transparence" in error.value.detail
+    with fitz.open(stream=export(source, [zone()])) as copy:
+        assert image_samples(copy[0]).pixel(150, 300) == (0, 0, 0)
 
 
-def test_touched_annotation_objects_are_removed_and_other_notes_remain():
+def test_annotation_objects_are_removed_and_other_appearances_remain():
     with fitz.open() as doc:
         page = doc.new_page(width=400, height=400)
         page.insert_text((40, 110), SECRET)
@@ -348,7 +400,9 @@ def test_touched_annotation_objects_are_removed_and_other_notes_remain():
     with fitz.open(stream=output, filetype="pdf") as doc:
         page = doc[0]
         assert SECRET not in page.get_text()
-        assert [annot.info["content"] for annot in page.annots()] == ["PUBLIC_NOTE"]
+        assert not list(page.annots())
+        with fitz.open(stream=source) as original:
+            assert_preserved_area(original[0], page, (40, 220, 60, 240))
         for xref in range(1, doc.xref_length()):
             assert SECRET not in doc.xref_object(xref)
             if doc.xref_is_stream(xref):
@@ -383,5 +437,54 @@ def test_biffage_ignores_marker_spelling_in_comments_and_text(stream_suffix):
     )
     assert response.status_code == 200
     assert_no_secret(response.body)
-    with fitz.open(stream=response.body, filetype="pdf") as document:
-        assert document[0].search_for("PUBLIC_NEIGHBOR")
+    with (
+        fitz.open(stream=response.body) as document,
+        fitz.open(stream=source) as original,
+    ):
+        assert_preserved_area(original[0], document[0], (35, 202, 180, 226))
+
+
+def test_reordered_multi_source_plan_masks_all_copies_of_the_target_page():
+    with fitz.open() as first, fitz.open() as second:
+        first.new_page(width=400, height=400).insert_text((40, 110), SECRET)
+        page = second.new_page(width=500, height=350)
+        page.draw_rect((30, 95, 220, 140), color=None, fill=(0, 0, 1))
+        sources = {"first": first.tobytes(), "second": second.tobytes()}
+    plan = main.OrganizeExportPlan.model_validate(
+        {
+            "pages": [
+                {"sourceDocumentId": "second", "sourcePageIndex": 0, "rotation": 90},
+                {"sourceDocumentId": "first", "sourcePageIndex": 0, "rotation": 180},
+                {"sourceDocumentId": "first", "sourcePageIndex": 0},
+            ],
+            "redactions": [{**zone(), "sourceDocumentId": "first"}],
+        }
+    )
+    output = main.export_organized_pdf(sources, plan)
+    assert_no_secret(output)
+    with fitz.open(stream=output) as document:
+        assert [page.rotation for page in document] == [90, 180, 0]
+        assert document[0].rect == fitz.Rect(0, 0, 350, 500)
+        assert image_samples(document[0]).pixel(150, 300) == (0, 0, 255)
+        assert all(
+            image_samples(page).pixel(150, 300) == (0, 0, 0) for page in document[1:]
+        )
+
+
+def test_encrypted_copy_keeps_lossless_pixels_even_with_small_profile():
+    with fitz.open() as document:
+        page = document.new_page(width=400, height=400)
+        page.insert_text((40, 110), SECRET)
+        source = document.tobytes()
+    output = export(
+        source,
+        [zone()],
+        exportOptions={"quality": "small", "openPassword": "synthetic-password"},
+    )
+    with fitz.open(stream=output) as document:
+        assert document.is_encrypted
+        assert document.authenticate("synthetic-password")
+        assert not document[0].get_text()
+        image = image_samples(document[0])
+        assert image.width == 1112
+        assert image.pixel(150, 300) == (0, 0, 0)

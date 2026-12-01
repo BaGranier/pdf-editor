@@ -1,9 +1,10 @@
+import { SecureExportNotice } from "./SecureExportNotice";
 import { useLocale } from "../viewer/locale";
 import { useEffect, useRef, useState } from "react";
 import { EXPORT_QUALITY_LABELS, type ExportOptions } from "../saving/exportOptions";
 
-type Props = { busy: boolean; onCancel: () => void; onExport: (options: ExportOptions) => Promise<boolean> };
-export function AdvancedExportDialog({ busy, onCancel, onExport }: Props) {
+type Props = { busy: boolean; secureExport?: boolean; onAbort?: () => void; onCancel: () => void; onExport: (options: ExportOptions) => Promise<boolean> };
+export function AdvancedExportDialog({ busy, secureExport, onAbort, onCancel, onExport }: Props) {
   const { t: localize } = useLocale();
   const [quality, setQuality] = useState<ExportOptions["quality"]>("maximum");
   const [flattenForms, setFlattenForms] = useState(false);
@@ -18,7 +19,7 @@ export function AdvancedExportDialog({ busy, onCancel, onExport }: Props) {
   const dialogRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
-    dialogRef.current?.querySelector<HTMLElement>("select")?.focus();
+    dialogRef.current?.querySelector<HTMLElement>("select, input")?.focus();
     return () => previous?.focus();
   }, []);
   const submit = async () => {
@@ -41,12 +42,15 @@ export function AdvancedExportDialog({ busy, onCancel, onExport }: Props) {
     }
   }}>
     <h2 id="advanced-export-title">{localize("Exporter / Finaliser")}</h2>
+    {secureExport ? <SecureExportNotice /> : null}
     <fieldset disabled={busy}>
+      {secureExport ? null : <>
       <label>{localize("Profil")}<select aria-label={localize("Profil de compression")} value={quality} onChange={(e) => setQuality(e.target.value as ExportOptions["quality"])}>{Object.entries(EXPORT_QUALITY_LABELS).map(([value, label]) => <option key={value} value={value}>{localize(label)}</option>)}</select></label>
       <p>{localize("Qualité maximale conserve les images. Équilibré et Taille réduite recompressent les images et réduisent leur résolution ; texte et formes restent vectoriels.")}</p>
       <label><input type="checkbox" checked={flattenForms} onChange={(e) => setFlattenForms(e.target.checked)} />{localize("Finaliser les champs de formulaire")}</label>
       <label><input type="checkbox" checked={flattenAnnotations} onChange={(e) => setFlattenAnnotations(e.target.checked)} />{localize("Finaliser les annotations")}</label>
       <p>{localize("Les objets ajoutés sont toujours intégrés au PDF. La finalisation rend les champs ou annotations permanents. Le contenu des commentaires et les pièces jointes des annotations finalisées sont supprimés.")}</p>
+      </>}
       <label>{localize("Mot de passe d’ouverture")}<input type="password" autoComplete="new-password" value={openPassword} onChange={(e) => setOpenPassword(e.target.value)} /></label>
       <label>{localize("Confirmer le mot de passe d’ouverture")}<input type="password" autoComplete="new-password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} /></label>
       <label>{localize("Mot de passe propriétaire")}<input type="password" autoComplete="new-password" value={ownerPassword} onChange={(e) => setOwnerPassword(e.target.value)} /></label>
@@ -56,6 +60,6 @@ export function AdvancedExportDialog({ busy, onCancel, onExport }: Props) {
       <p>{localize("Certains lecteurs ignorent les permissions PDF. Une signature graphique n’est pas une signature numérique avec certificat.")}</p>
     </fieldset>
     {error ? <p role="alert">{localize(error)}</p> : null}
-    <div className="unsaved-dialog__actions"><button type="button" disabled={busy} onClick={onCancel}>{localize("Annuler")}</button><button type="button" disabled={busy} onClick={() => void submit()}>{busy ? localize("Export en cours…") : localize("Exporter")}</button></div>
+    <div className="unsaved-dialog__actions"><button type="button" disabled={busy && !onAbort} onClick={busy ? onAbort : onCancel}>{localize("Annuler")}</button><button type="button" disabled={busy} onClick={() => void submit()}>{busy ? localize("Export en cours…") : localize("Exporter")}</button></div>
   </section></div>;
 }

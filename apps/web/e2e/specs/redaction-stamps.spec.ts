@@ -70,15 +70,13 @@ test("redaction stamp: two pages, history, persistence and secure copy", async (
   await page.screenshot({ path: testInfo.outputPath("stamp-pending.png") });
   await enterOrganizeMode(page);
   await page.getByLabel("Nom du PDF exporté").fill("redacted-copy.pdf");
-  page.once("dialog", (dialog) => dialog.accept());
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Exporter le PDF", exact: true }).click();
   const output = testInfo.outputPath("redacted-copy.pdf");
   await (await download).saveAs(output);
   const checked = validatePdf(output, 2);
-  expect(checked.text).not.toContain("SECRET_TEST_12345");
-  expect(checked.text).toContain("APPROUVÉ");
-  expect(checked.text).toContain("PUBLIC_NEIGHBOR_PAGE_1");
+  expect(checked.text.trim()).toBe("");
+  expect(checked.imageCount).toBe(2);
   execFileSync("uv", ["run", "--project", "../../services/pdf-engine", "python", "-c", "import fitz,sys; d=fitz.open(sys.argv[1]); assert all(d[i].get_pixmap().pixel(50,110)==(0,0,0) for i in range(2)); assert b'SECRET_TEST_12345' not in open(sys.argv[1],'rb').read()", output], { env: { ...process.env, UV_CACHE_DIR: path.resolve("../../.uv-cache") } });
   await expect(page.getByRole("button", { name: "redacted-copy.pdf, document actif" })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("exported-copy.png") });

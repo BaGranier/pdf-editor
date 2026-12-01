@@ -52,7 +52,7 @@ const english: Record<string, string> = {
   "Recherche impossible.": "Search failed.", "Aucune zone créée.": "No areas created.",
   "La suppression définitive s’effectue lors de la génération du PDF.": "The content is permanently removed when the PDF is generated.",
   "Tracez un rectangle.": "Draw a rectangle.", "Glissez sur le passage ou double-cliquez sur un mot.": "Drag across the passage or double-click a word.",
-  "Le biffage par zones ne supprime pas les données ailleurs dans le document, notamment les métadonnées.": "Redaction areas do not remove data elsewhere in the document, including metadata.",
+  "Le contenu visible hors des zones biffées reste visible dans la copie aplatie.": "Content visible outside redacted areas remains visible in the flattened copy.",
   "La recherche utilise le texte natif, le texte modifié et l’OCR des pages comportant du contenu visuel. Vérifiez les zones avant de générer le PDF.": "Search uses PDF text, edited text, and OCR on pages with visual content. Review the areas before generating the PDF.",
   "Erreur du backend": "PDF engine error",
 };

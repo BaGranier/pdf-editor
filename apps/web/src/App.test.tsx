@@ -1787,7 +1787,7 @@ describe("App", () => {
     ).toHaveAccessibleDescription("Modifications non sauvegardées.");
   });
 
-  it.each([false, true])("requests a tagged image copy only with explicit consent (%s)", async (consent) => {
+  it("automatically requests a verified flattened copy without fallback", async () => {
     saveViewerPreferences({
       theme: "light",
       sidebarVisible: true,
@@ -1806,19 +1806,17 @@ describe("App", () => {
       edits: [{ id: "zone", type: "redaction", page: 1, rect: { x0: 20, y0: 20, x1: 40, y1: 40 } }],
       editsDirty: true,
     });
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(true).mockReturnValueOnce(consent);
-    const taggedImageRequests: boolean[] = [];
-    vi.stubGlobal("fetch", vi.fn(async (_url: string, request: RequestInit) => {
-      const requested = (request.body as FormData).get("taggedImageCopy") === "true";
-      taggedImageRequests.push(requested);
-      return requested
-        ? new Response("%PDF-final", {
-            headers: { "X-Pdf-Secure-Redaction": "verified", "Content-Disposition": 'attachment; filename="copy.pdf"' },
-          })
-        : Response.json({ detail: "Biffage sécurisé refusé." }, {
-            status: 422, headers: { "X-Pdf-Tagged-Image-Copy": "available" },
-          });
-    }));
+    const confirm = vi.spyOn(window, "confirm");
+    const fetchMock = vi.fn(async (_url: string, _request: RequestInit) =>
+      new Response("%PDF-final", {
+        headers: {
+          "X-Pdf-Secure-Redaction": "verified",
+          "X-Pdf-Redaction-Mode": "flattened",
+          "Content-Disposition": 'attachment; filename="copy.pdf"',
+        },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
     const download = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     vi.stubGlobal("URL", { createObjectURL: vi.fn(() => "blob:copy"), revokeObjectURL: vi.fn() });
     try {
@@ -1826,16 +1824,13 @@ describe("App", () => {
       await screen.findByRole("region", { name: "Aperçu PDF tagged.pdf" });
       fireEvent.click(navigationTool("Organiser"));
       fireEvent.click(screen.getByRole("button", { name: "Exporter le PDF" }));
-      await waitFor(() => expect(confirm).toHaveBeenNthCalledWith(2, expect.stringContaining("200 dpi")));
-      if (consent) {
-        await screen.findByRole("region", { name: "Aperçu PDF copy.pdf" });
-        expect(taggedImageRequests).toEqual([false, true]);
-        expect(download).toHaveBeenCalledOnce();
-      } else {
-        await screen.findByText(/Aucun PDF biffé n’a été enregistré/);
-        expect(taggedImageRequests).toEqual([false]);
-        expect(download).not.toHaveBeenCalled();
-      }
+      await screen.findByRole("region", { name: "Aperçu PDF copy.pdf" });
+      expect(confirm).not.toHaveBeenCalled();
+      expect(fetchMock).toHaveBeenCalledOnce();
+      const request = fetchMock.mock.calls[0][1].body as FormData;
+      expect(request.has("taggedImageCopy")).toBe(false);
+      expect(JSON.parse(String(request.get("plan"))).redactions).toHaveLength(1);
+      expect(download).toHaveBeenCalledOnce();
     } finally {
       download.mockRestore();
       confirm.mockRestore();

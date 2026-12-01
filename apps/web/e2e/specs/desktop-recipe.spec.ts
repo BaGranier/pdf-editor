@@ -37,7 +37,6 @@ async function saveCopy(page: Page, filename: string) {
   await page.getByRole("button", { name: "Enregistrer sous…", exact: true }).first().click();
   const dialog = page.getByRole("dialog", { name: "Enregistrer sous" });
   await dialog.getByRole("textbox").fill(path.basename(filename));
-  page.once("dialog", (confirmation) => confirmation.accept());
   const pending = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await (await pending).saveAs(filename);
@@ -143,10 +142,9 @@ test("OCR, accordéon et brouillon de biffage avant export sécurisé", async ({
   await page.getByRole("button", { name: "Fermer onglet" }).click();
   await expect(page.getByLabel("Biffage page 1", { exact: true })).toBeVisible();
   await enterOrganizeMode(page);
-  page.once("dialog", (confirmation) => confirmation.accept());
   const pending = page.waitForEvent("download");
   await page.getByRole("button", { name: "Exporter le PDF", exact: true }).click();
   const result = info.outputPath("scan-redacted.pdf");
   await (await pending).saveAs(result);
-  python("import fitz,sys; d=fitz.open(sys.argv[1]); p=d[0]; assert not p.get_text().strip(); assert p.get_images() and any(draw['fill']==(0,0,0) for draw in p.get_drawings())", result);
+  python("import fitz,sys; d=fitz.open(sys.argv[1]); p=d[0]; assert not p.get_text().strip(); assert len(p.get_images())==1 and not p.get_drawings(); pix=fitz.Pixmap(d,p.get_images()[0][0]); assert not pix.alpha and pix.samples.count(bytes(300))>20", result);
 });

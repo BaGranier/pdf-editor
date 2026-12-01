@@ -5,8 +5,13 @@ import pytest
 from fastapi import HTTPException
 from pypdf import PdfReader
 
-from app import main
-from test_secure_redaction import SECRET, assert_no_secret, export, zone
+from test_secure_redaction import (
+    SECRET,
+    assert_no_secret,
+    assert_preserved_area,
+    export,
+    zone,
+)
 
 PUBLIC = "PUBLIC_FORM_WITNESS"
 
@@ -52,14 +57,15 @@ def test_nested_form_is_reconstructed_without_old_streams(rotate):
         assert not doc[0].get_xobjects()
         assert len(doc[0].get_images()) == 1
         assert doc[0].get_pixmap().pixel(int(center.x), int(center.y)) == (0, 0, 0)
-        assert "VECTOR_PAGE" in doc[1].get_text()
+        with fitz.open(stream=source) as original:
+            assert_preserved_area(original[1], doc[1], (30, 290, 150, 322))
     reader = PdfReader(io.BytesIO(result), strict=True)
     assert not reader.pages[0].extract_text().strip()
     assert "/Font" not in reader.pages[0]["/Resources"]
     assert result.count(b"%%EOF") == 1
 
 
-def test_off_zone_form_and_unaffected_text_remain_vector():
+def test_off_zone_form_and_unaffected_text_stay_visible():
     source = source_with_forms()
     with fitz.open(stream=source, filetype="pdf") as doc:
         page = doc[0]
@@ -67,9 +73,9 @@ def test_off_zone_form_and_unaffected_text_remain_vector():
         area = hit * ~page.transformation_matrix
     result = export(source, [zone(rect=tuple(area))])
     with fitz.open(stream=result, filetype="pdf") as doc:
-        assert doc[0].get_xobjects()
-        assert SECRET in doc[0].get_text() and PUBLIC in doc[0].get_text()
-        assert "OUTSIDE_FORM" not in doc[0].get_text()
+        assert not doc[0].get_xobjects() and not doc[0].get_text()
+        with fitz.open(stream=source) as original:
+            assert_preserved_area(original[0], doc[0], (40, 25, 300, 200))
 
 
 def test_shared_and_repeated_placements_preserved_visually_without_original_forms():
@@ -97,32 +103,16 @@ def test_shared_and_repeated_placements_preserved_visually_without_original_form
                 / len(visible.samples)
                 < 35
             )
-        assert "VECTOR_PAGE" in doc[2].get_text()
+        with fitz.open(stream=source) as original:
+            assert_preserved_area(original[2], doc[2], (30, 290, 150, 322))
 
 
 def test_complex_raster_budget_fails_closed():
     source = source_with_forms(too_large=True)
     with fitz.open(stream=source, filetype="pdf") as doc:
         area = doc[0].search_for(SECRET)[0] * ~doc[0].transformation_matrix
-    with pytest.raises(HTTPException, match="volumineuses"):
+    with pytest.raises(HTTPException, match="budget de rendu"):
         export(source, [zone(rect=tuple(area))])
-
-
-def test_export_reports_pages_reconstructed():
-    source = source_with_forms()
-    with fitz.open(stream=source, filetype="pdf") as doc:
-        area = doc[0].search_for(SECRET)[0] * ~doc[0].transformation_matrix
-    plan = main.OrganizeExportPlan.model_validate(
-        {
-            "pages": [{"sourcePageIndex": 0}, {"sourcePageIndex": 1}],
-            "redactions": [zone(rect=tuple(area))],
-        }
-    )
-    warnings = []
-    main.export_organized_pdf({"source": source}, plan, warnings)
-    assert [(warning.type, warning.page) for warning in warnings] == [
-        ("redaction_rasterized", 1)
-    ]
 
 
 def test_final_export_preserves_distinct_identical_redacted_pages():

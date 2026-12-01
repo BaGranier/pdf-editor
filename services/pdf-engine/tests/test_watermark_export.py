@@ -75,9 +75,11 @@ def test_range_two_to_four_and_combination_with_secure_redaction():
     marks = [watermark(page, text="BROUILLON") for page in [2, 3, 4]]
     output = export_resolved(source, matches, stamps=marks)
     assert_no_secret(output)
-    with fitz.open(stream=output, filetype="pdf") as doc:
+    with fitz.open(stream=output) as doc:
+        blank = doc[0].get_pixmap(clip=fitz.Rect(0, 160, 400, 600)).samples
         for index, page in enumerate(doc):
-            assert ("BROUILLON" in page.get_text()) == (index in [1, 2, 3])
+            area = page.get_pixmap(clip=fitz.Rect(0, 160, 400, 600)).samples
+            assert (area != blank) == (index in [1, 2, 3])
 
 
 def test_visual_mask_leaves_secret_extractible():

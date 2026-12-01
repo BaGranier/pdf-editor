@@ -1,4 +1,5 @@
 import { LocaleContext, localizePdfError, translator, useLocale, type Locale } from "./viewer/locale";
+import { SecureExportNotice } from "./components/SecureExportNotice";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { TextSelectionActions } from "./components/TextSelectionActions";
 import { facingSpreadSize, isMultipageMode, isScrollingMode, PAGE_ROW_GAP } from "./viewer/pageLayout";
@@ -176,7 +177,7 @@ import {
 } from "./editing/state";
 import { getSuggestedPdfSaveName } from "./saving/fileName";
 import { downloadPdfToBrowser } from "./saving/destination";
-import { buildPdfExportPayload } from "./saving/exportPayload";
+import { buildPdfExportPayload, getRedactedOutputPages } from "./saving/exportPayload";
 import { executePdfExport } from "./saving/exportRequest";
 import { openPdfBlobForPrint, printPdfBlob } from "./saving/print";
 import { computeFitScale } from "./viewer/fit";
@@ -2145,6 +2146,8 @@ type OrganizePagesProps = {
   outputName: string;
   saveToOutputDir: boolean;
   isExporting: boolean;
+  secureExport: boolean;
+  onAbortExport?: () => void;
   exportFeedback: ExportFeedback | null;
   onToggleSelection: (pageId: string) => void;
   onMovePageByIndex: (fromIndex: number, toIndex: number) => void;
@@ -2211,6 +2214,8 @@ function OrganizePages({
   outputName,
   saveToOutputDir,
   isExporting,
+  secureExport,
+  onAbortExport,
   exportFeedback,
   onToggleSelection,
   onMovePageByIndex,
@@ -2333,6 +2338,8 @@ function OrganizePages({
         </div>
       </header>
 
+      {secureExport ? <SecureExportNotice /> : null}
+      {onAbortExport ? <button type="button" onClick={onAbortExport}>{localize("Annuler l’export")}</button> : null}
       <section className="organize-source-summary" aria-label={localize("Sources du plan d'export")}>
         <span className="organize-source-summary__label">Sources</span>
         {sourceSummary.map(([sourceDocumentId, source]) => (
@@ -2989,6 +2996,8 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
   const [exportPhase, setExportPhase] = useState<"preparing" | "writing" | null>(null);
   const exportInProgress = useRef(false);
   const isExporting = exportPhase !== null;
+  const exportAbort = useRef<AbortController | null>(null);
+  const abortPreparingExport = exportPhase === "preparing" && exportAbort.current ? () => exportAbort.current?.abort() : undefined;
   const [pendingBrowserSaves, setPendingBrowserSaves] = useState<Record<string, PendingBrowserSave>>({});
   const pendingSaveEntries = Object.entries(pendingBrowserSaves);
   const [pendingBrowserDocumentId, pendingBrowserSave] = pendingSaveEntries[pendingSaveEntries.length - 1] ?? [];
@@ -3039,6 +3048,8 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
       createInitialPagePlan(activeDocument.id, activeDocument.fileName, activeDocument.pageCount)
     );
   }, [activeDocument?.id, activeDocument?.fileName, activeDocument?.pageCount, organizationPlans]);
+  const secureExport = activeOrganizationPlan !== null &&
+    getRedactedOutputPages(activeOrganizationPlan, pdfEditsByDocument).length > 0;
   const activePageNumber = activeDocument
     ? Math.min(
         Math.max(1, activePageByDocument[activeDocument.id] ?? 1),
@@ -5096,6 +5107,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
     exportInProgress.current = true;
     setExportPhase("preparing");
     setExportFeedback(null);
+    const controller = new AbortController();
     let delivering = false;
     try {
       const payloadResult = buildPdfExportPayload({
@@ -5118,43 +5130,18 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
         setExportFeedback({ kind: "error", message: payload.message });
         return false;
       }
-      const redactionPages = payload.redactionPages ?? [];
-      const hasRedactions = redactionPages.length > 0;
-      if (hasRedactions) {
-        const list = redactionPages.slice(0, 12).join(", ");
-        const remaining = redactionPages.length - 12;
-        const details = remaining > 0 ? `${list} et ${remaining} autre(s)` : list;
-        const preflight = (locale === "en" ? [
-          `Secure redaction copy. Output pages: ${details}.`,
-          "Check the black areas. Their content will be permanently removed from the copy. The source PDF is preserved.",
-          "The engine removes intersecting annotations. It may reconstruct pages that use shared or nested PDF objects. Text selection and accessibility are reduced on those pages.",
-        ] : [
-          `Biffage sécurisé de la copie, pages de sortie concernées : ${details}.`,
-          "Vérifiez les zones noires. Leur contenu sera supprimé définitivement dans la copie. Le PDF source sera conservé.",
-          "Le moteur retire les annotations touchées. Il peut reconstruire les pages qui utilisent des objets PDF imbriqués ou partagés. La sélection de texte et l’accessibilité sont réduites sur ces pages.",
-        ]).join("\n\n");
-        if (!window.confirm(preflight)) {
-          setExportFeedback({ kind: "warning", message: locale === "en" ? "Redaction cancelled." : "Opération annulée avant le biffage." });
-          return false;
-        }
-      }
-      const request = {
+      const hasRedactions = Boolean(payload.redactionPages?.length);
+      if (hasRedactions) exportAbort.current = controller;
+      controller.signal.throwIfAborted();
+      const exported = await executePdfExport({
         backendUrl,
         formData: payload.formData,
         fallbackFileName: payload.outputName,
         readBodyAsArrayBuffer: isDesktopRuntime(),
         requireSecureRedaction: hasRedactions,
-      };
-      let exported = await executePdfExport(request);
-      if (!exported.ok && exported.taggedImageCopyAvailable && hasRedactions && operation !== "print") {
-        const acceptImageCopy = window.confirm(t(
-          "Ce PDF balisé ne peut pas être biffé en mode standard. Créer une copie biffée de toutes les pages en images à 200 dpi ? La copie perdra la recherche et la sélection du texte, les liens, les annotations et les balises d’accessibilité. Le PDF source sera conservé.",
-        ));
-        if (acceptImageCopy) {
-          request.formData.set("taggedImageCopy", "true");
-          exported = await executePdfExport(request);
-        }
-      }
+        signal: controller.signal,
+      });
+      controller.signal.throwIfAborted();
       if (!exported.ok) {
         setExportFeedback({
           kind: "error",
@@ -5176,16 +5163,13 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
       const textOverflowWarningCount = exported.warnings.filter(
         (warning) => warning.type === "text_overflow",
       ).length;
-      const rasterizedPages = exported.warnings.flatMap((warning) => warning.type === "redaction_rasterized" ? [warning.page] : []);
-      const rasterMessage = rasterizedPages.length ? (locale === "en"
-        ? ` Pages rendered as images for secure redaction: ${rasterizedPages.join(", ")}. Text selection and accessibility are reduced on those pages.`
-        : ` Pages reconstruites en image pour le biffage sécurisé : ${rasterizedPages.join(", ")}. La sélection de texte et l’accessibilité sont réduites sur ces pages.`) : "";
       const textOverflowMessage = (textOverflowWarningCount
         ? " " + (textOverflowWarningCount === 1
           ? t("1 zone de texte dépassait de son cadre. Son export a été réalisé en mode best effort.")
           : t("{0} zones de texte dépassaient de leur cadre. Leur export a été réalisé en mode best effort.", textOverflowWarningCount))
-        : "") + rasterMessage;
+        : "");
       delivering = true;
+      exportAbort.current = null;
       setExportPhase("writing");
       const desktopSource = document?.saveDestination ?? null;
       const needsNativeDialog = hasRedactions || operation === "save_as" || operation === "export";
@@ -5219,7 +5203,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
           })
         : downloadPdfToBrowser(exported.pdfBlob, exported.downloadedName);
       const operationLabel = operation === "export" ? "exporté" : "sauvegardé";
-      const sizeReport = exportOptions ? t(" Taille source : {0} octets. Taille exportée : {1} octets. Profil : {2}.", documents.filter((doc) => organizationPlans[documentId]?.pages.some((page) => page.sourceDocumentId === doc.id) || doc.id === documentId).reduce((size, doc) => size + doc.file.size, 0).toLocaleString(locale), exported.pdfBlob.size.toLocaleString(locale), t(EXPORT_QUALITY_LABELS[exportOptions.quality])) : "";
+      const sizeReport = exportOptions ? t(" Taille source : {0} octets. Taille exportée : {1} octets. Profil : {2}.", documents.filter((doc) => organizationPlans[documentId]?.pages.some((page) => page.sourceDocumentId === doc.id) || doc.id === documentId).reduce((size, doc) => size + doc.file.size, 0).toLocaleString(locale), exported.pdfBlob.size.toLocaleString(locale), (hasRedactions ? t("PDF sécurisé aplati") : t(EXPORT_QUALITY_LABELS[exportOptions.quality]))) : "";
       const delivery = nativeSave
         ? locale === "en" ? `PDF ${operation === "export" ? "exported" : "saved"} successfully: ${savedFileName}.` : `PDF ${operationLabel} avec succès : ${savedFileName}.`
         : locale === "en" ? `Download requested: ${savedFileName}.` : `Téléchargement demandé : ${savedFileName}.`;
@@ -5240,7 +5224,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
             ));
           }
           setExportFeedback({
-            kind: exported.outputWarning || textOverflowWarningCount > 0 || rasterizedPages.length > 0 ? "warning" : "success",
+            kind: exported.outputWarning || textOverflowWarningCount > 0 ? "warning" : "success",
             message: `${exportMessage}${sizeReport}${textOverflowMessage}${exportOptions?.openPassword || exportOptions?.ownerPassword ? t(" PDF chiffré : la sortie n’est pas rouverte automatiquement dans l’application.") : ""}`,
           });
         } else {
@@ -5256,7 +5240,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
         setExportFeedback({
           kind:
             exported.outputWarning ||
-            textOverflowWarningCount > 0 || rasterizedPages.length > 0 ||
+            textOverflowWarningCount > 0 ||
             exportUsageWarnings.length > 0
               ? "warning"
               : "success",
@@ -5291,6 +5275,10 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
       }
       return true;
     } catch (error) {
+      if (controller.signal.aborted) {
+        setExportFeedback({ kind: "warning", message: t("Export annulé.") });
+        return false;
+      }
       const message = delivering
         ? error instanceof Error && error.name === "PreviewSaveLimitError"
           ? error.message
@@ -5299,6 +5287,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
       setExportFeedback({ kind: "error", message });
       return false;
     } finally {
+      exportAbort.current = null;
       exportInProgress.current = false;
       setExportPhase(null);
     }
@@ -5892,7 +5881,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
           }}
         />
       </header>
-      {isAdvancedExportOpen ? <AdvancedExportDialog busy={isExporting} onCancel={() => setIsAdvancedExportOpen(false)} onExport={async (options) => {
+      {isAdvancedExportOpen ? <AdvancedExportDialog busy={isExporting} secureExport={secureExport} onAbort={abortPreparingExport} onCancel={() => setIsAdvancedExportOpen(false)} onExport={async (options) => {
         if (!activeDocument) return false;
         const saved = await generatePdfForDocument(activeDocument.id, "export", undefined, options);
         if (saved) setIsAdvancedExportOpen(false);
@@ -5967,6 +5956,11 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
             saveAsDocument.workingSaveName,
           )}
           isSaving={isExporting}
+          secureExport={getRedactedOutputPages(
+            organizationPlans[saveAsDocument.id] ?? createInitialPagePlan(saveAsDocument.id, saveAsDocument.fileName, saveAsDocument.pageCount),
+            pdfEditsByDocument,
+          ).length > 0}
+          onAbort={abortPreparingExport}
           errorMessage={
             exportFeedback?.kind === "error" ? exportFeedback.message : null
           }
@@ -6152,6 +6146,8 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
         ) : workspaceMode === "read" && exportPhase ? (
           <div className="export-read-feedback organize-feedback organize-feedback--progress" role="status">
             <span>{exportPhase === "preparing" ? t("Préparation du PDF…") : t("Remise de la copie à la destination…")}</span>
+            {secureExport ? <SecureExportNotice /> : null}
+            {abortPreparingExport ? <button type="button" onClick={abortPreparingExport}>{t("Annuler l’export")}</button> : null}
           </div>
         ) : (workspaceMode === "read" && exportFeedback) || pendingBrowserSave ? (
           <div
@@ -6255,6 +6251,8 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
             outputName={outputName}
             saveToOutputDir={!activeDocument.sessionOnly && saveToOutputDir}
             isExporting={isExporting}
+            secureExport={secureExport}
+            onAbortExport={abortPreparingExport}
             exportFeedback={exportFeedback}
             onToggleSelection={toggleOrganizedPageSelection}
             onMovePageByIndex={moveOrganizedPage}
@@ -6361,7 +6359,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
               {redactionTextActive && [...redactionIndex.pages.values()].some((page) => page.issue) ?
                 <p role="status">{t("OCR à vérifier, pages source ")}{[...redactionIndex.pages.values()].filter((page) => page.issue).map((page) => page.page).join(", ")}.</p> : null}
               <p>{redactionTextActive ? t("Glissez sur le passage ou double-cliquez sur un mot.") : t("Tracez un rectangle.")} {t("La suppression définitive s’effectue lors de la génération du PDF.")}</p>
-              <p>{t("Le biffage par zones ne supprime pas les données ailleurs dans le document, notamment les métadonnées.")}</p>
+              <p>{t("Le contenu visible hors des zones biffées reste visible dans la copie aplatie.")}</p>
               {selectedPdfEdit?.type === "redaction" ? <button type="button" onClick={() => deletePdfEdit(selectedPdfEdit.id)}>{t("Supprimer le biffage")}</button> : null}
             </section>
           ) : workspaceMode === "read" && (selectedTextEdit || selectedNativeTextEdit) ? (

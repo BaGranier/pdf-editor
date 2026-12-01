@@ -40,6 +40,9 @@ def tagged_pdf(*, blocker: str | None = None) -> bytes:
         if blocker == "layer":
             ocg = document.add_ocg("Hidden synthetic layer", on=False)
             page.insert_text((40, 100), "HIDDEN", oc=ocg)
+            page.draw_rect((30, 250, 55, 285), fill=(0, 1, 1), color=None, oc=ocg)
+            visible = document.add_ocg("Visible synthetic layer", on=True)
+            page.draw_rect((80, 250, 120, 285), fill=(1, 0, 0), color=None, oc=visible)
         elif blocker == "layer_marker":
             document.update_stream(
                 stream, document.xref_stream(stream) + b"\n/O#43 /Example BDC EMC"
@@ -50,7 +53,7 @@ def tagged_pdf(*, blocker: str | None = None) -> bytes:
         return document.tobytes()
 
 
-def export(source, *, accept=False, extra=None):
+def export(source, *, extra=None):
     return asyncio.run(
         main.export_organize_pdf(
             plan=json.dumps(
@@ -69,33 +72,32 @@ def export(source, *, accept=False, extra=None):
                 }
             ),
             file=UploadFile(io.BytesIO(source), filename="synthetic.pdf"),
-            tagged_image_copy=accept,
         )
     )
 
 
-def test_tagged_image_copy_requires_consent_and_contains_only_verified_pixels(
-    tmp_path, monkeypatch
+@pytest.mark.parametrize("rich_object", [None, "layer", "attachment"])
+def test_tagged_documents_automatically_use_only_verified_pixels(
+    tmp_path,
+    monkeypatch,
+    rich_object,
 ):
     monkeypatch.setattr(main, "OUTPUT_DIR", tmp_path)
-    source = tagged_pdf()
-    with pytest.raises(HTTPException) as refused:
-        export(source)
-    assert refused.value.status_code == 422
-    assert refused.value.headers == {"X-Pdf-Tagged-Image-Copy": "available"}
-    assert not list(tmp_path.iterdir())
+    source = tagged_pdf(blocker=rich_object)
+    with pytest.raises(HTTPException):
+        main._check_redaction_source(source)
 
-    response = export(source, accept=True)
+    response = export(source)
     assert response.headers["x-pdf-secure-redaction"] == "verified"
-    assert json.loads(response.headers["x-pdf-export-warnings"]) == [
-        {"type": "redaction_rasterized", "page": 1},
-        {"type": "redaction_rasterized", "page": 2},
-    ]
+    assert response.headers["x-pdf-redaction-mode"] == "flattened"
     assert response.headers["x-pdf-output-status"] == "saved"
     output = next(tmp_path.glob("*.pdf"))
     assert output.read_bytes() == response.body
     reader = PdfReader(output, strict=True)
-    assert "/StructTreeRoot" not in reader.trailer["/Root"]
+    assert all(
+        key not in reader.trailer["/Root"]
+        for key in ("/StructTreeRoot", "/OCProperties", "/Names")
+    )
     assert "/Prev" not in reader.trailer
     assert not any(page.extract_text() for page in reader.pages)
 
@@ -117,27 +119,35 @@ def test_tagged_image_copy_requires_consent_and_contains_only_verified_pixels(
         scale = DPI / 72
         assert target.pixel(int(50 * scale), int(80 * scale)) == (0, 0, 0)
         assert target.pixel(int(50 * scale), int(170 * scale)) == (0, 0, 255)
+        if rich_object == "layer":
+            assert target.pixel(int(20 * scale), int(285 * scale)) == (255, 255, 255)
+            assert target.pixel(int(80 * scale), int(285 * scale)) == (255, 0, 0)
         # An untouched page keeps the original samples even though it has no text layer.
         untouched = fitz.Pixmap(copy, copy[1].get_images()[0][0])
         assert untouched.samples == original[1].get_pixmap(dpi=DPI).samples
         assert target.samples != reference.samples
 
 
-@pytest.mark.parametrize("blocker", ["layer", "layer_marker", "attachment"])
-def test_tagged_image_copy_keeps_source_guardrails(tmp_path, monkeypatch, blocker):
+def test_unconfigured_layer_is_refused_without_writing(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "OUTPUT_DIR", tmp_path)
-    source = tagged_pdf(blocker=blocker)
-    for accept in (False, True):
-        with pytest.raises(HTTPException) as refused:
-            export(source, accept=accept)
-        assert refused.value.status_code == 422
-        assert "X-Pdf-Tagged-Image-Copy" not in (refused.value.headers or {})
+    with pytest.raises(HTTPException, match="calques sans configuration vérifiable"):
+        export(tagged_pdf(blocker="layer_marker"))
     assert not list(tmp_path.iterdir())
 
 
-def test_tagged_image_copy_refuses_unhandled_page_changes(tmp_path, monkeypatch):
+def test_tagged_copy_follows_page_selection(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "OUTPUT_DIR", tmp_path)
-    with pytest.raises(HTTPException) as refused:
-        export(tagged_pdf(), accept=True, extra={"pages": [{"sourcePageIndex": 0}]})
-    assert refused.value.status_code == 422
+    response = export(tagged_pdf(), extra={"pages": [{"sourcePageIndex": 0}]})
+    assert len(PdfReader(io.BytesIO(response.body)).pages) == 1
+
+
+def test_reordered_layers_are_refused_without_writing(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "OUTPUT_DIR", tmp_path)
+    with pytest.raises(HTTPException, match="ordre source"):
+        export(
+            tagged_pdf(blocker="layer"),
+            extra={
+                "pages": [{"sourcePageIndex": 1}, {"sourcePageIndex": 0}],
+            },
+        )
     assert not list(tmp_path.iterdir())
