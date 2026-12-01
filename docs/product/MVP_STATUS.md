@@ -278,3 +278,4 @@ MVP-004 reste une référence historique.
 - DEB amd64 compilé sous Ubuntu 22.04.5 depuis `280f7ba`, avec le moteur du correctif PDF balisé.
 - Paquet installé et lancé sous Ubuntu 24.04.5 isolé. Empreintes du shell et du moteur conformes au paquet.
 - Refus standard et copie confirmée vérifiés avec le moteur installé. Copie image des 17 pages de `jbl.pdf` contrôlée via Poppler, source intacte.
+- Dans la fenêtre du paquet installé, recherche, consentement, annulation et enregistrement validés sur un PDF synthétique. Copie rouverte après redémarrage.
