@@ -50,6 +50,8 @@ from app.redaction_forms import (
     MAX_PAGE_PIXELS,
     MAX_TOTAL_PIXELS,
     alternative_content_marker,
+    export_tagged_image_copy,
+    has_optional_content_marker,
     intersects_form,
     rasterize_page,
     related_raster_pages,
@@ -750,6 +752,7 @@ app.add_middleware(
         "X-Pdf-Output-Warning",
         "X-Pdf-Export-Warnings",
         "X-Pdf-Secure-Redaction",
+        "X-Pdf-Tagged-Image-Copy",
         "X-Conversion-Format",
         "X-Conversion-Duration-Ms",
         "X-Conversion-Input-Bytes",
@@ -2318,6 +2321,106 @@ def _redaction_rect(page: fitz.Page, edit: RedactionEdit | StampEdit) -> fitz.Re
     return rect
 
 
+TAGGED_IMAGE_UNSUPPORTED_KEYS = re.compile(
+    r"/(?:AcroForm|FT|XFA|Sig|ByteRange|OCProperties|OCG|OCMD|OC|"
+    r"Alternates|EmbeddedFiles|Filespec|JavaScript|JS|AA|OpenAction|"
+    r"Collection|AF|RichMedia|Launch|SubmitForm|ImportData|Rendition|"
+    r"PieceInfo|Redact|Type3|CharProcs|Pattern)\b"
+)
+
+
+def _tagged_image_copy_zones(
+    document: fitz.Document, source_id: str, plan: OrganizeExportPlan
+) -> dict[int, list[fitz.Rect]] | None:
+    """Qualify the narrow alternative: a fresh, image-only copy of one tagged PDF."""
+    if (
+        not plan.redactions
+        or set(plan.model_dump(exclude_defaults=True))
+        - {"schema_version", "output_name", "pages", "redactions", "save_to_output_dir"}
+    ):
+        return None
+    if document.is_encrypted or document.is_repaired or document.get_sigflags() > 0:
+        return None
+    catalog = document.pdf_catalog()
+    if document.xref_get_key(catalog, "StructTreeRoot")[0] not in {"xref", "dict"}:
+        return None
+    if document.get_ocgs() or document.get_layers():
+        return None
+    # A catalog action that only sets the initial page is discarded with the catalog.
+    initial_page_action = (
+        document.xref_get_key(catalog, "OpenAction/S") == ("name", "/GoTo")
+        and document.xref_get_key(catalog, "OpenAction/D")[0]
+        in {"array", "name", "string"}
+        and document.xref_get_key(catalog, "OpenAction/Next")[0] == "null"
+    )
+    for xref in range(1, document.xref_length()):
+        if any(
+            marker != "/OpenAction" or xref != catalog or not initial_page_action
+            for marker in TAGGED_IMAGE_UNSUPPORTED_KEYS.findall(
+                document.xref_object(xref)
+            )
+        ):
+            return None
+        if (
+            document.xref_is_stream(xref)
+            and document.xref_get_key(xref, "Subtype") == ("name", "/Form")
+            and has_optional_content_marker(document.xref_stream(xref))
+        ):
+            return None
+    if len(plan.pages) != document.page_count or any(
+        page.source_document_id not in {None, source_id}
+        or page.source_page_index != index
+        or page.rotation != 0
+        for index, page in enumerate(plan.pages)
+    ):
+        return None
+
+    total_pixels = 0
+    for page in document:
+        if has_optional_content_marker(page.read_contents()):
+            return None
+        pixels = math.ceil(page.rect.width * DPI / 72) * math.ceil(
+            page.rect.height * DPI / 72
+        )
+        total_pixels += pixels
+        if pixels <= 0 or pixels > MAX_PAGE_PIXELS or total_pixels > MAX_TOTAL_PIXELS:
+            return None
+    zones: dict[int, list[fitz.Rect]] = {}
+    for edit in plan.redactions:
+        if edit.source_document_id not in {None, source_id} or edit.page > len(
+            document
+        ):
+            return None
+        page = document[edit.page - 1]
+        original_rotation = page.rotation
+        page.set_rotation(0)
+        try:
+            zones.setdefault(page.number, []).append(_redaction_rect(page, edit))
+        finally:
+            page.set_rotation(original_rotation)
+    return zones
+
+
+def _try_tagged_image_copy(
+    sources: dict[str, bytes], plan: OrganizeExportPlan, *, generate: bool
+) -> bool | bytes:
+    if len(sources) != 1:
+        return False
+    source_id, source = next(iter(sources.items()))
+    try:
+        with fitz.open(stream=source, filetype="pdf") as document:
+            zones = _tagged_image_copy_zones(document, source_id, plan)
+            if zones is None:
+                return False
+            return export_tagged_image_copy(document, zones) if generate else True
+    except (HTTPException, RuntimeError, ValueError):
+        if generate:
+            raise _redaction_error(
+                "la copie en images ne peut pas être vérifiée."
+            ) from None
+        return False
+
+
 def _apply_secure_redactions(
     source: bytes,
     zones: dict[int, list[RedactionEdit]],
@@ -3180,6 +3283,7 @@ async def export_organize_pdf(
     file: Annotated[UploadFile | None, File(description="PDF source legacy")] = None,
     image_files: Annotated[list[UploadFile] | None, File(alias="imageFiles")] = None,
     image_ids: Annotated[str | None, Form(alias="imageIds")] = None,
+    tagged_image_copy: Annotated[bool, Form(alias="taggedImageCopy")] = False,
 ) -> Response:
     source_files = files or ([] if file is None else [file])
     if not source_files:
@@ -3241,15 +3345,44 @@ async def export_organize_pdf(
 
     output_name = build_output_name(source_files[0].filename, organize_plan.output_name)
     export_warnings: list[ExportWarning | RasterizedRedactionWarning] = []
-    result = export_organized_pdf(
-        sources, organize_plan, export_warnings, image_binaries
-    )
+    if tagged_image_copy:
+        copy = _try_tagged_image_copy(sources, organize_plan, generate=True)
+        if not isinstance(copy, bytes):
+            raise _redaction_error(
+                "ce plan ou ce PDF ne permet pas une copie en images."
+            )
+        result = copy
+        export_warnings.extend(
+            RasterizedRedactionWarning(page=index + 1)
+            for index in range(len(organize_plan.pages))
+        )
+    else:
+        try:
+            result = export_organized_pdf(
+                sources, organize_plan, export_warnings, image_binaries
+            )
+        except HTTPException as error:
+            if (
+                error.status_code == 422
+                and isinstance(error.detail, str)
+                and error.detail.startswith("Biffage sécurisé refusé")
+                and _try_tagged_image_copy(sources, organize_plan, generate=False)
+            ):
+                error.headers = {
+                    **(error.headers or {}),
+                    "X-Pdf-Tagged-Image-Copy": "available",
+                }
+            raise
 
     output_headers: dict[str, str] = {}
     if organize_plan.redactions:
         # All requested zones refer to composed pages and passed the secure rewrite.
         output_headers["X-Pdf-Secure-Redaction"] = "verified"
-        logger.info("redaction_verified zones=%d pages=%d", len(organize_plan.redactions), len(organize_plan.pages))
+        logger.info(
+            "redaction_verified zones=%d pages=%d",
+            len(organize_plan.redactions),
+            len(organize_plan.pages),
+        )
     if export_warnings:
         output_headers["X-Pdf-Export-Warnings"] = json.dumps(
             [warning.model_dump(by_alias=True) for warning in export_warnings],

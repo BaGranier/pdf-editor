@@ -1787,6 +1787,62 @@ describe("App", () => {
     ).toHaveAccessibleDescription("Modifications non sauvegardées.");
   });
 
+  it.each([false, true])("requests a tagged image copy only with explicit consent (%s)", async (consent) => {
+    saveViewerPreferences({
+      theme: "light",
+      sidebarVisible: true,
+      activeDocumentId: "tagged",
+      documentOrder: ["tagged"],
+    });
+    await saveStoredDocument({
+      id: "tagged",
+      fileName: "tagged.pdf",
+      mimeType: "application/pdf",
+      content: new Blob(["%PDF-1.4"]),
+      pageCount: 1,
+      zoom: 1,
+      scrollLeft: 0,
+      scrollTop: 0,
+      edits: [{ id: "zone", type: "redaction", page: 1, rect: { x0: 20, y0: 20, x1: 40, y1: 40 } }],
+      editsDirty: true,
+    });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(true).mockReturnValueOnce(consent);
+    const taggedImageRequests: boolean[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, request: RequestInit) => {
+      const requested = (request.body as FormData).get("taggedImageCopy") === "true";
+      taggedImageRequests.push(requested);
+      return requested
+        ? new Response("%PDF-final", {
+            headers: { "X-Pdf-Secure-Redaction": "verified", "Content-Disposition": 'attachment; filename="copy.pdf"' },
+          })
+        : Response.json({ detail: "Biffage sécurisé refusé." }, {
+            status: 422, headers: { "X-Pdf-Tagged-Image-Copy": "available" },
+          });
+    }));
+    const download = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    vi.stubGlobal("URL", { createObjectURL: vi.fn(() => "blob:copy"), revokeObjectURL: vi.fn() });
+    try {
+      render(<App />);
+      await screen.findByRole("region", { name: "Aperçu PDF tagged.pdf" });
+      fireEvent.click(navigationTool("Organiser"));
+      fireEvent.click(screen.getByRole("button", { name: "Exporter le PDF" }));
+      await waitFor(() => expect(confirm).toHaveBeenNthCalledWith(2, expect.stringContaining("200 dpi")));
+      if (consent) {
+        await screen.findByRole("region", { name: "Aperçu PDF copy.pdf" });
+        expect(taggedImageRequests).toEqual([false, true]);
+        expect(download).toHaveBeenCalledOnce();
+      } else {
+        await screen.findByText(/Aucun PDF biffé n’a été enregistré/);
+        expect(taggedImageRequests).toEqual([false]);
+        expect(download).not.toHaveBeenCalled();
+      }
+    } finally {
+      download.mockRestore();
+      confirm.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("keeps the single-document export compatible with the multi-source API", async () => {
     vi.mocked(pdfjsLib.getDocument).mockReturnValue({
       promise: Promise.resolve(createPdfDocumentMock(2)),

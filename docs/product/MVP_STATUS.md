@@ -265,3 +265,10 @@ MVP-004 reste une référence historique.
 - Source synthétique intacte après refus d’écriture et après les cycles d’enregistrement.
 - DEB 0.2.1 amd64 installé en mise à niveau et testé sur Ubuntu 24.04.5 et 22.04.5 isolés.
 - Fixture `jbl`, diagnostic du crash signalé et validation Windows native restent ouverts.
+
+### 2026-12-01 — Biffage des PDF balisés
+
+- Refus standard de `jbl.pdf` reproduit sur les formes de représentation `/ActualText`.
+- Copie biffée en images à 200 dpi proposée après confirmation explicite des pertes.
+- Sortie relue sur disque, pixels et flux vérifiés, source intacte.
+- Tests du consentement et des garde-fous sur les calques ajoutés. Recette des paquets natifs à faire.

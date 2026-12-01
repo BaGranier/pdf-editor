@@ -26,7 +26,7 @@ export type ExecutePdfExportResult =
       outputWarning: string | null;
       warnings: PdfExportWarning[];
     }
-  | { ok: false; kind: "network" | "backend"; message: string };
+  | { ok: false; kind: "network" | "backend"; message: string; taggedImageCopyAvailable?: true };
 
 export function parsePdfExportWarnings(value: string | null): PdfExportWarning[] {
   if (!value) {
@@ -69,7 +69,14 @@ export async function executePdfExport(
       } catch {
         // The backend may return an empty or non-JSON error response.
       }
-      return { ok: false, kind: "backend", message: detail };
+      return {
+        ok: false,
+        kind: "backend",
+        message: detail,
+        ...(response.status === 422 && response.headers?.get("x-pdf-tagged-image-copy") === "available"
+          ? { taggedImageCopyAvailable: true as const }
+          : {}),
+      };
     }
     if (input.requireSecureRedaction && response.headers.get("x-pdf-secure-redaction") !== "verified") {
       return { ok: false, kind: "backend", message: "Le moteur n’a pas confirmé le biffage sécurisé." };

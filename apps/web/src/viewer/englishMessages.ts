@@ -130,6 +130,7 @@ export const englishMessages: Readonly<Record<string, string>> = {
   "Biffage et tampons": "Redaction and stamps",
   "Biffage impossible.": "Could not apply redaction.",
   "Aucun PDF biffé n’a été enregistré.": "No redacted PDF was saved.",
+  "Ce PDF balisé ne peut pas être biffé en mode standard. Créer une copie biffée de toutes les pages en images à 200 dpi ? La copie perdra la recherche et la sélection du texte, les liens, les annotations et les balises d’accessibilité. Le PDF source sera conservé.": "This tagged PDF cannot be redacted in standard mode. Create a redacted copy with all pages as images at 200 dpi? The copy will lose text search and selection, links, annotations, and accessibility tags. The source PDF will be preserved.",
   "Le moteur n’a pas confirmé le biffage sécurisé.": "The PDF engine did not confirm secure redaction.",
   "La copie écrite n’a pas pu être vérifiée.": "The saved copy could not be verified.",
   "Biffage page {0}": "Redaction on page {0}",

@@ -29,18 +29,29 @@ ALTERNATIVE_NAMES = frozenset({"/ActualText", "/Alt", "/OC"})
 ALTERNATIVE_TOKENS = re.compile(
     rb"/(?:ActualText|Alt|OC)\b|\b(?:BDC|BMC|DP|MP)\b|/[^\s/]*#[0-9a-fA-F]{2}"
 )
+OPTIONAL_CONTENT_NAMES = frozenset({"/OC", "/OCG", "/OCMD"})
+OPTIONAL_CONTENT_TOKENS = re.compile(rb"/(?:OC|OCG|OCMD)\b|/[^\s/]*#[0-9a-fA-F]{2}")
+CONTENT_PARSE_ERRORS = (
+    ArithmeticError,
+    IndexError,
+    KeyError,
+    PdfReadError,
+    RecursionError,
+    TypeError,
+    ValueError,
+)
 
 
-def _alternative_name(value: object) -> str | None:
+def _matching_name(value: object, names: frozenset[str]) -> str | None:
     if isinstance(value, NameObject):
-        return str(value) if value in ALTERNATIVE_NAMES else None
+        return str(value) if value in names else None
     if isinstance(value, DictionaryObject):
         for key, item in value.items():
-            if name := _alternative_name(key) or _alternative_name(item):
+            if name := _matching_name(key, names) or _matching_name(item, names):
                 return name
     if isinstance(value, (list, ArrayObject)):
         for item in value:
-            if name := _alternative_name(item):
+            if name := _matching_name(item, names):
                 return name
     return None
 
@@ -53,21 +64,27 @@ def alternative_content_marker(data: bytes) -> str | None:
     stream.set_data(data)
     try:
         for operands, operator in ContentStream(stream, None).operations:
-            if name := _alternative_name(operands):
+            if name := _matching_name(operands, ALTERNATIVE_NAMES):
                 return name
             if operator in ALTERNATIVE_OPERATORS or operator == b"INLINE IMAGE":
                 return operator.decode("ascii")
         return None
-    except (
-        ArithmeticError,
-        IndexError,
-        KeyError,
-        PdfReadError,
-        RecursionError,
-        TypeError,
-        ValueError,
-    ):
+    except CONTENT_PARSE_ERRORS:
         return "unreadable"
+
+
+def has_optional_content_marker(data: bytes) -> bool:
+    if not OPTIONAL_CONTENT_TOKENS.search(data):
+        return False
+    stream = DecodedStreamObject()
+    stream.set_data(data)
+    try:
+        return any(
+            _matching_name(operands, OPTIONAL_CONTENT_NAMES)
+            for operands, _ in ContentStream(stream, None).operations
+        )
+    except CONTENT_PARSE_ERRORS:
+        return True
 
 
 def intersects_form(page: PageObject, zones: Iterable[fitz.Rect]) -> bool:
@@ -138,14 +155,9 @@ def stream_digest(document: fitz.Document, xref: int) -> bytes:
     return hashlib.sha256(document.xref_stream(xref)).digest()
 
 
-def rasterize_page(
-    document: fitz.Document, number: int, zones: list[fitz.Rect]
-) -> bytes:
-    """Overwrite the pixels before building entirely new page resources."""
-    page = document[number]
+def redacted_pixmap(page: fitz.Page, zones: list[fitz.Rect]) -> fitz.Pixmap:
+    """Render an unrotated page and overwrite the source samples."""
     scale = DPI / 72
-    rotation = page.rotation
-    page.set_rotation(0)
     pixmap = page.get_pixmap(dpi=DPI, colorspace=fitz.csRGB, alpha=False, annots=False)
     if pixmap.width * pixmap.height > MAX_PAGE_PIXELS:
         raise ValueError("Raster page exceeds budget")
@@ -159,6 +171,17 @@ def rasterize_page(
         )
         if not pixmap.set_rect(box, (0, 0, 0)):
             raise ValueError("Raster mask did not intersect the page")
+    return pixmap
+
+
+def rasterize_page(
+    document: fitz.Document, number: int, zones: list[fitz.Rect]
+) -> bytes:
+    """Overwrite the pixels before building entirely new page resources."""
+    page = document[number]
+    rotation = page.rotation
+    page.set_rotation(0)
+    pixmap = redacted_pixmap(page, zones)
     xref = page.xref
     document.xref_set_key(xref, "Contents", "null")
     document.xref_set_key(xref, "Resources", "<<>>")
@@ -166,3 +189,62 @@ def rasterize_page(
     page.insert_image(page.rect, pixmap=pixmap, keep_proportion=False)
     page.set_rotation(rotation)
     return hashlib.sha256(pixmap.samples_mv).digest()
+
+
+def export_tagged_image_copy(
+    document: fitz.Document, zones: dict[int, list[fitz.Rect]]
+) -> bytes:
+    """Rebuild from masked RGB pixels. No objects are imported from the source."""
+    expected: list[tuple[fitz.Rect, int, bytes]] = []
+    with fitz.open() as image_pdf:
+        for page in document:
+            rotation = page.rotation
+            page.set_rotation(0)
+            pixels = redacted_pixmap(page, zones.get(page.number, []))
+            target_page = image_pdf.new_page(
+                width=page.rect.width, height=page.rect.height
+            )
+            image_xref = target_page.insert_image(
+                target_page.rect, pixmap=pixels, keep_proportion=False
+            )
+            # The pixels are RGB already. Keep the output graph confined to page
+            # instructions and image samples, including after garbage collection.
+            image_pdf.xref_set_key(image_xref, "ColorSpace", "/DeviceRGB")
+            target_page.set_rotation(rotation)
+            expected.append(
+                (target_page.rect, rotation, hashlib.sha256(pixels.samples_mv).digest())
+            )
+        output = image_pdf.tobytes(garbage=2, deflate=True, incremental=False)
+
+    with fitz.open(stream=output, filetype="pdf") as verified:
+        if verified.is_repaired or len(verified) != len(expected):
+            raise ValueError("Invalid image copy")
+        rendered_streams = set()
+        for page, (size, rotation, digest) in zip(verified, expected, strict=True):
+            images = page.get_images(full=True)
+            contents = page.get_contents()
+            if (
+                page.rect != size
+                or page.rotation != rotation
+                or len(contents) != 1
+                or len(images) != 1
+                or images[0][1]
+                or page.get_xobjects()
+                or page.get_fonts()
+                or page.get_texttrace()
+                or page.get_links()
+                or page.first_annot
+                or page.first_widget
+            ):
+                raise ValueError("Unexpected resources in image copy")
+            image = fitz.Pixmap(verified, images[0][0])
+            if image.n != 3 or hashlib.sha256(image.samples_mv).digest() != digest:
+                raise ValueError("Image copy does not match verified pixels")
+            rendered_streams.update((contents[0], images[0][0]))
+        if rendered_streams != {
+            xref
+            for xref in range(1, verified.xref_length())
+            if verified.xref_is_stream(xref)
+        }:
+            raise ValueError("Unexpected streams in image copy")
+    return output

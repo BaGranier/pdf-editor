@@ -32,6 +32,27 @@ Un refus pour un calque ou du contenu alternatif indique le marqueur PDF
 détecté. Le journal du moteur peut aider à retrouver la règle et le numéro
 d’objet. Il exclut le nom du fichier, les termes et le contenu du document.
 
+### Copie en images d’un PDF balisé
+
+Si le mode standard refuse un PDF balisé compatible, **Enregistrer sous…**
+peut proposer une nouvelle copie de toutes les pages en images à 200 dpi.
+Une confirmation distincte indique la perte de recherche et de sélection
+du texte, des liens, des annotations et des balises d’accessibilité. La
+copie conserve la taille d’affichage, la rotation et l’ordre du document.
+La source reste intacte.
+
+Ce parcours concerne un seul document, dans l’ordre d’origine et avec
+uniquement des zones de biffage. Les calques, formulaires, signatures,
+scripts, pièces jointes et PDF chiffrés ou réparés restent refusés. Les
+limites de reconstruction s’appliquent à l’ensemble des pages.
+
+Le moteur remplace les pixels des zones avant de les intégrer dans un PDF
+neuf. Il rouvre ce PDF, compare les pixels à ceux du rendu biffé et vérifie
+que ses seuls flux sont les images et leurs instructions de placement.
+Les objets, les métadonnées et le texte de remplacement de la source ne
+sont jamais importés dans cette copie. La recherche et la vérification des
+occurrences se font dans la source avant de créer la copie.
+
 ### Form XObjects
 
 Un Form XObject contient du contenu graphique réutilisable. La version de

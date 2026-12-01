@@ -5138,13 +5138,23 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
           return false;
         }
       }
-      const exported = await executePdfExport({
+      const request = {
         backendUrl,
         formData: payload.formData,
         fallbackFileName: payload.outputName,
         readBodyAsArrayBuffer: isDesktopRuntime(),
         requireSecureRedaction: hasRedactions,
-      });
+      };
+      let exported = await executePdfExport(request);
+      if (!exported.ok && exported.taggedImageCopyAvailable && hasRedactions && operation !== "print") {
+        const acceptImageCopy = window.confirm(t(
+          "Ce PDF balisé ne peut pas être biffé en mode standard. Créer une copie biffée de toutes les pages en images à 200 dpi ? La copie perdra la recherche et la sélection du texte, les liens, les annotations et les balises d’accessibilité. Le PDF source sera conservé.",
+        ));
+        if (acceptImageCopy) {
+          request.formData.set("taggedImageCopy", "true");
+          exported = await executePdfExport(request);
+        }
+      }
       if (!exported.ok) {
         setExportFeedback({
           kind: "error",
