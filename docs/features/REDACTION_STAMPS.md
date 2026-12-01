@@ -18,12 +18,19 @@ texte, remplace les pixels concernés et retire les tracés vectoriels intersect
 dans leur intégralité. Il supprime aussi les annotations et liens touchés. Il
 nettoie les ressources, réécrit le fichier dans son intégralité et rouvre le PDF
 pour rechercher du texte résiduel dans les zones. Une erreur arrête la génération.
+Une zone doit correspondre à une page incluse dans l’export. L’interface exige
+la confirmation du moteur avant de livrer une copie biffée. Sur Desktop,
+l’application compare les octets relus sur disque avec la sortie vérifiée
+avant de signaler l’enregistrement.
 
 Le moteur refuse les PDF réparés ou chiffrés, les formulaires, les signatures,
 les calques, les représentations alternatives et les pièces jointes. Sur le
 parcours vectoriel, les images partagées, inline ou masquées touchées peuvent
 être refusées. Le biffage porte sur les zones choisies.
 Les informations situées ailleurs dans le document peuvent rester dans la copie.
+Un refus pour un calque ou du contenu alternatif indique le marqueur PDF
+détecté. Le journal du moteur peut aider à retrouver la règle et le numéro
+d’objet. Il exclut le nom du fichier, les termes et le contenu du document.
 
 ### Form XObjects
 

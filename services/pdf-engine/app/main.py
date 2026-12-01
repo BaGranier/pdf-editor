@@ -49,7 +49,7 @@ from app.redaction_forms import (
     DPI,
     MAX_PAGE_PIXELS,
     MAX_TOTAL_PIXELS,
-    has_alternative_content,
+    alternative_content_marker,
     intersects_form,
     rasterize_page,
     related_raster_pages,
@@ -749,6 +749,7 @@ app.add_middleware(
         "X-Pdf-Output-Status",
         "X-Pdf-Output-Warning",
         "X-Pdf-Export-Warnings",
+        "X-Pdf-Secure-Redaction",
         "X-Conversion-Format",
         "X-Conversion-Duration-Ms",
         "X-Conversion-Input-Bytes",
@@ -2275,17 +2276,26 @@ def _check_redaction_source(source: bytes) -> set[int]:
                 content_streams.update(page.get_contents())
                 content_streams.update(item[0] for item in page.get_xobjects())
             for xref in range(1, document.xref_length()):
-                if forbidden.search(document.xref_object(xref)):
+                if match := forbidden.search(document.xref_object(xref)):
+                    marker = match[0]
+                    logger.info("redaction_refused rule=object marker=%s xref=%d", marker, xref)
+                    if marker in {"/OCProperties", "/OC"}:
+                        raise _redaction_error(f"calques PDF détectés ({marker}).")
+                    if marker in {"/ActualText", "/Alt", "/StructTreeRoot"}:
+                        raise _redaction_error(f"structure de contenu alternatif détectée ({marker}).")
                     raise _redaction_error(
                         "annotations, formulaires/signatures, calques, pièces jointes, "
                         "scripts ou contenu alternatif non qualifiés."
                     )
                 if xref in content_streams and document.xref_is_stream(xref):
                     # Marked content may carry extractable alternative strings in streams.
-                    if has_alternative_content(document.xref_stream(xref)):
-                        raise _redaction_error(
-                            "contenu alternatif ou calque non qualifié."
-                        )
+                    if marker := alternative_content_marker(document.xref_stream(xref)):
+                        logger.info("redaction_refused rule=stream marker=%s xref=%d", marker, xref)
+                        if marker == "unreadable":
+                            raise _redaction_error("flux de page non vérifiable.")
+                        if marker == "INLINE IMAGE":
+                            raise _redaction_error("image intégrée dans un flux de page non qualifié (INLINE IMAGE).")
+                        raise _redaction_error(f"contenu marqué ou alternatif détecté dans un flux PDF ({marker}).")
             return form_pages
     except HTTPException:
         raise
@@ -2530,10 +2540,16 @@ def export_organized_pdf(
         stamps_by_source_page.setdefault((source_id, edit.page - 1), []).append(edit)
     stamps_by_output_page: dict[int, list[StampEdit]] = {}
     redactions_by_source_page: dict[tuple[str, int], list[RedactionEdit]] = {}
+    output_source_pages = {
+        (_resolve_source_document_id(page.source_document_id, readers), page.source_page_index)
+        for page in plan.pages
+    } if plan.redactions else set()
     for edit in plan.redactions:
         source_id = _resolve_source_document_id(edit.source_document_id, readers)
         if edit.page > len(readers[source_id].pages):
             raise _redaction_error("page de biffage invalide.")
+        if (source_id, edit.page - 1) not in output_source_pages:
+            raise _redaction_error("une zone vise une page absente du PDF de sortie.")
         redactions_by_source_page.setdefault((source_id, edit.page - 1), []).append(
             edit
         )
@@ -3230,6 +3246,10 @@ async def export_organize_pdf(
     )
 
     output_headers: dict[str, str] = {}
+    if organize_plan.redactions:
+        # All requested zones refer to composed pages and passed the secure rewrite.
+        output_headers["X-Pdf-Secure-Redaction"] = "verified"
+        logger.info("redaction_verified zones=%d pages=%d", len(organize_plan.redactions), len(organize_plan.pages))
     if export_warnings:
         output_headers["X-Pdf-Export-Warnings"] = json.dumps(
             [warning.model_dump(by_alias=True) for warning in export_warnings],
@@ -3258,9 +3278,7 @@ async def export_organize_pdf(
             output_name = output_path.name
             output_headers["X-Pdf-Output-Status"] = "saved"
         except OSError as error:
-            logger.warning(
-                "Impossible d'écrire la copie PDF dans %s: %s", OUTPUT_DIR, error
-            )
+            logger.warning("pdf_output_write_failed errno=%s", error.errno)
             output_headers["X-Pdf-Output-Status"] = "warning"
             output_headers["X-Pdf-Output-Warning"] = (
                 "La copie dans data/output a échoué ; le PDF est tout de même téléchargé."

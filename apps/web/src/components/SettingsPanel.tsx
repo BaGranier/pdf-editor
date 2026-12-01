@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useFloatingPosition } from "../hooks/useFloatingPosition";
 import { useLocale, type Locale } from "../viewer/locale";
+import { ToolbarIcon } from "./ToolbarIcon";
 
 export function SettingsPanel({ children, onClose, onLocale, author, onAuthor, onReset, resetDisabled }: {
   children: ReactNode;
@@ -12,7 +13,6 @@ export function SettingsPanel({ children, onClose, onLocale, author, onAuthor, o
   onReset: () => void;
   resetDisabled: boolean;
 }) {
-  const { t: localize } = useLocale();
   const { locale, t } = useLocale();
   const panel = useRef<HTMLElement>(null);
   const trigger = document.querySelector<HTMLElement>(".tool-rail__settings");
@@ -35,7 +35,10 @@ export function SettingsPanel({ children, onClose, onLocale, author, onAuthor, o
       <label>{t("Auteur par défaut des commentaires")}
         <input maxLength={200} value={author} onChange={(event) => onAuthor(event.currentTarget.value)} />
       </label>
-      <button type="button" disabled={resetDisabled} onClick={onReset}>{t("Réinitialiser les données locales")}</button>
+      <button type="button" className="danger-button" disabled={resetDisabled} onClick={onReset}>
+        <ToolbarIcon name="settings" className="danger-button__icon" />
+        {t("Réinitialiser les données locales")}
+      </button>
     </fieldset>
     <fieldset><legend>{t("Apparence")}</legend>{children}</fieldset>
   </section>, document.body);

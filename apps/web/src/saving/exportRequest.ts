@@ -14,6 +14,7 @@ export type ExecutePdfExportInput = {
   fallbackFileName: string;
   fetchImpl?: typeof fetch;
   readBodyAsArrayBuffer?: boolean;
+  requireSecureRedaction?: boolean;
 };
 
 export type ExecutePdfExportResult =
@@ -69,6 +70,9 @@ export async function executePdfExport(
         // The backend may return an empty or non-JSON error response.
       }
       return { ok: false, kind: "backend", message: detail };
+    }
+    if (input.requireSecureRedaction && response.headers.get("x-pdf-secure-redaction") !== "verified") {
+      return { ok: false, kind: "backend", message: "Le moteur n’a pas confirmé le biffage sécurisé." };
     }
 
     // WebView2 can fail while materializing a successful PDF response as a

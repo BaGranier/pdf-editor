@@ -361,7 +361,8 @@ h1 {
   flex: 0 0 auto;
 }
 
-.danger-button:hover {
+.danger-button:hover:not(:disabled),
+.danger-button:focus-visible {
   background: var(--button-danger-hover);
 }
 

@@ -2413,7 +2413,10 @@ describe("App", () => {
     });
 
     if (!screen.queryByRole("dialog", { name: "Paramètres" })) fireEvent.click(screen.getByRole("button", { name: "Paramètres" }));
-    fireEvent.click(screen.getByRole("button", { name: "Réinitialiser les données locales" }));
+    const reset = screen.getByRole("button", { name: "Réinitialiser les données locales" });
+    expect(reset).toHaveClass("danger-button");
+    expect(reset.querySelector('svg[data-icon="settings"]')).toHaveAttribute("aria-hidden", "true");
+    fireEvent.click(reset);
 
     expect(confirmSpy).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "clear-b.pdf, document actif" })).toBeInTheDocument();

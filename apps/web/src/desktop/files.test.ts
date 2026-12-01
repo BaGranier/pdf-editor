@@ -59,11 +59,15 @@ describe("desktop file bridge", () => {
     await expect(save).rejects.toThrow("Le répertoire de destination n’est pas disponible.");
   });
 
-  it("asks Rust to preserve every registered source for a redacted copy", async () => {
+  it("asks Rust to preserve every registered source and verify a redacted copy from disk", async () => {
     invokeMock.mockResolvedValue(null);
-    await saveDesktopPdfAs("copy.pdf", new Blob(["%PDF"]), true);
+    await saveDesktopPdfAs("copy.pdf", new Blob(["%PDF"]), true, "fr", true);
     expect(invokeMock).toHaveBeenCalledWith("save_pdf_as", expect.any(Uint8Array), {
-      headers: { "x-pdf-name": "copy.pdf", "x-preserve-open-sources": "true" },
+      headers: {
+        "x-pdf-name": "copy.pdf",
+        "x-preserve-open-sources": "true",
+        "x-verify-written-copy": "true",
+      },
     });
   });
 

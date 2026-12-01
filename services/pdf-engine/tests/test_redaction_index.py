@@ -113,7 +113,9 @@ def test_partial_unsaved_text_and_comment_anchor(rotation):
 
 @pytest.mark.integration
 @pytest.mark.parametrize("batch_ocr", [False, True], ids=["per-page", "batched"])
-def test_real_ocr_for_scan_hybrid_and_preexisting_layer(monkeypatch, batch_ocr):
+def test_real_ocr_for_scan_hybrid_and_preexisting_layer(
+    monkeypatch, tmp_path, batch_ocr
+):
     if batch_ocr and bundled_runtime() is None:
         pytest.skip("Bundled OCR resources are unavailable")
     if bundled_runtime() is None and shutil.which("tesseract") is None:
@@ -167,8 +169,9 @@ def test_real_ocr_for_scan_hybrid_and_preexisting_layer(monkeypatch, batch_ocr):
         find_zone(page, "native" if page["page"] == 3 else "ocr", term)
         for page in pages
     ]
-    result = export(source, zones)
-    with fitz.open(stream=result, filetype="pdf") as doc:
+    path = tmp_path / "Copie biffée synthétique.pdf"
+    path.write_bytes(export(source, zones))
+    with fitz.open(path) as doc:
         for i, page in enumerate(doc):
             page.set_rotation(0)
             rect = fitz.Rect(*zones[i]["rect"].values()) * page.transformation_matrix
@@ -177,7 +180,7 @@ def test_real_ocr_for_scan_hybrid_and_preexisting_layer(monkeypatch, batch_ocr):
             assert page.get_pixmap().pixel(int(center.x), int(center.y)) == (0, 0, 0)
             assert page.get_pixmap().pixel(5, 220) == (255, 255, 255)
     if batch_ocr:
-        for page in index(result):
+        for page in index(path.read_bytes()):
             remaining = text(page["native"]) + " " + text(page["ocr"])
             assert term not in remaining
             assert "PUBLIC" in remaining

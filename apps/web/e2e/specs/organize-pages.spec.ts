@@ -93,6 +93,9 @@ test("QA-E2E-011 @regression réinitialise uniquement le plan du document actif"
   await expect(page.getByText("Ordre d'origine", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "pdf-small-1-page.pdf", exact: true }).click();
+  await expect(organizedPages(page)).toHaveCount(0);
+  await expect(page.getByTestId("pdf-viewer")).toBeVisible();
+  await enterOrganizeMode(page);
   await expect(organizedPages(page)).toHaveCount(1);
   await expect(organizedPages(page).first()).toHaveAttribute("data-rotation", "90");
 });
@@ -127,7 +130,17 @@ test("ORGANIZE-UX-001 quitte sans sauvegarder et conserve le plan en lecture", a
     .getByTitle("Retirer du plan d'organisation")
     .click();
 
-  await chooseNavigationTool(page, "Revenir à la lecture");
+  await page.getByRole("button", { name: "Sélectionner la page 1", exact: true }).click();
+  await page.getByRole("button", { name: "Texte", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Ajouter du texte", exact: true })).toBeVisible();
+  await expect(organizedPages(page)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await enterOrganizeMode(page);
+  await expect(organizedPages(page).first()).toHaveAttribute("aria-selected", "false");
+  await page.getByRole("tab", { name: "Commentaires" }).click();
+  await expect(page.getByRole("tab", { name: "Commentaires" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Pages" }).click();
+  await expect(page.getByRole("button", { name: "Aller à la page 1" })).toBeVisible();
 
   const visiblePages = page.locator(".pdf-page");
   await expect(visiblePages).toHaveCount(4);

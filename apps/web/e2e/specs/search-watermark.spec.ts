@@ -9,7 +9,7 @@ import { validatePdf } from "../helpers/pdf-validation";
 
 const fixture = path.join(fixtureDirectory, "redaction-stamps.pdf");
 
-test("search redaction watermark: auto-fit stamp, verified search, linked pages and secure export", async ({ page }, testInfo) => {
+test("search redaction watermark: auto-fit stamp, verified search, linked pages and secure export", async ({ page, browser }, testInfo) => {
   const original = readFileSync(fixture);
   await openApp(page);
   await openPdf(page, fixture);
@@ -94,7 +94,42 @@ test("search redaction watermark: auto-fit stamp, verified search, linked pages 
   execFileSync("uv", ["run", "--project", "../../services/pdf-engine", "python", "-c", "import fitz,sys; d=fitz.open(sys.argv[1]); assert all(d[i].get_pixmap().pixel(50,110)==(0,0,0) for i in range(2)); assert b'SECRET_TEST_12345' not in open(sys.argv[1],'rb').read()", output], { env: { ...process.env, UV_CACHE_DIR: path.resolve("../../.uv-cache") } });
   await expect(page.getByRole("button", { name: "searched-watermark.pdf, document actif" })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("exported-watermark.png") });
+  const reopened = await browser.newContext();
+  try {
+    const freshPage = await reopened.newPage();
+    await openApp(freshPage);
+    await openPdf(freshPage, output);
+    await expect(freshPage.getByTestId("pdf-viewer").getByText("PUBLIC_NEIGHBOR_PAGE_1", { exact: true })).toBeVisible();
+    await expect(freshPage.getByTestId("pdf-viewer").getByText("SECRET_TEST_12345", { exact: true })).toHaveCount(0);
+    await expect(freshPage.getByLabel("Biffage page 1", { exact: true })).toHaveCount(0);
+  } finally {
+    await reopened.close();
+  }
   expect(readFileSync(fixture)).toEqual(original);
+});
+
+test("redaction stays pending if a backend returns unverified PDF bytes", async ({ page }) => {
+  await openApp(page);
+  await openPdf(page, fixture);
+  await chooseNavigationTool(page, "Biffer");
+  await page.getByRole("button", { name: "Rechercher et biffer…", exact: true }).click();
+  await page.getByLabel("Terme à biffer").fill("SECRET_TEST_12345");
+  await expect(page.getByLabel("Compteur des occurrences")).toHaveText("2 occurrences · 0 sélectionnées");
+  await page.getByRole("button", { name: "Biffer toutes les occurrences de la page" }).click();
+  await expect(page.getByLabel("Biffage page 1", { exact: true })).toBeVisible();
+  await page.route("**/pdf/export/organize", (route) => route.fulfill({
+    contentType: "application/pdf",
+    body: readFileSync(fixture),
+  }));
+  let downloads = 0;
+  page.on("download", () => { downloads += 1; });
+  await enterOrganizeMode(page);
+  page.once("dialog", (confirmation) => confirmation.accept());
+  await page.getByRole("button", { name: "Exporter le PDF", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("Aucun PDF biffé n’a été enregistré.");
+  expect(downloads).toBe(0);
+  await chooseNavigationTool(page, "Revenir à la lecture");
+  await expect(page.getByLabel("Biffage page 1", { exact: true })).toBeVisible();
 });
 
 test("visual mask explicitly preserves recoverable source text", async ({ page }, testInfo) => {

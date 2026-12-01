@@ -7,9 +7,10 @@ import { floatingPortalTarget, useFloatingPosition } from "../hooks/useFloatingP
 import { moveMenuFocus } from "../hooks/usePopoverDismiss";
 import { NAVIGATION_GROUPS, PAGE_TOOLS, type NavigationAction } from "../viewer/navigationGroups";
 
-export function SidebarNavigation({ rasterSource = false, activeTool, organizing, disabled, processingDisabled, imageDisabled, onSelect, onSettings, settingsOpen = false }: {
+export function SidebarNavigation({ rasterSource = false, activeTool, organizing, disabled, processingDisabled, imageDisabled, onSelect, onGroupChange, onSettings, settingsOpen = false }: {
   rasterSource?: boolean; activeTool: EditingTool; organizing: boolean; disabled: boolean; processingDisabled: boolean; imageDisabled: boolean;
   onSelect: (tool: NavigationAction) => boolean | void;
+  onGroupChange?: () => void;
   onSettings?: () => void;
   settingsOpen?: boolean;
 }) {
@@ -99,6 +100,7 @@ export function SidebarNavigation({ rasterSource = false, activeTool, organizing
       const active = organizing ? item.id === "pages" : item.tools.some((tool) => tool.id === activeTool);
       return <button {...tooltipEvents} key={item.id} type="button" aria-label={t(item.label)} aria-describedby={tooltipVisible && candidate?.getAttribute("aria-label") === t(item.label) ? tooltipId : undefined} aria-expanded={openNavigationGroup === item.id} aria-controls={openNavigationGroup === item.id ? `navigation-${item.id}` : undefined} aria-pressed={active}
         onClick={(event) => {
+          if (item.id !== "pages") onGroupChange?.();
           trigger.current = event.currentTarget;
           setHovered(null);
           setOpenNavigationGroup((current) => current === item.id ? null : item.id);

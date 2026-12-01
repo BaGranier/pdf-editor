@@ -41,6 +41,25 @@ describe("executePdfExport", () => {
     })).toEqual({ ok: false, kind: "backend", message: "Le moteur n’a pas renvoyé de fichier PDF." });
   });
 
+  it("requires the engine's verification before using a redacted PDF response", async () => {
+    const fetchImpl = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response("%PDF-unverified"))
+      .mockResolvedValueOnce(new Response("%PDF-verified", {
+        headers: { "X-Pdf-Secure-Redaction": "verified" },
+      }));
+    const request = {
+      backendUrl: "http://backend.test",
+      formData: new FormData(),
+      fallbackFileName: "copy.pdf",
+      requireSecureRedaction: true,
+      fetchImpl,
+    };
+    expect(await executePdfExport(request)).toMatchObject({
+      ok: false, kind: "backend", message: "Le moteur n’a pas confirmé le biffage sécurisé.",
+    });
+    expect(await executePdfExport(request)).toMatchObject({ ok: true });
+  });
+
   it("reads desktop response bytes without calling Response.blob", async () => {
     const bytes = new TextEncoder().encode("%PDF-1.7");
     const blob = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));

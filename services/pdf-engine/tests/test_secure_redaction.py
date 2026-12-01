@@ -8,6 +8,7 @@ import fitz
 import pytest
 from fastapi import HTTPException, UploadFile
 from pydantic import ValidationError
+from pypdf import PdfReader
 
 from app import main
 
@@ -137,9 +138,7 @@ def test_shared_image_refused():
     assert "partagée" in error.value.detail
 
 
-@pytest.mark.parametrize(
-    "kind", ["form", "layer", "attachment", "alternative"]
-)
+@pytest.mark.parametrize("kind", ["form", "layer", "attachment", "alternative"])
 def test_complex_sources_fail_closed(kind):
     with fitz.open() as doc:
         page = doc.new_page(width=400, height=400)
@@ -152,18 +151,101 @@ def test_complex_sources_fail_closed(kind):
             widget.rect = fitz.Rect(30, 90, 220, 120)
             page.add_widget(widget)
         elif kind == "layer":
-            doc.add_ocg(SECRET)
+            layer = doc.add_ocg("Synthetic hidden layer", on=False)
+            page.insert_text((40, 110), "HIDDEN_WITNESS", oc=layer)
         elif kind == "attachment":
             doc.embfile_add("private.txt", SECRET.encode())
         else:
+            xref = page.get_contents()[0]
             doc.update_stream(
-                page.get_contents()[0],
-                b"/Span << /ActualText (SECRET_TEST_12345) >> BDC EMC",
+                xref,
+                b"/Span << /ActualText (ALTERNATE_WITNESS) >> BDC\n"
+                + doc.xref_stream(xref)
+                + b"\nEMC",
             )
         source = doc.tobytes()
     with pytest.raises(HTTPException) as error:
         export(source, [zone()])
     assert error.value.status_code == 422
+    if kind == "layer":
+        assert "/OCProperties" in error.value.detail
+    if kind == "alternative":
+        assert "flux PDF (/ActualText)" in error.value.detail
+        assert "ALTERNATE_WITNESS" not in error.value.detail
+
+
+def test_refuses_a_zone_without_a_corresponding_output_page(tmp_path, monkeypatch):
+    with fitz.open() as document:
+        document.new_page()
+        document.new_page().insert_text((40, 110), SECRET)
+        source = document.tobytes()
+    monkeypatch.setattr(main, "OUTPUT_DIR", tmp_path)
+    with pytest.raises(HTTPException, match="absente du PDF de sortie") as error:
+        asyncio.run(
+            main.export_organize_pdf(
+                plan=json.dumps(
+                    {
+                        "pages": [{"sourcePageIndex": 0}],
+                        "redactions": [zone(page=2)],
+                        "saveToOutputDir": True,
+                    }
+                ),
+                file=UploadFile(io.BytesIO(source), filename="synthetic.pdf"),
+            )
+        )
+    assert error.value.status_code == 422
+    assert not list(tmp_path.iterdir())
+
+
+def test_redacted_copy_is_verified_and_reopened_from_disk(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "OUTPUT_DIR", tmp_path / "output")
+    path = tmp_path / "Original synthétique.pdf"
+    with fitz.open() as document:
+        for _ in range(2):
+            page = document.new_page(width=400, height=400)
+            page.insert_text((40, 110), SECRET)
+            page.insert_text((40, 220), "PUBLIC_NEIGHBOR")
+        document.save(path)
+    original = path.read_bytes()
+    plan = json.dumps(
+        {
+            "pages": [{"sourcePageIndex": 0}, {"sourcePageIndex": 1, "rotation": 90}],
+            "redactions": [zone(), zone(page=2)],
+            "saveToOutputDir": True,
+        }
+    )
+    for _ in range(3):
+        response = asyncio.run(
+            main.export_organize_pdf(
+                plan=plan,
+                file=UploadFile(io.BytesIO(path.read_bytes()), filename=path.name),
+            )
+        )
+        assert response.headers["x-pdf-secure-redaction"] == "verified"
+        assert response.headers["x-pdf-output-status"] == "saved"
+    copies = list(main.OUTPUT_DIR.glob("*.pdf"))
+    assert len(copies) == 3
+    for copy in copies:
+        assert_no_secret(copy.read_bytes())
+        reader = PdfReader(copy, strict=True)
+        for page in reader.pages:
+            assert SECRET not in page.extract_text()
+            assert "PUBLIC_NEIGHBOR" in page.extract_text()
+    assert path.read_bytes() == original
+    assert not list(main.OUTPUT_DIR.glob("*.tmp"))
+    impossible_directory = tmp_path / "file-as-output-directory"
+    impossible_directory.write_bytes(b"existing file")
+    monkeypatch.setattr(main, "OUTPUT_DIR", impossible_directory)
+    response = asyncio.run(
+        main.export_organize_pdf(
+            plan=plan,
+            file=UploadFile(io.BytesIO(original), filename=path.name),
+        )
+    )
+    assert response.headers["x-pdf-output-status"] == "warning"
+    assert_no_secret(response.body)
+    assert impossible_directory.read_bytes() == b"existing file"
+    assert path.read_bytes() == original
 
 
 def test_prior_incremental_revisions_not_recoverable(tmp_path):
@@ -270,14 +352,18 @@ def test_touched_annotation_objects_are_removed_and_other_notes_remain():
         for xref in range(1, doc.xref_length()):
             assert SECRET not in doc.xref_object(xref)
             if doc.xref_is_stream(xref):
-                assert SECRET.encode().hex().encode() not in doc.xref_stream(xref).lower()
+                assert (
+                    SECRET.encode().hex().encode() not in doc.xref_stream(xref).lower()
+                )
 
 
-
-@pytest.mark.parametrize("stream_suffix", [
-    b"\n% producer comment: BDC /ActualText\n",
-    b"\nBT /helv 10 Tf 40 130 Td (PUBLIC BDC /ActualText) Tj ET\n",
-])
+@pytest.mark.parametrize(
+    "stream_suffix",
+    [
+        b"\n% producer comment: BDC /ActualText\n",
+        b"\nBT /helv 10 Tf 40 130 Td (PUBLIC BDC /ActualText) Tj ET\n",
+    ],
+)
 def test_biffage_ignores_marker_spelling_in_comments_and_text(stream_suffix):
     with fitz.open() as document:
         page = document.new_page(width=400, height=400)
@@ -287,10 +373,14 @@ def test_biffage_ignores_marker_spelling_in_comments_and_text(stream_suffix):
         document.update_stream(xref, document.xref_stream(xref) + stream_suffix)
         source = document.tobytes()
 
-    response = asyncio.run(main.export_organize_pdf(
-        plan=json.dumps({"pages": [{"sourcePageIndex": 0}], "redactions": [zone()]}),
-        file=UploadFile(io.BytesIO(source), filename="synthetic.pdf"),
-    ))
+    response = asyncio.run(
+        main.export_organize_pdf(
+            plan=json.dumps(
+                {"pages": [{"sourcePageIndex": 0}], "redactions": [zone()]}
+            ),
+            file=UploadFile(io.BytesIO(source), filename="synthetic.pdf"),
+        )
+    )
     assert response.status_code == 200
     assert_no_secret(response.body)
     with fitz.open(stream=response.body, filetype="pdf") as document:

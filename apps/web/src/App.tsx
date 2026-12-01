@@ -2921,6 +2921,8 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
     pdfEditsReducer,
     {},
   );
+  const latestPdfEdits = useRef(pdfEditsByDocument);
+  latestPdfEdits.current = pdfEditsByDocument;
   // This is deliberately runtime-only: it prevents accidental edits in this
   // application without changing the PDF or its undo/dirty state.
   const [formUiLockedByDocument, setFormUiLockedByDocument] = useState<Record<string, boolean>>({});
@@ -2977,6 +2979,11 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
   >(null);
   const [organizationPlans, setOrganizationPlans] = useState<Record<string, OrganizePagePlan>>({});
   const [selectedPageIdsByDocument, setSelectedPageIdsByDocument] = useState<Record<string, string | null>>({});
+  const leaveOrganization = useCallback(() => {
+    if (workspaceMode !== "organize") return;
+    setWorkspaceMode("read");
+    setSelectedPageIdsByDocument({});
+  }, [workspaceMode]);
   const [outputName, setOutputName] = useState("");
   const [saveToOutputDir, setSaveToOutputDir] = useState(false);
   const [exportPhase, setExportPhase] = useState<"preparing" | "writing" | null>(null);
@@ -4407,6 +4414,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
       const fallbackIndex = Math.min(closingIndex, nextDocuments.length - 1);
       const fallbackDocument = fallbackIndex >= 0 ? nextDocuments[fallbackIndex] : null;
       pendingFocusTargetRef.current = fallbackDocument?.id ?? "file-input";
+      if (documentId === activeDocumentId) leaveOrganization();
 
       setExportFeedback(null);
       setPendingBrowserSaves(({ [documentId]: _closed, ...remaining }) => remaining);
@@ -4469,7 +4477,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
         });
       }
     },
-    [documents, organizationPlans, t],
+    [activeDocumentId, documents, leaveOrganization, organizationPlans, t],
   );
 
   const closeDocument = useCallback(
@@ -4495,9 +4503,10 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
       }
 
       pendingFocusTargetRef.current = nextDocument.id;
+      if (nextDocument.id !== activeDocumentId) leaveOrganization();
       setActiveDocumentId(nextDocument.id);
     },
-    [documents],
+    [activeDocumentId, documents, leaveOrganization],
   );
 
   const activateFocusedDocument = useCallback(
@@ -4508,10 +4517,11 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
 
       if (documents.some((document) => document.id === documentId)) {
         pendingFocusTargetRef.current = documentId;
+        if (documentId !== activeDocumentId) leaveOrganization();
         setActiveDocumentId(documentId);
       }
     },
-    [documents],
+    [activeDocumentId, documents, leaveOrganization],
   );
 
   const closeActiveDocumentByKeyboard = useCallback(() => {
@@ -4524,8 +4534,9 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
 
   const selectDocumentFromSidebar = useCallback((documentId: string) => {
     pendingFocusTargetRef.current = "viewer";
+    if (documentId !== activeDocumentId) leaveOrganization();
     setActiveDocumentId(documentId);
-  }, []);
+  }, [activeDocumentId, leaveOrganization]);
 
   const handleSidebarKeyDown = useCallback(
     (event: KeyboardEvent<HTMLElement>) => {
@@ -4946,6 +4957,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
     const operation = desktopOpenChainRef.current.then(async () => {
       const existing = findDesktopDocument(documentsRef.current, selected.documentId);
       if (existing) {
+        if (existing.id !== activeDocumentId) leaveOrganization();
         setActiveDocumentId(existing.id);
         pendingFocusTargetRef.current = "viewer";
         return;
@@ -4967,6 +4979,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
       setDocuments((current) => [...current, document]);
       setActiveDocumentId(document.id);
       pendingFocusTargetRef.current = "viewer";
+      leaveOrganization();
       setWorkspaceMode("read");
       setStatus(usageWarnings.map((warning) => t("Avertissement: {0}", warning)).join(" "));
       if (!import.meta.env.MODE.startsWith("test")) void loadPdfComments(backendUrl, document.file).then((comments) => {
@@ -4975,7 +4988,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
     });
     desktopOpenChainRef.current = operation.catch(() => undefined);
     return operation;
-  }, [backendUrl, loadOpenPdfDocument, t]);
+  }, [activeDocumentId, backendUrl, leaveOrganization, loadOpenPdfDocument, t]);
   const openDesktopFileRef = useRef(openDesktopFile);
   openDesktopFileRef.current = openDesktopFile;
 
@@ -5130,13 +5143,15 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
         formData: payload.formData,
         fallbackFileName: payload.outputName,
         readBodyAsArrayBuffer: isDesktopRuntime(),
+        requireSecureRedaction: hasRedactions,
       });
       if (!exported.ok) {
         setExportFeedback({
           kind: "error",
-          message: exported.kind === "network"
+          message: (exported.kind === "network"
             ? exported.message
-            : `${t("Erreur du backend")} : ${localizePdfError(locale, exported.message)}`,
+            : `${t("Erreur du backend")} : ${localizePdfError(locale, exported.message)}`)
+            + (hasRedactions ? ` ${t("Aucun PDF biffé n’a été enregistré.")}` : ""),
         });
         return false;
       }
@@ -5164,9 +5179,12 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
       setExportPhase("writing");
       const desktopSource = document?.saveDestination ?? null;
       const needsNativeDialog = hasRedactions || operation === "save_as" || operation === "export";
+      const suggestedName = hasRedactions && operation === "save"
+        ? exported.downloadedName.replace(/\.pdf$/i, locale === "en" ? "-redacted.pdf" : "-biffe.pdf")
+        : exported.downloadedName;
       const nativeSave = isDesktopRuntime()
         ? needsNativeDialog
-          ? await saveDesktopPdfAs(exported.downloadedName, exported.pdfBlob, Boolean(hasRedactions || sessionOnly || document?.media?.kind === "image"), locale)
+          ? await saveDesktopPdfAs(suggestedName, exported.pdfBlob, Boolean(hasRedactions || sessionOnly || document?.media?.kind === "image"), locale, hasRedactions)
           : desktopSource
             ? await saveDesktopPdf(desktopSource.documentId, exported.pdfBlob)
             : null
@@ -5251,6 +5269,15 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
           ...current,
           [documentId]: { sourceName: document.fileName, outputName: savedFileName, snapshot: { revision, edits, externalRevision } },
         }));
+      }
+      if (saving) {
+        const latest = getDocumentEditingState(latestPdfEdits.current, documentId);
+        if (latest.revision !== savedState.revision || latest.externalRevision !== savedState.externalRevision) {
+          setExportFeedback((feedback) => ({
+            kind: "warning",
+            message: [feedback?.message, t("Des modifications plus récentes restent à enregistrer.")].filter(Boolean).join(" "),
+          }));
+        }
       }
       return true;
     } catch (error) {
@@ -5662,6 +5689,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
 
   const selectNavigationTool = (tool: NavigationAction) => {
     if (tool === "thumbnails" || tool === "comments_list") {
+      leaveOrganization();
       setIsSidebarVisible(true);
       setIsCommentsView(tool === "comments_list");
       return;
@@ -5669,9 +5697,11 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
     if (activeDocument?.media?.kind === "image" && (tool === "redaction" || tool === "edit_text")) return false;
     if (!requestToolChange()) return false;
     if (tool === "organize") {
-      setWorkspaceMode((mode) => mode === "read" ? "organize" : "read");
+      if (workspaceMode === "organize") leaveOrganization();
+      else setWorkspaceMode("organize");
       return;
     }
+    leaveOrganization();
     if (tool === "images_pdf") { setIsImagesPdfOpen(true); return; }
     setExportFeedback(null);
     if (tool === "ocr") { setIsOcrDialogOpen(true); return; }
@@ -5764,12 +5794,12 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
               <button
                 type="button"
                 ref={fileMenuTriggerRef}
-                onClick={() => setIsFileMenuOpen((isOpen) => !isOpen)}
+                onClick={() => { leaveOrganization(); setIsFileMenuOpen((isOpen) => !isOpen); }}
                 aria-haspopup="menu"
                 aria-expanded={isFileMenuOpen}
                 aria-controls={isFileMenuOpen ? fileMenuId : undefined}
                 onKeyDown={(event) => {
-                  if (event.key === "ArrowDown") { event.preventDefault(); setIsFileMenuOpen(true); }
+                    if (event.key === "ArrowDown") { event.preventDefault(); leaveOrganization(); setIsFileMenuOpen(true); }
                 }}
               >
                 {t("Fichier")} <span aria-hidden="true">▾</span>
@@ -6032,10 +6062,12 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
         style={{ "--properties-panel-width": `${propertiesPanelWidth}px` } as CSSProperties}
       >
         <SidebarNavigation key={`${activeDocumentId ?? ""}:${viewerMode === "presentation"}`} rasterSource={activeDocument?.media?.kind === "image"} activeTool={activeEditingTool} organizing={workspaceMode === "organize"}
-          disabled={!activeDocument || workspaceMode !== "read"}
+          disabled={!activeDocument}
           processingDisabled={!activeDocument || isOcrProcessing || isExporting || isConverting}
-          imageDisabled={!activeDocument || workspaceMode !== "read" || activeOrganizationPlan?.pages.find((page) => page.displayPageNumber === activePageNumber)?.sourceDocumentId !== activeDocument.id}
-          onSelect={selectNavigationTool}  onSettings={() => settingsOpen ? closeSettings() : setSettingsOpen(true)} settingsOpen={settingsOpen} />
+          imageDisabled={!activeDocument || activeOrganizationPlan?.pages.find((page) => page.displayPageNumber === activePageNumber)?.sourceDocumentId !== activeDocument.id}
+          onSelect={selectNavigationTool} onGroupChange={leaveOrganization}
+          onSettings={() => { leaveOrganization(); if (settingsOpen) closeSettings(); else setSettingsOpen(true); }}
+          settingsOpen={settingsOpen} />
         <input ref={stampImageInputRef} type="file" accept="image/png,image/jpeg" aria-label={t("Fichier tampon image")} hidden onChange={(event) => void insertImage(event, true)} />
         <input ref={imageInputRef} type="file" accept="image/png,image/jpeg" aria-label={t("Fichier image")} hidden onChange={(event) => void insertImage(event)} />
 
@@ -6079,7 +6111,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
             comments={activeComments}
             commentsView={isCommentsView}
             selectedCommentId={selectedCommentEdit?.id ?? null}
-            onCommentsViewChange={setIsCommentsView}
+            onCommentsViewChange={(commentsView) => { leaveOrganization(); setIsCommentsView(commentsView); }}
             onSelectComment={(comment) => {
               setSelectedEditId(comment.id);
               setIsCommentsView(true);

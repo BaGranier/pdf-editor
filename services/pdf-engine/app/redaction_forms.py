@@ -31,32 +31,33 @@ ALTERNATIVE_TOKENS = re.compile(
 )
 
 
-def _contains_alternative_name(value: object) -> bool:
+def _alternative_name(value: object) -> str | None:
     if isinstance(value, NameObject):
-        return value in ALTERNATIVE_NAMES
+        return str(value) if value in ALTERNATIVE_NAMES else None
     if isinstance(value, DictionaryObject):
-        return any(
-            key in ALTERNATIVE_NAMES or _contains_alternative_name(item)
-            for key, item in value.items()
-        )
+        for key, item in value.items():
+            if name := _alternative_name(key) or _alternative_name(item):
+                return name
     if isinstance(value, (list, ArrayObject)):
-        return any(_contains_alternative_name(item) for item in value)
-    return False
+        for item in value:
+            if name := _alternative_name(item):
+                return name
+    return None
 
 
-def has_alternative_content(data: bytes) -> bool:
+def alternative_content_marker(data: bytes) -> str | None:
     """Distinguish PDF operators and names from comments and literal text."""
     if not ALTERNATIVE_TOKENS.search(data):
-        return False
+        return None
     stream = DecodedStreamObject()
     stream.set_data(data)
     try:
-        return any(
-            operator in ALTERNATIVE_OPERATORS
-            or operator == b"INLINE IMAGE"
-            or _contains_alternative_name(operands)
-            for operands, operator in ContentStream(stream, None).operations
-        )
+        for operands, operator in ContentStream(stream, None).operations:
+            if name := _alternative_name(operands):
+                return name
+            if operator in ALTERNATIVE_OPERATORS or operator == b"INLINE IMAGE":
+                return operator.decode("ascii")
+        return None
     except (
         ArithmeticError,
         IndexError,
@@ -66,7 +67,7 @@ def has_alternative_content(data: bytes) -> bool:
         TypeError,
         ValueError,
     ):
-        return True
+        return "unreadable"
 
 
 def intersects_form(page: PageObject, zones: Iterable[fitz.Rect]) -> bool:

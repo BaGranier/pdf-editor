@@ -7,9 +7,7 @@ mod window_geometry;
 mod windows_job;
 #[cfg(windows)]
 mod windows_temp;
-#[cfg(all(debug_assertions, not(target_os = "linux")))]
-use std::fs::File;
-use std::fs::{self, OpenOptions};
+use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 #[cfg(not(target_os = "linux"))]
 use std::net::TcpListener;
@@ -98,7 +96,8 @@ impl DesktopFileStore {
         let paths = self.paths.lock()
             .map_err(|_| "Le stockage des fichiers Desktop est indisponible.".to_owned())?;
         if paths.values().any(|source| {
-            source.canonicalize().unwrap_or_else(|_| source.clone()) == destination
+            let source = source.canonicalize().unwrap_or_else(|_| source.clone());
+            desktop_open::same_path(&source, &destination)
         }) {
             return Err("Le biffage doit être enregistré dans une nouvelle copie. Choisissez un autre fichier ; le source reste inchangé.".to_owned());
         }
@@ -227,6 +226,22 @@ fn write_pdf_atomically(path: &Path, content: &[u8]) -> Result<(), String> {
         let _ = fs::remove_file(&temporary);
     }
     result
+}
+
+fn verify_written_pdf(path: &Path, content: &[u8]) -> std::io::Result<()> {
+    let mut file = File::open(path)?;
+    let mut buffer = [0; 8192];
+    for expected in content.chunks(buffer.len()) {
+        let actual = &mut buffer[..expected.len()];
+        file.read_exact(actual)?;
+        if actual != expected {
+            return Err(std::io::ErrorKind::InvalidData.into());
+        }
+    }
+    if file.read(&mut buffer[..1])? != 0 {
+        return Err(std::io::ErrorKind::InvalidData.into());
+    }
+    Ok(())
 }
 
 #[derive(Clone, Serialize)]
@@ -841,6 +856,15 @@ fn save_pdf_as(
         files.ensure_copy_destination(&path)?;
     }
     write_pdf_atomically(&path, content)?;
+    if request.headers()
+        .get("x-verify-written-copy")
+        .and_then(|value| value.to_str().ok()) == Some("true")
+    {
+        verify_written_pdf(&path, content).map_err(|error| {
+            eprintln!("pdf_copy_verification_failed kind={:?}", error.kind());
+            "La copie écrite n’a pas pu être vérifiée.".to_owned()
+        })?;
+    }
     let file_name = path
         .file_name()
         .and_then(|name| name.to_str())
@@ -1038,7 +1062,9 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_pdf_path, pdf_save_path, port_from_base_url, write_pdf_atomically};
+    use super::{
+        is_pdf_path, pdf_save_path, port_from_base_url, verify_written_pdf, write_pdf_atomically,
+    };
     use std::fs;
     use std::path::PathBuf;
 
@@ -1139,6 +1165,10 @@ mod tests {
         );
 
         write_pdf_atomically(&destination, b"new pdf").expect("atomic replacement");
+        verify_written_pdf(&destination, b"new pdf").expect("copy verified from disk");
+        assert!(verify_written_pdf(&destination, b"old pdf").is_err());
+        assert!(verify_written_pdf(&destination, b"new").is_err());
+        assert!(verify_written_pdf(&destination, b"new pdf\n").is_err());
         assert_eq!(fs::read(&destination).expect("replaced PDF"), b"new pdf");
         fs::remove_dir_all(directory).expect("temporary directory cleanup");
     }

@@ -25,6 +25,14 @@ test("EDITOR-UX-003 navigue depuis les miniatures et garde le header compact", a
   expect(settingsBox!.y).toBeGreaterThan(selectionBox!.y);
   await settings.click();
   const dialog = page.getByRole("dialog", { name: "Paramètres" });
-  await expect(dialog.getByRole("button", { name: "Réinitialiser les données locales" })).toBeVisible();
-  await expect(dialog.getByRole("combobox", { name: "Thème de l’interface" })).toBeVisible();
+  const reset = dialog.getByRole("button", { name: "Réinitialiser les données locales" });
+  const theme = dialog.getByRole("combobox", { name: "Thème de l’interface" });
+  await expect(reset.locator('svg[data-icon="settings"]')).toBeVisible();
+  await theme.selectOption("light");
+  await expect(reset).toHaveCSS("color", "rgb(180, 35, 24)");
+  await theme.selectOption("dark");
+  await expect(reset).toHaveCSS("color", "rgb(252, 165, 165)");
+  page.once("dialog", (confirmation) => confirmation.dismiss());
+  await reset.click();
+  await expect(page.getByTestId("pdf-viewer")).toBeVisible();
 });

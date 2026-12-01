@@ -96,11 +96,17 @@ export async function saveDesktopPdfAs(
   content: Blob,
   preserveOpenSources = false,
   locale: Locale = "fr",
+  verifyWrittenCopy = false,
 ): Promise<DesktopPdfSave | null> {
   validateSaveSize(content);
   const bytes = new Uint8Array(await content.arrayBuffer());
   markSavePhase("invoke", bytes.byteLength);
   return invoke<DesktopPdfSave | null>("save_pdf_as", bytes, {
-    headers: { "x-pdf-name": encodeURIComponent(suggestedName), ...(locale === "en" ? { "x-ui-locale": locale } : {}), ...(preserveOpenSources ? { "x-preserve-open-sources": "true" } : {}) },
+    headers: {
+      "x-pdf-name": encodeURIComponent(suggestedName),
+      ...(locale === "en" ? { "x-ui-locale": locale } : {}),
+      ...(preserveOpenSources ? { "x-preserve-open-sources": "true" } : {}),
+      ...(verifyWrittenCopy ? { "x-verify-written-copy": "true" } : {}),
+    },
   }).catch((error: unknown) => { throw desktopFileError(error); });
 }

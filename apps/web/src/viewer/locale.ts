@@ -85,6 +85,13 @@ export function localizePdfError(locale: Locale, detail: string): string {
     return t(detail.slice(0, diagnostic)) + detail.slice(diagnostic);
   }
   const reason = detail.slice(prefix.length);
+  const marker = reason.match(/\((\/?[A-Za-z]+|INLINE IMAGE)\)\.$/)?.[1];
+  if (reason.startsWith("calques PDF")) return `Secure redaction refused. PDF layers detected (${marker}).`;
+  if (reason.startsWith("structure de contenu alternatif")) return `Secure redaction refused. Alternate PDF content detected (${marker}).`;
+  if (reason.startsWith("contenu marqué ou alternatif")) return `Secure redaction refused. Marked or alternate content detected in a PDF stream (${marker}).`;
+  if (reason.startsWith("flux de page")) return "Secure redaction refused. A page stream could not be verified.";
+  if (reason.startsWith("image intégrée")) return "Secure redaction refused. An inline image in a page stream could not be verified.";
+  if (reason.includes("absente du PDF de sortie")) return "Secure redaction refused. A redaction area targets a page missing from the output PDF.";
   if (reason.includes("volumineuses")) return "Secure redaction refused. The pages containing shared or nested PDF objects exceed the reconstruction limit. Export fewer pages and retry.";
   if (reason.includes("zone hors page")) return "Secure redaction refused. At least one area is outside the page or has invalid coordinates.";
   if (reason.includes("formulaires") || reason.includes("annotations")) return "Secure redaction refused. The PDF contains unsupported annotations, interactive forms, or alternate representations.";
