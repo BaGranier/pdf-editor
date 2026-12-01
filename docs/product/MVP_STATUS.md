@@ -272,3 +272,9 @@ MVP-004 reste une référence historique.
 - Copie biffée en images à 200 dpi proposée après confirmation explicite des pertes.
 - Sortie relue sur disque, pixels et flux vérifiés, source intacte.
 - Tests du consentement et des garde-fous sur les calques ajoutés. Recette des paquets natifs à faire.
+
+### 2026-12-01 — Livraison Linux 0.2.2
+
+- DEB amd64 compilé sous Ubuntu 22.04.5 depuis `280f7ba`, avec le moteur du correctif PDF balisé.
+- Paquet installé et lancé sous Ubuntu 24.04.5 isolé. Empreintes du shell et du moteur conformes au paquet.
+- Refus standard et copie confirmée vérifiés avec le moteur installé. Copie image des 17 pages de `jbl.pdf` contrôlée via Poppler, source intacte.
