@@ -257,3 +257,11 @@ MVP-004 reste une référence historique.
 - Indexation source du scan synthétique de dix pages mesurée à 2,66 s puis 1,40 s.
 - DEB 0.2.0 amd64 construit, installé et lancé sous Ubuntu 22.04.5 isolé. OCR et export biffé vérifiés via le sidecar installé.
 - Recette sur la VM cible, profilage du viewer et smoke Windows encore ouverts.
+
+### 2026-12-01 — PDF-EDITOR-FIX-2026-12-01
+
+- Roue de réinitialisation rouge restaurée et retour en Lecture au changement d’onglet.
+- Biffage vérifié par le moteur puis par relecture sur disque. Refus explicites pour calques et contenu alternatif.
+- Source synthétique intacte après refus d’écriture et après les cycles d’enregistrement.
+- DEB 0.2.1 amd64 installé en mise à niveau et testé sur Ubuntu 24.04.5 et 22.04.5 isolés.
+- Fixture `jbl`, diagnostic du crash signalé et validation Windows native restent ouverts.
