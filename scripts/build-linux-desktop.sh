@@ -50,7 +50,7 @@ report_bundle() {
     if [[ $kind == DEB ]]; then
         dpkg-deb --show --showformat='${Package} ${Version} ${Architecture}\n' "$path"
     else
-        printf 'Version %s, cible %s\n' "$(node -p "require('./src-tauri/tauri.conf.json').version")" "$target"
+        printf 'Version %s, cible %s\n' "$(node -p "require('./$config').version ?? require('./src-tauri/tauri.conf.json').version")" "$target"
     fi
     sha256sum "$path"
 }

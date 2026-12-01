@@ -32,8 +32,9 @@ dépendances et aux ressources OCR vérifiées par empreinte.
 
 ```bash
 bundle=apps/desktop/src-tauri/target/x86_64-unknown-linux-gnu/release/bundle
-sudo apt install "./$bundle/deb/PDF Editor_0.2.0_amd64.deb"
-dpkg-deb --info "$bundle/deb/PDF Editor_0.2.0_amd64.deb"
+version=$(node -p "require('./apps/desktop/src-tauri/tauri.package-linux.conf.json').version")
+sudo apt install "./$bundle/deb/PDF Editor_${version}_amd64.deb"
+dpkg-deb --info "$bundle/deb/PDF Editor_${version}_amd64.deb"
 ```
 
 Lancer **PDF Editor** depuis le menu des applications. APT résout les
@@ -51,8 +52,8 @@ sont conservés.
 ## AppImage
 
 ```bash
-chmod +x "$bundle/appimage/PDF Editor_0.2.0_amd64.AppImage"
-"$bundle/appimage/PDF Editor_0.2.0_amd64.AppImage"
+chmod +x "$bundle/appimage/PDF Editor_${version}_amd64.AppImage"
+"$bundle/appimage/PDF Editor_${version}_amd64.AppImage"
 ```
 
 Le fichier peut aussi être lancé depuis le gestionnaire de fichiers après avoir
