@@ -452,6 +452,11 @@ Rust utilise le plugin shell pour le sidecar déclaré et pour la commande
 `open_pdf_web_link`. Cette commande valide le protocole HTTP(S) et ouvre le
 navigateur système. Le WebView conserve ses autorisations IPC minimales.
 
+`open_pdf` et `get_startup_pdfs` renvoient les fichiers en binaire avec
+leurs métadonnées UTF-8. Rust choisit le type MIME et le frontend crée ses
+objets `File`. Le format et les mesures figurent dans
+[la migration Rust PDF-EDITOR-ARCH-005](RUST_MIGRATION.md).
+
 Le premier Ctrl+S ouvre **Enregistrer sous** et préserve la source. Seule une
 réussite établit la destination de copie pour les Ctrl+S suivants de la session.
 Ctrl+Shift+S choisit une autre destination même sans modification. Écriture via

@@ -91,6 +91,13 @@ MVP-004 reste une référence historique.
 
 ## Journal MVP
 
+### 2026-12-04 — PDF-EDITOR-ARCH-005
+
+- Pilote Rust intégré à l’ouverture native et à la file « Ouvrir avec ».
+- Le transport binaire réduit le volume IPC des PDF et images Desktop.
+- Le sélecteur Web et les contrats FastAPI restent en service sur leurs parcours existants.
+- Inventaire, mesures et état des validations par plateforme dans [le dossier de migration](../architecture/RUST_MIGRATION.md).
+
 ### 2026-11-23 — WIN-RELEASE-003
 
 - Sept Save As installés relus avec texte et rendu identiques. Refus explicite au-delà de 25 Mio.
