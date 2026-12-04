@@ -2,6 +2,7 @@ use serde::Serialize;
 mod desktop_open;
 #[cfg(target_os = "linux")]
 mod linux_backend;
+mod native_open_payload;
 mod window_geometry;
 #[cfg(windows)]
 mod windows_job;
@@ -27,6 +28,7 @@ use std::sync::{
 };
 use std::thread;
 use std::time::{Duration, Instant};
+use tauri::ipc::Response;
 use tauri::{AppHandle, Manager, State};
 #[cfg(all(not(debug_assertions), not(target_os = "linux")))]
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
@@ -38,8 +40,6 @@ const BACKEND_SIDECAR_NAME: &str = "pdf-engine";
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(20);
 const HEALTH_RETRY_DELAY: Duration = Duration::from_millis(100);
 
-#[derive(Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
 struct NativePdfFile {
     document_id: String,
     file_name: String,
@@ -93,7 +93,9 @@ impl DesktopFileStore {
 
     fn ensure_copy_destination(&self, path: &Path) -> Result<(), String> {
         let destination = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
-        let paths = self.paths.lock()
+        let paths = self
+            .paths
+            .lock()
             .map_err(|_| "Le stockage des fichiers Desktop est indisponible.".to_owned())?;
         if paths.values().any(|source| {
             let source = source.canonicalize().unwrap_or_else(|_| source.clone());
@@ -115,12 +117,6 @@ impl DesktopFileStore {
 }
 
 struct DesktopOpenQueue(Mutex<desktop_open::OpenQueue>);
-
-#[derive(Serialize)]
-struct DesktopOpenBatch {
-    files: Vec<NativePdfFile>,
-    errors: Vec<String>,
-}
 
 fn is_pdf_path(path: &Path) -> bool {
     path.extension()
@@ -158,7 +154,10 @@ fn read_native_pdf(path: PathBuf, files: &DesktopFileStore) -> Result<NativePdfF
         .ok_or_else(|| "Le fichier PDF doit avoir un nom valide.".to_owned())?
         .to_owned();
     if !is_pdf_path(&path)
-        && fs::metadata(&path).map_err(|error| error.to_string())?.len() > 32 * 1024 * 1024
+        && fs::metadata(&path)
+            .map_err(|error| error.to_string())?
+            .len()
+            > 32 * 1024 * 1024
     {
         return Err("Image trop volumineuse (32 Mio maximum).".to_owned());
     }
@@ -756,7 +755,7 @@ fn get_backend_status(runtime: State<'_, BackendRuntime>) -> BackendStatus {
 fn open_pdf(
     files: State<'_, DesktopFileStore>,
     locale: Option<String>,
-) -> Result<Option<NativePdfFile>, String> {
+) -> Result<Response, String> {
     let (title, filter) = if locale.as_deref() == Some("en") {
         ("Open a PDF or image", "PDF and images")
     } else {
@@ -766,12 +765,17 @@ fn open_pdf(
         .set_title(title)
         .add_filter(
             filter,
-            &["pdf", "PDF", "png", "PNG", "jpg", "JPG", "jpeg", "JPEG", "webp", "WEBP"],
+            &[
+                "pdf", "PDF", "png", "PNG", "jpg", "JPG", "jpeg", "JPEG", "webp", "WEBP",
+            ],
         )
         .pick_file();
-    selected_path
-        .map(|path| read_native_pdf(path, &files))
-        .transpose()
+    let mut payload = native_open_payload::OpenPayload::default();
+    if let Some(path) = selected_path {
+        let file = read_native_pdf(path, &files)?;
+        payload.push_file(file.document_id, file.file_name, file.bytes);
+    }
+    payload.encode().map(Response::new)
 }
 
 // A raw body avoids expanding every PDF byte into a JSON array on the WebView thread.
@@ -849,16 +853,20 @@ fn save_pdf_as(
         return Ok(None);
     };
     let path = pdf_save_path(selected_path);
-    if request.headers()
+    if request
+        .headers()
         .get("x-preserve-open-sources")
-        .and_then(|value| value.to_str().ok()) == Some("true")
+        .and_then(|value| value.to_str().ok())
+        == Some("true")
     {
         files.ensure_copy_destination(&path)?;
     }
     write_pdf_atomically(&path, content)?;
-    if request.headers()
+    if request
+        .headers()
         .get("x-verify-written-copy")
-        .and_then(|value| value.to_str().ok()) == Some("true")
+        .and_then(|value| value.to_str().ok())
+        == Some("true")
     {
         verify_written_pdf(&path, content).map_err(|error| {
             eprintln!("pdf_copy_verification_failed kind={:?}", error.kind());
@@ -881,23 +889,20 @@ fn save_pdf_as(
 fn get_startup_pdfs(
     startup_paths: State<'_, DesktopOpenQueue>,
     files: State<'_, DesktopFileStore>,
-) -> Result<DesktopOpenBatch, String> {
+) -> Result<Response, String> {
     let paths = startup_paths
         .0
         .lock()
         .map_err(|_| "Les fichiers de démarrage Desktop sont indisponibles.".to_owned())?
         .take();
-    let mut batch = DesktopOpenBatch {
-        files: Vec::new(),
-        errors: Vec::new(),
-    };
+    let mut batch = native_open_payload::OpenPayload::default();
     for path in paths {
         match read_native_pdf(path, &files) {
-            Ok(file) => batch.files.push(file),
+            Ok(file) => batch.push_file(file.document_id, file.file_name, file.bytes),
             Err(error) => batch.errors.push(error),
         }
     }
-    Ok(batch)
+    batch.encode().map(Response::new)
 }
 
 #[tauri::command]
@@ -1130,8 +1135,12 @@ mod tests {
         let files = super::DesktopFileStore::new();
         files.register(source.clone()).unwrap();
         assert!(files.ensure_copy_destination(&source).is_err());
-        assert!(files.ensure_copy_destination(&directory.join(".").join("source.pdf")).is_err());
-        assert!(files.ensure_copy_destination(&directory.join("copy.pdf")).is_ok());
+        assert!(files
+            .ensure_copy_destination(&directory.join(".").join("source.pdf"))
+            .is_err());
+        assert!(files
+            .ensure_copy_destination(&directory.join("copy.pdf"))
+            .is_ok());
         assert_eq!(fs::read(&source).unwrap(), b"synthetic source");
         fs::remove_dir_all(directory).unwrap();
     }

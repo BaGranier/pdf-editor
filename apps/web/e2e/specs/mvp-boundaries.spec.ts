@@ -93,7 +93,10 @@ test("MVP-SAVE-LIMIT refuse un export trop gros avant IPC et garde l'interface u
     Object.defineProperty(window, "__TAURI_INTERNALS__", { value: {
       invoke: async (command: string) => {
         if (command === "get_backend_status") return { state: "ready", baseUrl: "http://127.0.0.1:8000", logPath: "", message: null };
-        if (command === "get_startup_pdfs") return [];
+        if (command === "get_startup_pdfs") {
+          const metadata = new TextEncoder().encode('{"files":[],"errors":[]}');
+          return new Uint8Array([...metadata, metadata.length, 0, 0, 0]).buffer;
+        }
         if (command.startsWith("save_pdf")) {
           window.dispatchEvent(new Event("mvp-unexpected-save"));
           throw new Error("Unexpected native Save");
@@ -112,7 +115,10 @@ test("MVP-SAVE-LIMIT refuse un export trop gros avant IPC et garde l'interface u
     status: 200, contentType: "application/pdf", body: Buffer.concat([source, Buffer.alloc(25 * 1024 * 1024)]),
   }));
   await page.keyboard.press("Control+Shift+s");
-  await expect(page.getByText(/dépasse la taille validée.*25 Mio/)).toBeVisible();
+  const dialog = page.getByRole("dialog", { name: "Enregistrer sous" });
+  await dialog.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toContainText(/dépasse la taille validée.*25 Mio/);
+  await dialog.getByRole("button", { name: "Annuler", exact: true }).click();
   await changeInterfaceTheme(page, "ocean");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "ocean");
   expect(nativeSaves).toBe(0);

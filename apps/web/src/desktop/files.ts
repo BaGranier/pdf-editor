@@ -5,11 +5,14 @@ export type DocumentSource =
   | { type: "web" }
   | { type: "desktop"; documentId: string };
 
-type NativePdfResponse = {
+type NativeOpenFile = {
   documentId: string;
   fileName: string;
-  bytes: number[] | Uint8Array;
+  mimeType: string;
+  byteLength: number;
 };
+
+type NativeOpenPayload = ArrayBuffer | number[];
 
 export type DesktopPdfFile = {
   documentId: string;
@@ -48,13 +51,34 @@ function desktopFileError(error: unknown): Error {
     : new Error(typeof error === "string" ? error : "L’opération fichier Desktop a échoué.");
 }
 
-function toDesktopPdfFile(response: NativePdfResponse): DesktopPdfFile {
-  return {
-    documentId: response.documentId,
-    file: new File([new Uint8Array(response.bytes)], response.fileName, {
-      type: /\.png$/i.test(response.fileName) ? "image/png" : /\.jpe?g$/i.test(response.fileName) ? "image/jpeg" : /\.webp$/i.test(response.fileName) ? "image/webp" : "application/pdf",
-    }),
-  };
+function decodeNativeOpen(payload: NativeOpenPayload) {
+  const invalid = () => new Error("Réponse d’ouverture Desktop invalide.");
+  // Tauri may deliver raw bytes as a number array over its fallback transport.
+  const bytes = Array.isArray(payload) ? Uint8Array.from(payload) : new Uint8Array(payload);
+  const trailer = bytes.byteLength - 4;
+  if (trailer < 0) throw invalid();
+  const metadataStart = trailer - new DataView(bytes.buffer).getUint32(trailer, true);
+  if (metadataStart < 0) throw invalid();
+  let metadata: { files?: NativeOpenFile[]; errors?: string[] } | null;
+  try {
+    metadata = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(metadataStart, trailer)));
+  } catch {
+    throw invalid();
+  }
+  if (!Array.isArray(metadata?.files) || !Array.isArray(metadata.errors) ||
+      !metadata.errors.every((error) => typeof error === "string")) throw invalid();
+  let offset = 0;
+  const files = metadata.files.map((entry) => {
+    if (!entry || typeof entry.documentId !== "string" || typeof entry.fileName !== "string" ||
+        typeof entry.mimeType !== "string" || !Number.isSafeInteger(entry.byteLength) ||
+        entry.byteLength <= 0 || entry.byteLength > metadataStart - offset) throw invalid();
+    const end = offset + entry.byteLength;
+    const file = new File([bytes.subarray(offset, end)], entry.fileName, { type: entry.mimeType });
+    offset = end;
+    return { documentId: entry.documentId, file };
+  });
+  if (offset !== metadataStart) throw invalid();
+  return { files, errors: metadata.errors };
 }
 
 /**
@@ -62,17 +86,19 @@ function toDesktopPdfFile(response: NativePdfResponse): DesktopPdfFile {
  * selects a file and this module only holds its opaque document identifier.
  */
 export async function openDesktopPdf(locale: Locale = "fr"): Promise<DesktopPdfFile | null> {
-  const response = await (locale === "en"
-    ? invoke<NativePdfResponse | null>("open_pdf", { locale })
-    : invoke<NativePdfResponse | null>("open_pdf"));
-  return response ? toDesktopPdfFile(response) : null;
+  const payload = await (locale === "en"
+    ? invoke<NativeOpenPayload>("open_pdf", { locale })
+    : invoke<NativeOpenPayload>("open_pdf")).catch((error: unknown) => { throw desktopFileError(error); });
+  const { files } = decodeNativeOpen(payload);
+  return files[0] ?? null;
 }
 
 /** Drain the native queue. Each failed path is isolated from the other files. */
 export async function getDesktopStartupPdfs(onError?: (message: string) => void): Promise<DesktopPdfFile[]> {
-  const batch = await invoke<{ files: NativePdfResponse[]; errors: string[] }>("get_startup_pdfs");
-  batch.errors.forEach((message) => onError?.(message));
-  return batch.files.map(toDesktopPdfFile);
+  const payload = await invoke<NativeOpenPayload>("get_startup_pdfs");
+  const { files, errors } = decodeNativeOpen(payload);
+  errors.forEach((message) => onError?.(message));
+  return files;
 }
 
 export function findDesktopDocument<T extends { source: DocumentSource }>(documents: T[], documentId: string): T | undefined {

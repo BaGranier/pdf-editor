@@ -12,26 +12,46 @@ const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
 
+function openFrame(files: {
+  documentId: string; fileName: string; mimeType: string; bytes: number[];
+}[] = [], errors: string[] = []) {
+  const contents = files.flatMap((file) => file.bytes);
+  const metadata = new TextEncoder().encode(JSON.stringify({
+    files: files.map(({ bytes, ...file }) => ({ ...file, byteLength: bytes.length })),
+    errors,
+  }));
+  const frame = new Uint8Array(contents.length + metadata.length + 4);
+  frame.set(contents);
+  frame.set(metadata, contents.length);
+  new DataView(frame.buffer).setUint32(contents.length + metadata.length, metadata.length, true);
+  return frame.buffer;
+}
+
 describe("desktop file bridge", () => {
   afterEach(() => invokeMock.mockReset());
 
   it("opens the PDF chosen by the bounded native command", async () => {
-    invokeMock.mockResolvedValue({
+    invokeMock.mockResolvedValue(openFrame([{
       documentId: "desktop-pdf-1",
-      fileName: "source.PDF",
-      bytes: [37, 80, 68, 70],
-    });
+      fileName: "source été.PDF",
+      mimeType: "application/pdf",
+      bytes: [37, 80, 68, 70, 0, 255],
+    }]));
 
-    await expect(openDesktopPdf()).resolves.toMatchObject({
+    const result = await openDesktopPdf();
+    expect(result).toMatchObject({
       documentId: "desktop-pdf-1",
-      file: expect.objectContaining({ name: "source.PDF", type: "application/pdf" }),
+      file: expect.objectContaining({ name: "source été.PDF", type: "application/pdf" }),
     });
+    expect(Array.from(new Uint8Array(await result!.file.arrayBuffer()))).toEqual([37, 80, 68, 70, 0, 255]);
     expect(invokeMock).toHaveBeenCalledWith("open_pdf");
   });
 
   it("keeps cancellation distinct from a failed open", async () => {
-    invokeMock.mockResolvedValue(null);
-    await expect(openDesktopPdf()).resolves.toBeNull();
+    invokeMock.mockResolvedValueOnce(openFrame()).mockRejectedValueOnce("Le fichier PDF est vide.");
+    await expect(openDesktopPdf("en")).resolves.toBeNull();
+    expect(invokeMock).toHaveBeenCalledWith("open_pdf", { locale: "en" });
+    await expect(openDesktopPdf()).rejects.toThrow("Le fichier PDF est vide.");
   });
 
   it("sends a current desktop destination directly to Rust", async () => {
@@ -72,19 +92,37 @@ describe("desktop file bridge", () => {
   });
 
   it("materializes every PDF supplied at application startup", async () => {
-    invokeMock.mockResolvedValue({ files: [{ documentId: "desktop-pdf-2", fileName: "launch.pdf", bytes: [37] }], errors: [] });
+    invokeMock.mockResolvedValue(openFrame([
+      { documentId: "desktop-pdf-2", fileName: "launch.pdf", mimeType: "application/pdf", bytes: [37] },
+      { documentId: "desktop-pdf-3", fileName: "été.webp", mimeType: "image/webp", bytes: [0, 255] },
+    ]));
     const files = await getDesktopStartupPdfs();
 
-    expect(files).toHaveLength(1);
-    expect(files[0].file.name).toBe("launch.pdf");
+    expect(files.map(({ file }) => [file.name, file.type])).toEqual([
+      ["launch.pdf", "application/pdf"], ["été.webp", "image/webp"],
+    ]);
+    expect(Array.from(new Uint8Array(await files[1].file.arrayBuffer()))).toEqual([0, 255]);
     expect(invokeMock).toHaveBeenCalledWith("get_startup_pdfs");
   });
 
   it("isolates invalid incoming paths from valid PDFs", async () => {
     const report = vi.fn();
-    invokeMock.mockResolvedValue({ files: [{ documentId: "id", fileName: "valid.pdf", bytes: [37] }], errors: ["missing PDF"] });
+    const payload = openFrame([{ documentId: "id", fileName: "valid.pdf", mimeType: "application/pdf", bytes: [37] }], ["missing PDF"]);
+    invokeMock.mockResolvedValue(Array.from(new Uint8Array(payload)));
     expect(await getDesktopStartupPdfs(report)).toHaveLength(1);
     expect(report).toHaveBeenCalledWith("missing PDF");
+  });
+
+  it("rejects a truncated frame, invalid UTF-8 and unclaimed payload bytes", async () => {
+    const empty = openFrame();
+    const invalidUtf8 = openFrame();
+    new Uint8Array(invalidUtf8)[0] = 255;
+    const unclaimed = new Uint8Array(empty.byteLength + 1);
+    unclaimed.set(new Uint8Array(empty), 1);
+    for (const payload of [empty.slice(0, -1), invalidUtf8, unclaimed.buffer]) {
+      invokeMock.mockResolvedValue(payload);
+      await expect(getDesktopStartupPdfs()).rejects.toThrow("Réponse d’ouverture Desktop invalide.");
+    }
   });
 
   it("activates the same native identity without matching unrelated names", () => {
