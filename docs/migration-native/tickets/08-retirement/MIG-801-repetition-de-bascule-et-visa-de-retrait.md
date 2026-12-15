@@ -77,6 +77,17 @@ Contrôler git status --short --branch, git diff --check, git diff --cached --ch
 
 ## 15. Amendements de périmètre approuvés
 
+**15 décembre 2026 · [ARCH-003](../../ARCH-003_PLAN_REMEDIATION.md)** · Découpage, preuve et affectation proposés après [ARCH-002](../../ARCH-002_INDEPENDENT_REVIEW.md). Autorisation documentaire uniquement.
+
+- Modèle recommandé : Astra 6.3
+- Effort de raisonnement recommandé : Extra High
+- Escalade : si un verrou est incomplet ou la décision ne vise pas le bon SHA, niveau maximal, suspendre et saisir le mainteneur avec une seconde expertise.
+- Revue indépendante : obligatoire · visa de retrait et restauration
+
+**Critères complémentaires** · à prouver au §16 et à vérifier au §17.
+
+- [ ] A1 · Fournir le dossier par artefact des sept verrous G08, écarts de main inclus. Restaurer hors ligne le paquet précédent sur profils synthétiques v1/v2, brouillons admissibles, éditions à empreinte historique, première sauvegarde et journal ambigu. Vérifier originaux, exclusion des sessions temporaires et absence de rejeu. Attendre la décision humaine datée.
+
 ## 16. Journal d’exécution
 
 Ajouter une entrée par tentative, sans effacer les précédentes.

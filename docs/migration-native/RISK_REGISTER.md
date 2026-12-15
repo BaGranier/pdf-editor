@@ -26,3 +26,18 @@ Rôles à assigner, aucune personne engagée. C = critique, E = élevé, M = moy
 | R20 | C, retrait précoce ou Python transitif | fonction sans secours ou produit hors cible | sept verrous, répétition, analyse binaire après nettoyage | mainteneur et intégrateur MIG-801, MIG-809 G08 |
 | R21 | E, xref image partagé ou profil non contrôlé | texte ou image dégradés | référence de compression, contrôles vectoriels et couleurs | images MIG-108, MIG-109 G01 |
 | R22 | E, worker avec droits excessifs ou flux non borné | atteinte aux fichiers, panne de session | aucun chemin libre, capacités minimales, contrôle des descripteurs et de la CSP | shell MIG-012, MIG-603, MIG-802 G06/G08 |
+
+## Suivi jusqu’à preuve
+
+Avant réservation, le coordinateur nomme dans le journal du ticket un responsable et un relecteur distincts, fixe la date de réexamen au plus tard à la porte indiquée et inscrit le critère de levée. Réexaminer dès changement de contrat, build, plateforme ou incident. Report d’échéance sans preuve = risque ouvert. Lire la [matrice B1–B6](ARCH-003_PLAN_REMEDIATION.md) pour les états documentaire et technique séparés.
+
+| Alerte précoce | Risques | Première décision puis preuve de clôture |
+|---|---|---|
+| B1 · objet disparu malgré rendu identique | R04, R11, R21 | MIG-006 avant 010, GREF en G01 et G03 |
+| B2 · accès privé, exception ou droits | R02, R03, R15 | MIG-008 et writers avant 010, rejouer sur chaque ABI |
+| B3 · effet incertain ou signature invalidée | R06, R07, R09, R12, R18 | MIG-005 avant 011, MIG-100 avant 106, TX en 107 puis 603 |
+| B4 · preuve sur mauvaise occurrence | R04, R05, R10, R13 | vérificateur avant 010, EXP en 405/406 puis G04 |
+| B5 · ancien binaire encore requis | R01, R16, R17, R20 | MIG-020 avant 010, MIG-015 avant G00, requalification G07 à G09 |
+| B6 · pression ou droits de la vue | R08, R18, R22 | SAT en MIG-007 puis 012, 014 et 603, budgets G06 |
+
+Les risques OCR R14 et de dérive R19 restent transversaux. Une mesure ou un inventaire de banc ne clôt aucun risque de livraison.

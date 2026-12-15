@@ -10,6 +10,10 @@ La distribution actuelle embarque un sidecar gelé et des ressources OCR. Les wo
 
 Assembler tôt des profils de cohabitation et de qualification native. Vérifier droits, sources, ABI et machine propre par cible. Retrait après les sept verrous, puis requalification des paquets et référence Python limitée à la QA.
 
+## Conditions de décision proposées par ARCH-003
+
+MIG-001 fixe les variantes et triples soumis à autorisation, MIG-002 qualifie les références et hôtes. Dès MIG-001 intégré, MIG-020 construit un paquet témoin isolé Rust/C sans Python à l’usage. Avant G00, MIG-015 doit produire sur arbres propres les deux profils applicatifs, y compris build.rs, scripts, vérificateurs, overrides, amorçage et ressources. Interdire faux binaire, URL fictive ou repli implicite. Vérifier association installée en MIG-019. Contrôler par cible les archives, les processus, les modules chargés et les appels PATH. Requalifier après signature ou changement de hash. Maintenir le profil historique jusqu’au visa de MIG-801. Les décisions de retrait, d’intégration sur main et de publication restent distinctes.
+
 ## Alternatives
 
 Installer Python ou OCRmyPDF chez l’utilisateur viole la cible. Remplacer DOCX éditable par le seul mode visuel ou livrer avant accès au matériel ne démontre pas la parité.

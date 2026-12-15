@@ -77,6 +77,20 @@ Contrôler git status --short --branch, git diff --check, git diff --cached --ch
 
 ## 15. Amendements de périmètre approuvés
 
+**15 décembre 2026 · [ARCH-003](../../ARCH-003_PLAN_REMEDIATION.md)** · Découpage, preuve et affectation proposés après [ARCH-002](../../ARCH-002_INDEPENDENT_REVIEW.md). Autorisation documentaire uniquement.
+
+- Dépendances obligatoires : MIG-012, MIG-013
+- Ordre actif : cette liste remplace aussi celle du §4. Vérifier les preuves héritées et les conditions du [plan](../../MIGRATION_PLAN.md).
+- Modèle recommandé : Astra 6.3
+- Effort de raisonnement recommandé : High
+- Escalade : si la chaîne dépend encore du sidecar ou varie selon le triple, passer à Astra 6.3 Extra High.
+- Revue indépendante : obligatoire · build et installation
+
+**Critères complémentaires** · à prouver au §16 et à vérifier au §17.
+
+- [ ] A1 · Après le banc MIG-020, séparer réellement configurations, build.rs, scripts npm, overrides Tauri, contrôles et lanceurs. À partir d’arbres propres construire la coexistence puis le natif seul sans vieux binaire, substitut vide, URL factice ou socket PDF. Réconcilier la provenance MIG-001.
+- [ ] A2 · Installer et mettre à niveau hors ligne. Tracer imports, sous-processus, archives et ressources. Faire échouer le contrôle sur interpréteur injecté et sur worker absent. Rejouer le profil historique séparément. Fournir à MIG-019 les paquets identifiés pour l’association OS et à MIG-704 les contrôles d’absence.
+
 ## 16. Journal d’exécution
 
 Ajouter une entrée par tentative, sans effacer les précédentes.

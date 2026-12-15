@@ -77,6 +77,18 @@ Contrôler git status --short --branch, git diff --check, git diff --cached --ch
 
 ## 15. Amendements de périmètre approuvés
 
+**15 décembre 2026 · [ARCH-003](../../ARCH-003_PLAN_REMEDIATION.md)** · Découpage, preuve et affectation proposés après [ARCH-002](../../ARCH-002_INDEPENDENT_REVIEW.md). Autorisation documentaire uniquement.
+
+- Modèle recommandé : Astra 6.3
+- Effort de raisonnement recommandé : Extra High
+- Escalade : si les effets disque, le contrôle d’intégrité embarqué ou une rupture de version exigent arbitrage, niveau maximal, suspendre et saisir le mainteneur avec une seconde expertise.
+- Revue indépendante : obligatoire · contrat UI, shell, moteur et QA
+
+**Critères complémentaires** · à prouver au §16 et à vérifier au §17.
+
+- [ ] A1 · Générer deux fois les mêmes types TS et Rust hors produit. Distinguer version IPC, plan et extraction, profil prêt avec ou sans URL, génération, terminal et droits par fenêtre. Tester un événement périmé, une capacité requise par un objet importé et un reçu substitué.
+- [ ] A2 · Spécifier deux engagements indépendants, principal et secondaire, avec états, révisions et empreintes. Soumettre avant MIG-011 la politique historique et la livraison non PDF. Distinguer source, plan composé et copie expurgée rouverte. Documenter le coût et les droits du contrôle hors ligne avant MIG-010.
+
 ## 16. Journal d’exécution
 
 Ajouter une entrée par tentative, sans effacer les précédentes.

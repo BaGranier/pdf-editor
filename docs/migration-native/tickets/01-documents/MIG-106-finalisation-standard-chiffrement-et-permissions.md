@@ -78,6 +78,19 @@ Contrôler git status --short --branch, git diff --check, git diff --cached --ch
 
 ## 15. Amendements de périmètre approuvés
 
+**15 décembre 2026 · [ARCH-003](../../ARCH-003_PLAN_REMEDIATION.md)** · Découpage, preuve et affectation proposés après [ARCH-002](../../ARCH-002_INDEPENDENT_REVIEW.md). Autorisation documentaire uniquement.
+
+- Dépendances obligatoires : MIG-100, MIG-103
+- Ordre actif : cette liste remplace aussi celle du §4. Vérifier les preuves héritées et les conditions du [plan](../../MIGRATION_PLAN.md).
+- Modèle recommandé : Astra 6.3
+- Effort de raisonnement recommandé : High
+- Escalade : si droits, signature ou chiffrement divergent après relecture, passer à Astra 6.3 Extra High.
+- Revue indépendante : obligatoire · finalisation PDF et cryptographie
+
+**Critères complémentaires** · à prouver au §16 et à vérifier au §17.
+
+- [ ] A1 · Appliquer MIG-100 même sans tampon et bloquer avant production d’octets en cas de refus. Tester options absentes et explicites, mot de passe omis, vide, NUL et 39/40/41 octets UTF-8. Vérifier dans un second lecteur permissions effectives, objets et absence de réparation.
+
 ## 16. Journal d’exécution
 
 Ajouter une entrée par tentative, sans effacer les précédentes.

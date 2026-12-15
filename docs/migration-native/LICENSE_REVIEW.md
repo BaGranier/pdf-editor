@@ -13,6 +13,10 @@
 | OOXML, ZIP, codecs et extensions | Extract conditionnel, remplaçants Rust XML/ZIP/JPEG non sélectionnés. lopdf, PDFium ou autre bibliothèque = hypothèses, aucune fiche de livraison validée. | MIG-008, MIG-018, MIG-504, MIG-505 demander accord préalable sur les dépendances majeures et rouvrir MIG-001 par amendement pour tout nouvel entrant. |
 | Plateformes | CRT MSVC, chargeur WebView2, NSIS, SDK, runtime système Linux/WebKitGTK, Apple WebKit et signature. L’inventaire historique couvre notamment CRT et WebView2 Windows sur un build déterminé. | MIG-701 à MIG-704 distinguer runtime fourni par OS, redistribué et téléchargé. Vérifier droits de redistribution, installateur hors ligne, signatures et obligations des composants liés. |
 
+## Droits par étape
+
+MIG-001 distingue droits d’étude du banc, d’intégration au produit et de distribution. Associer à chaque triple, version et variante un responsable, un périmètre et une référence de décision. Le banc MIG-020 exige l’autorisation des composants utilisés. Avant MIG-010 rapprocher ses objets et ceux de MIG-006, les patches du wrapper, les writers OCR/DOCX et le contrôle de confidentialité embarqué. Réouvrir l’inventaire à chaque ajout. Qualifier les deux profils en MIG-015, puis les fichiers réellement livrables en MIG-704, MIG-809 et MIG-902. Une autorisation d’étude ne vaut pas visa de livraison.
+
 ## Porte de décision
 
 Pour chaque version et triple, enregistrer nom, rôle build/QA/runtime, provenance, SHA, licence exacte, exceptions, détenteurs, flags, patchs, méthode de liaison, présence effective, notice, sources, obligations et responsable de validation. Déduire l’inventaire des binaires et ressources, y compris auxiliaires. Réconcilier Cargo.lock et graphe features, émissions Rollup et module evidence, inventaires PyInstaller pendant la transition, scripts/audit-ocr-licenses.py et scripts de redistribution. Archiver les instructions, outils, patches et sources permettant de reconstruire le produit, pas seulement des liens mouvants.

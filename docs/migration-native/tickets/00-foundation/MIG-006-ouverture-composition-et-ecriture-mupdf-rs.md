@@ -78,6 +78,19 @@ Contrôler git status --short --branch, git diff --check, git diff --cached --ch
 
 ## 15. Amendements de périmètre approuvés
 
+**15 décembre 2026 · [ARCH-003](../../ARCH-003_PLAN_REMEDIATION.md)** · Découpage, preuve et affectation proposés après [ARCH-002](../../ARCH-002_INDEPENDENT_REVIEW.md). Autorisation documentaire uniquement.
+
+- Parallélisable avec / conflits connus : MIG-020, MIG-009 sur bancs distincts. MIG-006 précède MIG-007.
+- Modèle recommandé : Astra 6.3
+- Effort de raisonnement recommandé : Extra High
+- Escalade : si la copie exige un accès privé, une seconde ABI ou perd un objet, niveau maximal, suspendre et saisir le mainteneur avec une seconde expertise.
+- Revue indépendante : obligatoire · greffe PDF et ABI
+
+**Critères complémentaires** · à prouver au §16 et à vérifier au §17.
+
+- [ ] A1 · Le cas de pages vides du §11 contrôle seulement les boîtes et les identités. Appliquer C2 sur les témoins non vides GREF. Comparer la greffe simple à une voie de conservation ou reconstruction explicite, catalogue intact puis extraction, fusion A2/B1/A2, rotation et cible supprimée. Inventaire par occurrence avant/après, rendu et second lecteur obligatoires.
+- [ ] A2 · Exposer les pertes de /Annots et /Group et prouver le traitement des notes, widgets, apparences, destinations et ressources partagées. Refuser avant sortie tout cas ambigu. Fournir une opération chronométrable à MIG-007 et la matrice des appels à MIG-008. Sans voie viable pour la parité, bloquer MIG-010.
+
 ## 16. Journal d’exécution
 
 Ajouter une entrée par tentative, sans effacer les précédentes.

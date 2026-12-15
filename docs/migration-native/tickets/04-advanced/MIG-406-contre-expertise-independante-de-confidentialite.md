@@ -78,6 +78,17 @@ Contrôler git status --short --branch, git diff --check, git diff --cached --ch
 
 ## 15. Amendements de périmètre approuvés
 
+**15 décembre 2026 · [ARCH-003](../../ARCH-003_PLAN_REMEDIATION.md)** · Découpage, preuve et affectation proposés après [ARCH-002](../../ARCH-002_INDEPENDENT_REVIEW.md). Autorisation documentaire uniquement.
+
+- Modèle recommandé : Astra 6.3
+- Effort de raisonnement recommandé : Extra High
+- Escalade : si le banc ne détecte pas une mutation ou l’auteur a participé à MIG-405, niveau maximal, suspendre et saisir le mainteneur avec une seconde expertise.
+- Revue indépendante : obligatoire · expertise de confidentialité hors MuPDF
+
+**Critères complémentaires** · à prouver au §16 et à vérifier au §17.
+
+- [ ] A1 · Expert distinct de l’auteur du moteur et de ses oracles. Rejouer EXP hors MuPDF sur la quarantaine puis sur disque de test avant normalisation. Injecter /ActualText, objet orphelin, pièce jointe, révision, OCG/XFA ambigu, zone décalée, image altérée et reçu échangé. Exiger détection ou refus pour chacun, même si OCR négatif.
+
 ## 16. Journal d’exécution
 
 Ajouter une entrée par tentative, sans effacer les précédentes.

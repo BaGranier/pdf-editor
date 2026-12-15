@@ -78,6 +78,17 @@ Contrôler git status --short --branch, git diff --check, git diff --cached --ch
 
 ## 15. Amendements de périmètre approuvés
 
+**15 décembre 2026 · [ARCH-003](../../ARCH-003_PLAN_REMEDIATION.md)** · Découpage, preuve et affectation proposés après [ARCH-002](../../ARCH-002_INDEPENDENT_REVIEW.md). Autorisation documentaire uniquement.
+
+- Modèle recommandé : Sol
+- Effort de raisonnement recommandé : High
+- Escalade : si une cible manque ou le workflow peut être contourné par un filtre, passer à Astra 6.3 High.
+- Revue indépendante : obligatoire · CI multiplateforme
+
+**Critères complémentaires** · à prouver au §16 et à vérifier au §17.
+
+- [ ] A1 · Identifier pour chaque OS le runner autorisé et la preuve de déclenchement sur le SHA testé. Une répétition locale ou un job ignoré ne valide pas la CI. Tester les filtres par changement isolé. Aucun push implicite pour obtenir cette preuve.
+
 ## 16. Journal d’exécution
 
 Ajouter une entrée par tentative, sans effacer les précédentes.

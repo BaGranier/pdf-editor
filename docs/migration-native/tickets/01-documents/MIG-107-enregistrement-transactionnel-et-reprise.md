@@ -78,6 +78,18 @@ Contrôler git status --short --branch, git diff --check, git diff --cached --ch
 
 ## 15. Amendements de périmètre approuvés
 
+**15 décembre 2026 · [ARCH-003](../../ARCH-003_PLAN_REMEDIATION.md)** · Découpage, preuve et affectation proposés après [ARCH-002](../../ARCH-002_INDEPENDENT_REVIEW.md). Autorisation documentaire uniquement.
+
+- Modèle recommandé : Astra 6.3
+- Effort de raisonnement recommandé : Extra High
+- Escalade : si l’identité physique, la durabilité ou le résultat d’un remplacement reste incertain, niveau maximal, suspendre et saisir le mainteneur avec une seconde expertise.
+- Revue indépendante : obligatoire · transactions disque
+
+**Critères complémentaires** · à prouver au §16 et à vérifier au §17.
+
+- [ ] A1 · Appliquer TX de TEST_STRATEGY aux deux effets et la politique MIG-100. Séparer lecture et écriture par session, fenêtre et destination. Tester collisions de deux onglets, aliases physiques, casse, extension, remplacement externe, manque d’espace et révocation. Sérialiser, journaliser durablement avant rename et refuser tout support non qualifié.
+- [ ] A2 · Couper après remplacement de la révision 8, saisir 9 dans la variante avec accusé perdu, redémarrer. Une seule copie au hash de 8, original intact et 9 encore sale si récupérable. En cas de divergence conserver CommitUnknown et interdire tout rejeu. Aucun secret ou contenu dans le journal.
+
 ## 16. Journal d’exécution
 
 Ajouter une entrée par tentative, sans effacer les précédentes.

@@ -78,6 +78,17 @@ Contrôler git status --short --branch, git diff --check, git diff --cached --ch
 
 ## 15. Amendements de périmètre approuvés
 
+**15 décembre 2026 · [ARCH-003](../../ARCH-003_PLAN_REMEDIATION.md)** · Découpage, preuve et affectation proposés après [ARCH-002](../../ARCH-002_INDEPENDENT_REVIEW.md). Autorisation documentaire uniquement.
+
+- Modèle recommandé : Sol
+- Effort de raisonnement recommandé : High
+- Escalade : si architecture, signature ou confinement contredit la cible décidée, passer à Astra 6.3 High.
+- Revue indépendante : obligatoire · installation macOS
+
+**Critères complémentaires** · à prouver au §16 et à vérifier au §17.
+
+- [ ] A1 · Utiliser les CPU arrêtés en MIG-001. Vérifier depuis Finder, sur chaque Mac requis, le worker signé, les rpaths, la mise à niveau, l’absence du pilote et de Python. Séparer preuve de développement et contrôle Gatekeeper du bundle proposé.
+
 ## 16. Journal d’exécution
 
 Ajouter une entrée par tentative, sans effacer les précédentes.
