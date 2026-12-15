@@ -1,0 +1,4 @@
+{"fileName":"pdf-small-1-page.pdf","sourceBytes":491,"wireBytes":625,"medianMs":0.08905199999999525,"medianDeltaMiB":0.008632659912109375}
+{"fileName":"conversion-scan.pdf","sourceBytes":28104,"wireBytes":28239,"medianMs":0.09297899999998549,"medianDeltaMiB":0.059233665466308594}
+{"fileName":"pdf-multipage-250.pdf","sourceBytes":46399,"wireBytes":46536,"medianMs":0.09349950000000717,"medianDeltaMiB":0.0941305160522461}
+{"fileName":"redaction-stamps.pdf","sourceBytes":1209,"wireBytes":1344,"medianMs":0.07021650000000079,"medianDeltaMiB":0.007935523986816406}

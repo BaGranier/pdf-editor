@@ -1,0 +1,104 @@
+{
+  "scope": "Linux/WSL process, synthetic sources only; RSS is process high-water mark",
+  "python": "3.12.15",
+  "pymupdf": "1.26.3",
+  "peakRssKiB": 176596,
+  "results": [
+    {
+      "fixture": "text-vector",
+      "quality": "maximum",
+      "sourceBytes": 895,
+      "outputBytes": 854,
+      "durationMs": 1.83,
+      "maxImageWidth": 0
+    },
+    {
+      "fixture": "text-vector",
+      "quality": "balanced",
+      "sourceBytes": 895,
+      "outputBytes": 854,
+      "durationMs": 1.36,
+      "maxImageWidth": 0
+    },
+    {
+      "fixture": "text-vector",
+      "quality": "small",
+      "sourceBytes": 895,
+      "outputBytes": 854,
+      "durationMs": 1.15,
+      "maxImageWidth": 0
+    },
+    {
+      "fixture": "image-heavy",
+      "quality": "maximum",
+      "sourceBytes": 4323513,
+      "outputBytes": 4324615,
+      "durationMs": 93.47,
+      "maxImageWidth": 1200
+    },
+    {
+      "fixture": "image-heavy",
+      "quality": "balanced",
+      "sourceBytes": 4323513,
+      "outputBytes": 189271,
+      "durationMs": 56.27,
+      "maxImageWidth": 500
+    },
+    {
+      "fixture": "image-heavy",
+      "quality": "small",
+      "sourceBytes": 4323513,
+      "outputBytes": 15374,
+      "durationMs": 28.2,
+      "maxImageWidth": 278
+    },
+    {
+      "fixture": "mixed",
+      "quality": "maximum",
+      "sourceBytes": 4323944,
+      "outputBytes": 4324955,
+      "durationMs": 87.85,
+      "maxImageWidth": 1200
+    },
+    {
+      "fixture": "mixed",
+      "quality": "balanced",
+      "sourceBytes": 4323944,
+      "outputBytes": 189608,
+      "durationMs": 49.79,
+      "maxImageWidth": 500
+    },
+    {
+      "fixture": "mixed",
+      "quality": "small",
+      "sourceBytes": 4323944,
+      "outputBytes": 15711,
+      "durationMs": 30.61,
+      "maxImageWidth": 278
+    },
+    {
+      "fixture": "added-edits",
+      "quality": "maximum",
+      "sourceBytes": 895,
+      "outputBytes": 4326005,
+      "durationMs": 173.61,
+      "maxImageWidth": 1200
+    },
+    {
+      "fixture": "added-edits",
+      "quality": "balanced",
+      "sourceBytes": 895,
+      "outputBytes": 190663,
+      "durationMs": 383.51,
+      "maxImageWidth": 500
+    },
+    {
+      "fixture": "added-edits",
+      "quality": "small",
+      "sourceBytes": 895,
+      "outputBytes": 16765,
+      "durationMs": 395.68,
+      "maxImageWidth": 278
+    }
+  ]
+}
