@@ -1,0 +1,59 @@
+# Parité observable et écarts historiques
+
+État à la base, par périmètre et non par plateforme. OK = témoin ciblé passé ici, partiel = limites ou preuve incomplète, NT = non testé ici, KO réservé à une reproduction établie. La présence d’un test n’atteste pas son succès. Aucun port natif validé. Voir [état des exécutions](BENCHMARKS.md) et [entrées API](AUDIT_CURRENT_STACK.md). Tickets MIG-NNN indiquent aussi le lot par le premier chiffre.
+
+Replis **U** garder la vue et sa session, **L** fermer la capacité et proposer l’opération historique complète sur la source après accord, **C** bloquer la publication et réconcilier la destination avant toute nouvelle demande, **S** idem C et isoler la sortie pour contrôle de confidentialité. Aucune reprise d’écriture automatique. Les libellés de tests renvoient à W/src, e2e/specs ou aux tests Python selon [l’audit](AUDIT_CURRENT_STACK.md).
+
+| ID et parcours | Référence | Test ou fixture | Remplacement et phase | Parité à vérifier | Repli |
+|---|---|---|---|---|---|
+| F01 démarrage, erreur, relance | partiel | application-startup, backend.test.ts | handshake MIG-012 | démarrage propre, panne visible, relance sans enfant double | L |
+| F02 fichiers PDF, associations, onglets et réactivation | partiel | pdf-opening, files.test.ts | registre MIG-101, MIG-014 | noms Unicode, lot mixte, fichier vide, chemin opaque, même identité | U |
+| F03 document verrouillé | OK ciblé Python | test_passwords, password-protection | MIG-101 | vide vs omis, owner, restrictions, sessionOnly et fermeture sans reprise | S |
+| F04 PNG/JPEG comme pages | NT | image-documents, image-open-render | MIG-105 | ordre, mise en page, fond, EXIF, crop/rotation/miroir et original intact | L |
+| F05 zoom, défilement, page, vis-à-vis, miniatures, clavier | partiel | viewer-modes, zoom-and-scroll, document-navigation | PDF.js maintenu MIG-102, MIG-902 | alignement CSS aux quatre rotations, focus, netteté et bornes de buffers | U |
+| F06 présentation et retour | OK sur 20 pages Chromium, overlays partiels | editor-export-presentation, search-watermark | MIG-004, MIG-016, MIG-209 | aucune frame vide ni zone révélée, focus, Escape et retour au zoom | U |
+| F07 rechercher, sélectionner, copier et naviguer | partiel | pdf-search, searchGeometry.test.ts | PDF.js MIG-402, MIG-404 | résultat unique par occurrence UTF-16, annulation et ordre de lecture | U |
+| F08 onglets, undo/redo, calques, dirty, presse-papiers | partiel | multi-document, layerOrder.test.ts, editing-interactions | React MIG-011, MIG-109, MIG-209 | 100 états, action groupée, document actif et état d’une révision concurrente | U |
+| F09 persistance et quota | partiel | persistence, storage-upgrade, web-restoration-extremes | IndexedDB MIG-011, MIG-109 | reprise v1/v2, anciens edits, pruning et exclusion des données temporaires | U |
+| F10 rotation, suppression, déplacement, copie | OK ciblé Python | test_export_organize, organize-pages | MIG-103 | texte, boîtes, ordre, rotation relative et xref uniques | L |
+| F11 extraction par plan, fusion et doublons | partiel | global-composition, pdf-landscape-portrait.pdf | MIG-103, MIG-209 | A/B/A, edits par occurrence, sans nouveau split avancé | L |
+| F12 métadonnées, signets, destinations | partiel | test_pdf_links, pdf-links-layout.pdf | MIG-100, MIG-104 | catalogue en ordre original, écarts de reconstruction explicités | L |
+| F13 liens existants ou locaux | OK ciblé Python | test_pdf_links, pdf-links-layout-sidebar | MIG-104 | URI filtrées, GoTo, xref supprimé, cible absente ou répétée | L |
+| F14 texte ajouté, polices locales et embarquées | partiel | text-position-fidelity, fontRegistry.test.ts | MIG-203 | style, métriques, accents, extraction, avertissement de débordement | L |
+| F15 spans existants, suppression, aperçu et fonte | OK ciblé Python | test_native_text_edit | MIG-403, MIG-404 | rejet si cible déplacée, voisin intact, PNG et PDF cohérents | L |
+| F16 placement d’image et signature visuelle | partiel | signature-editing, asset-stress | MIG-201 | crop, transparence, partage de ressource et ordre conservés | L |
+| F17 document signé ou certifié | NT, pas de création CMS | test_stamp_export, SIGNATURE_NUMERIQUE_004 | MIG-100, MIG-204 | détection, refus tampon, informer de l’invalidation possible des signatures | C |
+| F18 formes, flèches, dessin, masque visuel | partiel | test_shape_export, freehand-controls | MIG-202 | traits vectoriels, opacité, superposition, texte sous masque récupérable | L |
+| F19 tampon texte/image/date | OK ciblé | test_stamp_export, redaction-stamps | MIG-204 | proportions, orientation, date figée et image lisible | L |
+| F20 filigrane plage, groupe ou grille | partiel | test_watermark_export, sidebar-tiling, search-watermark | MIG-205 | aperçu non persistant, validation unique, édition liée, impression et opacité | L |
+| F21 markup, commentaire et note source | NT intégration | text-markup, comments, comment-navigation | MIG-301 | quads, contenu et auteur relus, marqueur unique et navigation | L |
+| F22 AcroForm, listes, cases, radio et verrou | OK ciblé Python | test_forms, pdf-forms | MIG-302, MIG-303 | /V /AS /AP, choix et read-only persistants, refus après réorganisation incompatible | C |
+| F23 aplatir annot ou formulaire | OK ciblé Python | test_editor_export_profiles | MIG-304 | vérifier les quatre combinaisons et ce qui reste interactif | C |
+| F24 biffage manuel, sélection et recherche OCR | partiel | test_redaction_index, test_redaction_search | MIG-401, MIG-402, MIG-404 | preuve des occurrences, distinguer zones en attente et reconnaissance incertaine | S |
+| F25 expurger et vérifier | partiel | test_secure_redaction, test_tagged_redaction_copy, search-watermark | MIG-405, MIG-406 | toutes les pages reconstruites, absence de résidus, source préservée, confirmation et fichier relu | S |
+| F26 Save, Save As, annuler, copie de développement | partiel | save-editing, mvp-boundaries, tests lib.rs | MIG-107 | premier Save séparé, destinations, collisions, ACK perdu, état sale si échec | C |
+| F27 exporter, nommer, rouvrir ou télécharger | partiel | export, clean-integration | MIG-106, MIG-107 | contenu final unique, warnings, nom sûr, pas de double application | C |
+| F28 compresser et protéger | OK ciblé Python | test_editor_export_profiles | MIG-106, MIG-108 | xref partagés, vecteurs, AES-256, droits et réponse chiffrée non rouverte | C |
+| F29 impression expérimentale | NT | print-workflow, print.test.ts | MIG-309, MIG-902 | PDF composé, aperçu, annulation et fallback explicite, Windows externe | C |
+| F30 OCR, orientation et réouverture | NT ici | ocr, ocr-orientation | MIG-017, MIG-501 | recherche, skip-text/force-ocr, rotation des pixels, deskew selon profil | L |
+| F31 options de conversion, pages, OCR automatique | partiel | test_conversion, conversion | MIG-502 | fichier source actif, sélection correcte, warning par étape et nom | L |
+| F32 TXT et HTML | partiel, TXT HTTP | conversion-simple-text.pdf, conversion-images.pdf | MIG-503 | séparateurs, texte, échappement, images autonomes | L |
+| F33 PNG/JPEG et ZIP | NT | conversion-landscape.pdf, conversion | MIG-504 | qualité et DPI, archive valide, pages ordonnées | L |
+| F34 DOCX visuel | NT | conversion-docx-fidelity.pdf | MIG-505 | taille physique, sections et rendu de pages | L |
+| F35 DOCX éditable expérimental | NT | conversion-table.pdf, conversion-two-columns.pdf | MIG-506 | contenu réellement modifiable, tables et pertes qualifiées | L |
+| F36 thèmes, langues, raccourcis, accessibilité et panneaux | partiel | themes, shortcuts-audit, accessibility-robustness, sidebar-icons | React MIG-011, MIG-602, MIG-902 | focus et messages FR/EN, préférences et navigation sans modification du fichier | U |
+| F37 corruption, limites et récupération | partiel | pdf-corrupted.pdf, test_robustness | MIG-603, MIG-902 | refus borné et ouverture suivante valide, aucune perte | C |
+
+## Défauts et incertitudes à isoler
+
+| ID | Fait ou signalement, reproduction à effectuer | Porte et traitement |
+|---|---|---|
+| H1 | Filigrane backend signalé. Cas synthétique simple passé, pas de cause établie. Capturer plan exact après preview et validation, pavage, objets, pages mixtes et messages serveur. | MIG-004, MIG-016, MIG-205 avant G02 si perte |
+| H2 | Biffage backend signalé. Tests de copie passés sur sous-ensemble. Distinguer A08, A09 strict, A10 aplati, refus OCG/XFA, absence de preuve, 25 Mio au dialogue et expiration de worker. | MIG-004, MIG-016, MIG-406. Toute fuite ou ambiguïté bloque activation et retrait |
+| H3 | Filigrane en présentation. Scénario Chromium sur document actif passé. Comparer page secondaire importée, groupe validé, crop et swap avant/après Escape. Le filtre App.tsx est un indice. | MIG-004, MIG-016, MIG-209. Divergence écran/export non arbitrée bloque |
+| H4 | Biffage en présentation. L’index interactif est inhibé, les edits sont transmis à la couche inert. Vérifier par pixels chaque frame, navigation rapide et sortie avec zones non appliquées. | MIG-004, MIG-016, MIG-409. Révélation visuelle bloque |
+| H5 | Défaut historique de recompression de ressources partagées, contournement documenté dans export_options.py et [QA](../qa/runs/2026-12-01-compression-reg-003.md). | MIG-108, MIG-109. Rejouer avant tout changement de version |
+| H6 | Impression Windows, temp après crash, RAM après exports et HiDPI restent des qualifications ouvertes dans [la dette](../product/TECHNICAL_DEBT.md). | MIG-309, MIG-603, MIG-701, MIG-902 avant livraison |
+| H7 | Ancien refus sur PDF balisé, changement historique documenté dans [la recette 0.2.3](../qa/runs/2026-12-01-secure-export-002.md). Le profil de compression a ensuite évolué. | MIG-405, MIG-406. Tester ActualText, OCG et absence de révisions |
+
+Un témoin rouge sur la base est historique, rouge seulement sur le candidat est une régression. Deux résultats identiques mais contraires à l’oracle restent un échec. Conserver les deux traces, ouvrir un amendement ou un ticket de correction distinct avant de changer la référence. Un simple défaut de runner reste NT ou BLOCKED.

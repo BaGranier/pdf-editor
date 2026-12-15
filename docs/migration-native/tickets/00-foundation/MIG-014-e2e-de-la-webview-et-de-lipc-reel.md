@@ -1,0 +1,105 @@
+# MIG-014 — E2E de la WebView et de l’IPC réel
+
+- Type : QA
+- Lot : 00-foundation
+- Priorité : P0
+- Complexité : L
+- Risque : élevé
+- Statut initial : BACKLOG
+- Dépendances obligatoires : MIG-012, MIG-013
+- Tickets impactés / ADR / contrats : MIG-019 · ADR-002, ADR-003, ADR-004 · pilote QA desktop
+- Parallélisable avec / conflits connus : MIG-015 sous réserve de périmètres séparés. Sérialiser toute intervention sur pilote QA desktop.
+- Agent / branche / worktree : non assigné
+
+## 1. Contexte vérifié et références
+
+apps/web/playwright.config.ts, scripts/windows-native-qa.ps1, windows-qa-cdp.cjs, src-tauri/src/lib.rs. Retrouver ces repères sur le SHA réservé dans [l’audit](../../AUDIT_CURRENT_STACK.md) et les sources. Les chemins cibles éventuels sont proposés.
+
+## 2. Objectif et comportement attendu
+
+Monter les scénarios sur binaires de test Windows, Linux et macOS avec IPC réel. L’installation des nouveaux bundles est vérifiée à partir de MIG-015.
+
+## 3. Périmètre et exclusions
+
+Livrable limité à pilote QA desktop. Hors périmètre, tout changement de rendu PDF.js, tout élargissement de fonctionnalité et toute publication.
+
+## 4. Inspection préalable obligatoire
+
+Appliquer [AGENTS](../../AGENTS.md) même hors documentation. Vérifier status, HEAD, worktrees, diff, instructions locales et intégration de MIG-012, MIG-013. Comparer les références du §1 à la base. Conditionnel aux preuves amont et au visa humain. Si la solution, le coût de licence ou la sémantique diffère, faire amender §15 avant de coder.
+
+## 5. Architecture et contraintes
+
+Le shell détient chemins et destinations. Authentifier la fenêtre, borner la trame, séparer calcul et engagement disque. Suivre [les contrats](../../TARGET_ARCHITECTURE.md) et les ADR cités. Réserver les interfaces communes avant modification.
+
+## 6. UX, accessibilité et interactions
+
+Rejouer le parcours touché au clavier, focus avant et après erreur, annulation et retour au document, messages FR/EN et absence de blocage. Aucune refonte.
+
+## 7. Modèle, coordonnées et historique
+
+Garder l’instantané React et ses révisions par document, undo/redo et dirty après échec. Contrôler les occurrences du plan, jamais une coordonnée CSS persistée. Tester aussi la fermeture pendant une réponse.
+
+## 8. Backend, intégrité et compatibilité
+
+Choisir la capacité avant la requête entière. Contrôler réponses tardives, préservation des sources et erreurs historiques. Aucune publication partielle, aucun second enregistrement après échec ambigu.
+
+## 9. Sécurité, licences et performances
+
+Utiliser les fixtures autorisées, éviter contenu, chemins et secrets dans les traces. Consigner charge et limites applicables. Aucune dépendance majeure sans accord et fiche de redistribution préalable.
+
+## 10. Ordre de travail et fichiers
+
+1. Établir le témoin et le cas limite du §12 depuis les références du §1.
+2. Ouvrir par dialogue et association, observer l’ID et la capacité transportée, forcer la mort de l’enfant, réessayer une lecture.
+3. Vérifier les consommateurs et attacher les preuves au §16 avant revue.
+
+## 11. Tests obligatoires
+
+Profils de [TEST_STRATEGY](../../TEST_STRATEGY.md) obligatoires — DOC, RUST, WEB, DESK et PERF, panne injectée aux frontières et contrôle manuel des dialogues concernés. Tester les cas du §12 avec un témoin qui doit échouer. Joindre commandes, nombres et codes par plateforme, justifier chaque N/A. Relancer après dernier changement.
+
+**Cas directeur obligatoire**
+
+Refuser le test si la WebView fournit elle-même le reçu. Corréler un challenge de test côté shell avec la réponse du processus et contrôler une ouverture via l’association OS.
+
+## 12. Non-régression et acceptation
+
+- [ ] C1 · Conserver reçus IPC et preuve du fichier affiché, capture du focus et absence d’orphelin sur chaque cible.
+- [ ] C2 · Un mock doit être détecté.
+- [ ] C3 · Vérifier absence de pilote embarqué dans le profil produit.
+- [ ] Aucune régression inexpliquée sur la référence du §1. Les contrôles obligatoires du §11 sont prouvés ou couverts par dérogation nominative.
+
+## 13. Documentation, dette et retour arrière
+
+Geler les écritures ambiguës, réconcilier le reçu et redémarrer proprement. Choisir la version précédente pour la prochaine opération seulement. Consigner limites, preuve, impact sur les dépendants et dette dans ce ticket. Arrêter en cas de risque de perte ou de contrat non approuvé.
+
+## 14. Git, commits et intégration
+
+Contrôler git status --short --branch, git diff --check, git diff --cached --check et le diff depuis la base réservée. Commits de réalisation puis rapport citant leurs SHA. Proposer REVIEW ou BLOCKED. Seul l’intégrateur autorisé modifie le registre, vérifie et clôt. Aucun push.
+
+## 15. Amendements de périmètre approuvés
+
+## 16. Journal d’exécution
+
+Ajouter une entrée par tentative, sans effacer les précédentes.
+
+- Date, agent, tentative, branche, worktree et SHA de départ —
+- Prérequis intégrés, réservation, inspection et constats —
+- Décisions, dérogations et écarts, lien ADR ou amendement —
+- Implémentation, fichiers, contrats, compatibilité, sécurité et intégrité —
+- Tests par couche (commande, environnement, nombre, résultat, code de sortie, preuve) —
+- Mesures, protocole, référence, écarts et limites —
+- QA manuelle, accessibilité et plateformes réellement couvertes —
+- Chaque critère C1… et contrôle transversal, PASS / FAIL / NOT_RUN / BLOCKED / N/A motivé —
+- Blocages, limites, documentation, dette et suites pour les dépendants —
+- SHA des commits de réalisation, diff, état Git final et worktree —
+- Proposition REVIEW ou BLOCKED, push non effectué —
+
+## 17. Revue et intégration
+
+À ajouter par relecteur puis intégrateur, avec date et identité.
+
+- Commits relus, conformité au contrat, ADR et amendements —
+- Couverture critère par critère, tests relancés, environnement, codes et artefacts —
+- Écarts, risques, régressions, corrections attendues et décision motivée —
+- Autorisation, résolution de conflits, anciens et nouveaux SHA, commit de rapport —
+- Contrôles après intégration, état du registre, statut final et porte de lot —
