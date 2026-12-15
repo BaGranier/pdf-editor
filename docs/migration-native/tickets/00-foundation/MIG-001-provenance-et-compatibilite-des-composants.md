@@ -105,6 +105,39 @@ Ajouter une entrée par tentative, sans effacer les précédentes.
 - SHA des commits de réalisation, diff, état Git final et worktree —
 - Proposition REVIEW ou BLOCKED, push non effectué —
 
+### 15 décembre 2026 · Tentative 1 · BLOCKED proposé au coordinateur
+
+**Base et exception.** Codex, branche `agent/20261215T221142207171Z`, arbre unique `/workspace`, Linux x86_64. Départ propre à `a39a9681310ce610f82c8f454572e81ee39ce4fd`, identique à `migration/python-to-native`. Aucun parent requis. Première tentative suspendue avant écriture, arbre et branche dédiés absents. L’utilisateur a ensuite explicitement autorisé cette base, cette branche et les commits locaux sans réservation préalable. Aucun changement de registre. Les deux lectures du registre par `git show` indiquent PLAN_APPROVED et MIG-001 READY, sans affectation IN_PROGRESS. Ni relecteur distinct, ni créneau réservé, ni identité de modèle et effort confirmés. Aucun port, profil utilisateur, build produit ou hôte de mesures mobilisé.
+
+`git merge-base --is-ancestor be3a13f56ba0c72282a040cc21c2118e9974bf20 HEAD` retourne 128, objet absent du clone non superficiel. Le SHA de la décision reste invérifiable, sans substitution ni récupération Git. Aucune dérogation de test ou de droit. Les décisions ADR restent PROPOSED.
+
+**Réalisation** · `42a3e05787c40356d4400af9830ebd98b01b6826`, 11 fichiers d’étude dans [le dossier MIG-001](../../../../experiments/migration-native/MIG-001/README.md). Le rapport ajoute uniquement cette entrée. Dossiers ignorés `.cache/MIG-001` et `data/output/MIG-001`. Aucun document personnel, données de test synthétiques, aucune dépendance ajoutée. Les modèles et fichiers livrés dans les archives sont examinés en tant que ressources de provenance, sans traitement de document.
+
+| Critère | Constat d’auteur, à revoir |
+|---|---|
+| C1 · BLOCKED | [Inventaire](../../../../experiments/migration-native/MIG-001/inventory.tsv) de 479 lignes et 748 entrées des locks du projet reconstruites séparément. Versions, hashes, sources, notices, obligations et décisions renseignés à hauteur des preuves. Octroi sys et patchs, modèles Extract, conditions par fonte, fichiers correspondants, outils et runtimes exacts et approbateurs restent à établir. Aucun inventaire binaire disponible. |
+| C2 · PASS documentaire | Sept injections en mémoire refusées avec motif, dont suppression séparée des champs notice et source. La copie privée de OFL.txt puis celle privée de mupdf-0.8.0.crate échouent chacune avec code 1 et le nom attendu. Deux reconstructions identiques après restauration. |
+| C3 · PASS du refus | `--gate` retourne 2, aucune ligne autorisée, 20 configurations sans preuve binaire. Les états de suspension appliquent le principe de précaution de la fiche. Aucune décision juridique ou autorisation attribuée par l’auteur. |
+| A1 · PASS documentaire, visas BLOCKED | Étude en banc, intégration et redistribution séparées. [Matrice](../../../../experiments/migration-native/MIG-001/variants.tsv) de quatre triples et cinq variantes B, T, D, TD et DEF. Minimums Windows 11 x64, Ubuntu 22.04 x64 et macOS 14 arm64 et Intel proposés, tous à arbitrer. Socle Base14 sans défauts et [hashes de transformation simulée](../../../../experiments/migration-native/MIG-001/patches.tsv) pour MIG-006 et MIG-020. Sous MSVC, macros OCR et références Extract subsistent dans le projet malgré les options Cargo coupées. Aucun droit déduit des sources. |
+| Non-régression · FAIL DOC | Aucun delta applicatif, réglementaire ou de licence. Même erreur de plan et mêmes deux liens absents à la base et après modification. Aucun nouvel échec de liens. |
+
+**Contrôles** · Python 3.12.15, Bash, Ruff 0.8.4 isolé. Depuis la racine, `D=experiments/migration-native/MIG-001`. Les preuves versionnées sont filtrées, sans traces brutes ni archives. L’empreinte des [entrées](../../../../experiments/migration-native/MIG-001/inputs.tsv) est `fa94319d5ed60de79747e30bab2abadd25dad799e7a1e388f37e9bbea819b5e4`.
+
+| Commande ou protocole | Résultat et code |
+|---|---|
+| Acquisition avec curl selon le dossier, comparaison des arbres et archives | 165 entrées contrôlées. Tentative complémentaire `curl --max-time 45` sur codeload du tag 1.27.2 expirée, code 28. Transfert écarté. Comparaison par arbres Git récursifs épinglés et blobs présents dans les crates, aucune revendication sur les fichiers absents. |
+| `python -ISB "$D/audit.py"` | 0. Deux locks, 82 et 30 paquets, 141 et 43 arêtes. 2 863 blobs sur 20 arbres, 16 tableaux C de ressources, 48 motifs et 3 modèles OCR. SHA-256 inventaire `c9ecb4031cc4dd340f488bde3e9a08f4731cfb798ec264754603bf95ec80c756`, project-locks.tsv ignoré `0b2cd4ca479b225d3756c8a28812ca50bd7f03fc7537979bd8a99d112e4ca0ff`. |
+| `bash -n "$D/replay.sh"`, `bash "$D/replay.sh"`, `python -ISB "$D/audit.py" --gate` | 0, 0 et 2 attendu. Reconstruction locale sous env -i, HOME et TMPDIR neufs, sans consultation réseau du contrôleur. Aucun test sur VM ou machine physique vierge. |
+| `ruff check "$D/audit.py"` et `ruff format --check "$D/audit.py"` | 0 et 0, un fichier. |
+| `python -B scripts/check-doc-links.py` | 1. 1 116 liens à la base, 1 135 après rapport. Deux erreurs RELEASE_006.md inchangées dans docs/architecture/THIRD_PARTY_NOTICES.md ligne 32 et docs/getting-started/WINDOWS_PREVIEW.md ligne 61. |
+| `python -B docs/migration-native/check.py` | 1 dès la base, Approved plan unknown commit. Le contrôle officiel du registre est interrompu. En complément seulement, appel séparé par runpy de graph, links et coverage sur les colonnes ID et dépendances du registre, code 0, 71 tickets, 104 arêtes, 34 niveaux, 827 liens, 13 routes et 29 entrées uv. |
+| `sha256sum --quiet -c docs/migration-native/fixtures.sha256` | 0 sur 34 empreintes synthétiques. |
+| QA, accessibilité et qualification | UI et performance N/A pour cet audit. Builds, cartes de liens, correctifs effectifs, tests installés, fonctionnement hors ligne du produit et contrôle des paquets NOT_RUN sur les quatre triples. Cargo et rustc absents. Les bancs et MIG-704 gardent ces preuves à produire après autorisation. |
+
+**Git et suites.** Contrôles `git status --short --branch`, `git worktree list`, `git diff --check`, `git diff --stat`, variantes `--cached` et `BASE..HEAD`, `git log` et `git show --stat` avant et après réalisation. Indexation explicite. Arbre propre au commit de réalisation, rapport séparé à retrouver par `git log -1 --format=%H --grep='^docs(MIG-001): record evidence and blockers'`. Seuls le dossier et cette fiche sont concernés. Aucun push, intégration ou publication.
+
+**Escalade §15 requise.** Transmettre à Astra 6.3 Extra High les incertitudes sur les licences, la portée des correctifs et l’attribution Producer face à l’expurgation. Aucun transfert ou avis indépendant attesté. Ne rien réintroduire dans les métadonnées. Le coordinateur doit rétablir l’ascendance vérifiable, organiser la revue droits et distribution et faire arbitrer DOC par le mainteneur. Exiger les décisions par composant, phase, hash et cible, y compris pour le contrôleur hors ligne du biffage. Maintenir MIG-006 et MIG-020 fermés, puis rapprocher leurs preuves avant MIG-010. Aucune auto-validation.
+
 ## 17. Revue et intégration
 
 À ajouter par relecteur puis intégrateur, avec date et identité.
