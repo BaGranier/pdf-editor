@@ -44,3 +44,18 @@ sha256sum -c docs/migration-native/fixtures.sha256
 ```
 
 Attendus à la remise, arbre propre, main à la base, aucune ligne hors des deux dossiers, contrôle des tickets, des liens de la mission et des empreintes sans erreur. Le contrôle historique global retourne 1 sur deux liens préexistants vers RELEASE_006.md dans docs/architecture/THIRD_PARTY_NOTICES.md:32 et docs/getting-started/WINDOWS_PREVIEW.md:61. Même échec vérifié dans le checkout initial, 287 liens internes avant ajout. Aucun de ces documents hors mission modifié. Le script [check.py](check.py) compare liens locaux et IDs, registre et 17 rubriques, réservations, gates et dépendances, calcule les vagues et vérifie que tout converge vers MIG-909. Il contrôle aussi les décorateurs explicites de la référence et les versions uv. Il ne prouve ni la réalité d’un test, ni l’accord humain, ni les liens externes. Le script historique ne voit que les fichiers suivis, le lancer après indexation. Si le graphe évolue, reporter les blocs calculés sous revue. Le statut de planification est distinct des conditions non satisfaites de **réalisation** du programme.
+
+## Procès-verbal de contrôle du livrable
+
+Contrôle réalisé sur le commit documentaire `6a05f6a684ba987a87e49608054b306455cb506e` après les commits expérimentaux `600c91fee163885e79ced4986b509671c38c3f6c` et `1e82437bf56ccba9b037b1604083cdb08fff11a0`. Cette entrée est consignée dans un commit documentaire ultérieur. Pour obtenir son SHA même après d’autres travaux, exécuter `git log -1 --format=%H --grep='^docs(migration): record ARCH-001 handover checks$'` sur la branche de migration.
+
+| Critère de planification | Résultat et limites |
+|---|---|
+| Isolation, mandat A–K, périmètre et commits | PASS. Les deux arbres sont propres, main et branche agent à la base. git show --stat des trois commits et git diff --check depuis la base vérifiés. 94 fichiers dans docs/migration-native et 8 dans experiments/migration-native, aucun autre chemin. |
+| Inventaire, parité, droits et risques | PASS documentaire. Correspondance contrôlée des 13 opérations et des 29 entrées du lock uv. La conformité juridique et les usages installés restent conditionnels. |
+| Architecture et preuves | PASS documentaire. Cinq ADR proposés. Étude de sources et mesures réelles de référence, aucune qualification du candidat Rust ni de plateforme de distribution. |
+| Exécution par agents et portes | PASS documentaire. 70 fiches avec 17 rubriques, 103 arêtes, 39 niveaux, aucune boucle, toutes rattachées à la revue finale. Six injections en mémoire rejetées par le contrôle, dont cycle, ID dupliqué, fiche hors registre, READY interdit, prérequis inachevé et double réservation. |
+| Reproductibilité et liens | PASS du périmètre, 491 liens locaux du dossier, 34 empreintes de fixtures et Ruff des scripts isolés. FAIL historique du contrôle global, 785 liens examinés, mêmes deux erreurs qu’à la base. |
+| Qualification produit | Non engagée. Les limites, tests non exécutés et décisions de passage sont détaillés dans le plan, les mesures et les tickets. Aucun visa ni dérogation présumé. |
+
+La remise s’arrête ici. Garder la branche et le worktree pour la revue. Aucun ticket du programme n’a démarré.
