@@ -77,6 +77,17 @@ Contrôler git status --short --branch, git diff --check, git diff --cached --ch
 
 ## 15. Amendements de périmètre approuvés
 
+**15 décembre 2026 · [ARCH-003](../../ARCH-003_PLAN_REMEDIATION.md)** · Découpage, preuve et affectation proposés après [ARCH-002](../../ARCH-002_INDEPENDENT_REVIEW.md). Autorisation documentaire uniquement.
+
+- Modèle recommandé : Astra 6.3
+- Effort de raisonnement recommandé : Extra High
+- Escalade : si le visa a changé de portée ou le retour à un paquet qualifié échoue, niveau maximal, suspendre et saisir le mainteneur avec une seconde expertise.
+- Revue indépendante : obligatoire · retrait du service produit
+
+**Critères complémentaires** · à prouver au §16 et à vérifier au §17.
+
+- [ ] A1 · Vérifier à nouveau décision, SHA, sept preuves MIG-801 et contrôle d’absence MIG-704 avant intervention. Préserver la référence QA isolée. Chercher aussi les invocations PATH, ports, archives et bibliothèques chargées avant que MIG-803 ne rende le contrôle permanent.
+
 ## 16. Journal d’exécution
 
 Ajouter une entrée par tentative, sans effacer les précédentes.

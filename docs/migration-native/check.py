@@ -2,8 +2,10 @@
 
 import ast
 import re
+import subprocess
 import sys
 import tomllib
+from datetime import date
 from graphlib import TopologicalSorter
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -23,19 +25,54 @@ def read(path):
     return path.read_text(encoding="utf-8")
 
 
-def registry():
+def integrated(sha: str, label: str) -> None:
+    require(re.fullmatch(r"[a-f0-9]{40}", sha), f"{label} full SHA required")
+    obj = subprocess.run(
+        ["git", "cat-file", "-t", sha], cwd=ROOT, capture_output=True, text=True
+    )
+    require(obj.stdout.strip() == "commit", f"{label} unknown commit {sha}")
+    result = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", sha, "HEAD"], cwd=ROOT
+    )
+    require(result.returncode == 0, f"{label} not integrated at HEAD: {sha}")
+
+
+def registry() -> dict[str, list[str]]:
     content = read(DOC / "TICKET_REGISTRY.md")
     gate = re.findall(r"^PLAN_(APPROVED|APPROVAL_REQUIRED)$", content, re.M)
     require(len(gate) == 1, "Missing or ambiguous plan decision")
+    decisions = re.findall(r"^PLAN_DECISION (.*)$", content, re.M)
+    if gate == ["APPROVED"]:
+        require(len(decisions) == 1, "Dated PLAN_DECISION required")
+        when, sha, reference = decisions[0].split(maxsplit=2)
+        require(date.fromisoformat(when).isoformat() == when, "Invalid decision date")
+        require(reference.strip() != "—", "Missing decision reference")
+        integrated(sha, "Approved plan")
+    else:
+        require(not decisions, "Decision conflicts with pending plan")
     rows = {}
     branches = set()
     owners = set()
+    peers = {}
     for line in content.splitlines():
         if not line.startswith("| [MIG-"):
             continue
-        label, lot, priority, size, risk, deps, agent, state, branch, commits, block = (
-            v.strip() for v in line.strip("|").split("|")
-        )
+        (
+            label,
+            lot,
+            priority,
+            size,
+            risk,
+            deps,
+            model,
+            effort,
+            review,
+            agent,
+            state,
+            branch,
+            commits,
+            block,
+        ) = (v.strip() for v in line.strip("|").split("|"))
         match = re.fullmatch(r"\[(" + ID + r")\]\(([^)]+)\) (.+)", label)
         require(match, label)
         key, link, title = match.groups()
@@ -53,18 +90,35 @@ def registry():
         require(sections == list(map(str, range(1, 18))), f"{key} sections")
         require(re.search(r"^- \[[ xX]\] C1 ", body, re.M), f"{key} acceptance")
         require("**Cas directeur obligatoire**" in body, f"{key} case")
+        baseline = body.split("## 1. ")[0]
+        amendments = body.split("## 15. ")[1].split("## 16. ")[0]
+        metadata = baseline + amendments
+        require(model in {"Sol", "Astra 6.3"}, f"{key} model")
+        require(effort in {"Medium", "High", "Extra High"}, f"{key} effort")
+        require(review not in {"", "—"}, f"{key} independent review")
+        require(
+            re.search(r"^- Escalade : si .+, .+", metadata, re.M), f"{key} escalation"
+        )
+        if "ARCH-003" in amendments:
+            require(
+                re.search(r"^- \[[ xX]\] A1 ", amendments, re.M), f"{key} amendment"
+            )
+        parallel = re.findall(
+            r"^- Parallélisable avec / conflits connus : (.+)$", metadata, re.M
+        )
+        require(parallel, f"{key} parallelism")
+        peers[key] = re.findall(ID, parallel[-1].split(".")[0])
         for field, value in (
             ("Lot", ticket.parent.name),
             ("Priorité", priority),
             ("Complexité", size),
             ("Risque", risk),
             ("Dépendances obligatoires", deps),
+            ("Modèle recommandé", model),
+            ("Effort de raisonnement recommandé", effort),
+            ("Revue indépendante", "obligatoire · " + review),
         ):
-            baseline = body.split("## 1. ")[0]
-            amendments = body.split("## 15. ")[1].split("## 16. ")[0]
-            active = re.findall(
-                r"^- " + re.escape(field) + r" : (.+)$", baseline + amendments, re.M
-            )
+            active = re.findall(r"^- " + re.escape(field) + r" : (.+)$", metadata, re.M)
             require(active and active[-1] == value, f"{key} {field}")
         require(
             state in STATES and (gate == ["APPROVED"] or state == "BACKLOG"),
@@ -76,12 +130,14 @@ def registry():
                 f"{key} branch collision",
             )
             require(
-                agent not in owners and agent != "—", f"{key} concurrent assignment"
+                agent not in owners and agent not in {"", "—"},
+                f"{key} concurrent assignment",
             )
             branches.add(branch)
             owners.add(agent)
         if state == "DONE":
-            require(re.search(r"\b[0-9a-f]{7,40}\b", commits), f"{key} commit")
+            for commit in commits.split(", "):
+                integrated(commit, key)
         if state == "BLOCKED":
             require(block not in {"", "—"}, f"{key} missing reason")
         parents = [] if deps == "—" else deps.split(", ")
@@ -98,31 +154,70 @@ def registry():
                 state in {"BLOCKED", "BACKLOG"} or rows[dep][2] == "DONE",
                 f"{key} depends on unfinished {dep}",
             )
-    return {k: v[1] for k, v in rows.items()}
+    edges = {k: v[1] for k, v in rows.items()}
+    for key, candidates in peers.items():
+        for peer in candidates:
+            require(peer in edges, f"{key} unknown peer {peer}")
+            require(
+                key not in ancestors(edges, peer) and peer not in ancestors(edges, key),
+                f"{key} cannot run alongside {peer}",
+            )
+    return edges
 
 
-def graph(edges):
+def graph_blocks(edges: dict[str, list[str]]) -> dict[str, str]:
     chains = {}
+    counts = {}
     for key in TopologicalSorter(edges).static_order():
         chains[key] = max((chains[p] for p in edges[key]), key=len, default=[]) + [key]
+        counts[key] = (
+            sum(counts[p] for p in edges[key] if len(chains[p]) + 1 == len(chains[key]))
+            or 1
+        )
+    end = "MIG-909"
+    require(set(chains) == ancestors(edges, end), "Unconnected to final review")
+    critical = {end}
+    for key in reversed(chains):
+        if key in critical:
+            critical.update(
+                p for p in edges[key] if len(chains[p]) + 1 == len(chains[key])
+            )
+        for parent in edges[key]:
+            require(
+                not any(
+                    parent in ancestors(edges, other)
+                    for other in edges[key]
+                    if other != parent
+                ),
+                f"Redundant edge {parent} -> {key}",
+            )
     chain = max(chains.values(), key=len)
     lines = ["| Rang | Tickets indépendants sous réserve des verrous |", "|---|---|"]
     for i in range(1, len(chain) + 1):
         ids = sorted(k[4:] for k, c in chains.items() if len(c) == i)
         lines.append(f"| {i} | {', '.join(ids)} |")
+    paths = f"{counts[end]:,}".replace(",", " ")
+    return {
+        "WAVES": "\n".join(lines),
+        "CHAIN": " → ".join(k[4:] for k in chain),
+        "CRITICAL": f"{paths} chemins maximaux, {len(critical)} tickets concernés.\n\n"
+        + ", ".join(sorted(k[4:] for k in critical)),
+    }
+
+
+def graph(edges: dict[str, list[str]]) -> None:
     text = read(DOC / "DEPENDENCIES.md")
-    for tag, part in (
-        ("WAVES", "\n".join(lines)),
-        ("CHAIN", " → ".join(k[4:] for k in chain)),
-    ):
+    blocks = graph_blocks(edges)
+    for tag, part in blocks.items():
         block = f"<!-- {tag} -->\n{part}\n<!-- END {tag} -->"
-        if block not in text:
+        if text.count(f"<!-- {tag} -->") != 1 or block not in text:
             print(block)
             raise ValueError(f"{tag} differs from calculated graph")
-    require(set(chains) == ancestors(edges, "MIG-909"), "Unconnected to final review")
+    levels = blocks["WAVES"].count("\n") - 1
     print(
-        f"{len(edges)} tickets, {sum(map(len,edges.values()))} edges, {len(chain)} levels"
+        f"{len(edges)} tickets, {sum(map(len, edges.values()))} edges, {levels} levels"
     )
+    print(blocks["CRITICAL"].splitlines()[0])
 
 
 def ancestors(edges, end):

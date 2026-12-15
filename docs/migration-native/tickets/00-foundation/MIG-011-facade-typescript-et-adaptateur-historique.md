@@ -78,6 +78,20 @@ Contrôler git status --short --branch, git diff --check, git diff --cached --ch
 
 ## 15. Amendements de périmètre approuvés
 
+**15 décembre 2026 · [ARCH-003](../../ARCH-003_PLAN_REMEDIATION.md)** · Découpage, preuve et affectation proposés après [ARCH-002](../../ARCH-002_INDEPENDENT_REVIEW.md). Autorisation documentaire uniquement.
+
+- Dépendances obligatoires : MIG-001, MIG-002, MIG-009
+- Ordre actif : cette liste remplace aussi celle du §4. Vérifier les preuves héritées et les conditions du [plan](../../MIGRATION_PLAN.md).
+- Modèle recommandé : Sol
+- Effort de raisonnement recommandé : High
+- Escalade : si l’historique ne permet pas de borner ou de signaler un effet incertain, passer à Astra 6.3 High.
+- Revue indépendante : obligatoire · compatibilité frontend et effets disque
+
+**Critères complémentaires** · à prouver au §16 et à vérifier au §17.
+
+- [ ] A1 · Après arbitrage B3, préserver le navigateur et prouver la neutralité du profil desktop historique. Distinguer ready historique avec URL et natif sans URL. Sur perte de réponse après copie secondaire, annulation du dialogue ou dépassement des 25 Mio, ne jamais affirmer qu’aucun fichier n’existe. Afficher l’effet incertain, conserver dirty et empêcher le rejeu.
+- [ ] A2 · Tester le contrat MIG-005 sur les trois entrées OCR/conversion et les caches par moteur, build, génération, source, édition et fonte. Aucun accusé durable pour un simple téléchargement. Avant MIG-012, DESK historique et doubles de contrat uniquement.
+
 ## 16. Journal d’exécution
 
 Ajouter une entrée par tentative, sans effacer les précédentes.

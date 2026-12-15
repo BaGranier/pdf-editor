@@ -78,6 +78,17 @@ Contrôler git status --short --branch, git diff --check, git diff --cached --ch
 
 ## 15. Amendements de périmètre approuvés
 
+**15 décembre 2026 · [ARCH-003](../../ARCH-003_PLAN_REMEDIATION.md)** · Découpage, preuve et affectation proposés après [ARCH-002](../../ARCH-002_INDEPENDENT_REVIEW.md). Autorisation documentaire uniquement.
+
+- Modèle recommandé : Astra 6.3
+- Effort de raisonnement recommandé : High
+- Escalade : si les preuves d’ordre et d’occlusion se contredisent, passer à Astra 6.3 Extra High.
+- Revue indépendante : obligatoire · revue G02 graphique
+
+**Critères complémentaires** · à prouver au §16 et à vérifier au §17.
+
+- [ ] A1 · Isoler le commit d’assemblage de la revue. Un tiers rejoue H1/H3 et vérifie par occurrence les couches intercalées sur page étrangère, en présentation, impression et réouverture. Figer les entrées de MIG-301 et MIG-401.
+
 ## 16. Journal d’exécution
 
 Ajouter une entrée par tentative, sans effacer les précédentes.

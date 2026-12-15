@@ -78,6 +78,17 @@ Contrôler git status --short --branch, git diff --check, git diff --cached --ch
 
 ## 15. Amendements de périmètre approuvés
 
+**15 décembre 2026 · [ARCH-003](../../ARCH-003_PLAN_REMEDIATION.md)** · Découpage, preuve et affectation proposés après [ARCH-002](../../ARCH-002_INDEPENDENT_REVIEW.md). Autorisation documentaire uniquement.
+
+- Modèle recommandé : Astra 6.3
+- Effort de raisonnement recommandé : High
+- Escalade : si la correspondance source, objet et notice ne peut être reproduite, passer à Astra 6.3 Extra High.
+- Revue indépendante : obligatoire · inventaire binaire et droits
+
+**Critères complémentaires** · à prouver au §16 et à vérifier au §17.
+
+- [ ] A1 · Par hash, contrôler archives imbriquées, liaison statique, bibliothèques chargées, processus et ressources OCR/DOCX. Rapprocher patches réellement appliqués et droits des sources. Tester détection d’un interpréteur caché et fournir le contrôle réutilisable avant MIG-802.
+
 ## 16. Journal d’exécution
 
 Ajouter une entrée par tentative, sans effacer les précédentes.

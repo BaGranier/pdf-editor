@@ -78,6 +78,17 @@ Contrôler git status --short --branch, git diff --check, git diff --cached --ch
 
 ## 15. Amendements de périmètre approuvés
 
+**15 décembre 2026 · [ARCH-003](../../ARCH-003_PLAN_REMEDIATION.md)** · Découpage, preuve et affectation proposés après [ARCH-002](../../ARCH-002_INDEPENDENT_REVIEW.md). Autorisation documentaire uniquement.
+
+- Modèle recommandé : Sol
+- Effort de raisonnement recommandé : High
+- Escalade : si une ambiguïté de format ou un dépassement apparaît avant normalisation, passer à Astra 6.3 High.
+- Revue indépendante : obligatoire · décodage et budgets image
+
+**Critères complémentaires** · à prouver au §16 et à vérifier au §17.
+
+- [ ] A1 · C2 est rectifié pour IMAGE-003. Accepter le WebP statique valide annoncé PNG via normalisation PNG côté vue. Refuser données invalides, WebP animé ou avec EXIF non pris en charge et PNG normalisé dépassant 32 Mio. Vérifier 1/250/251 images, 192 Mio cumulés, 20 000 pixels par axe et 40/128 Mpx avant allocations concernées.
+
 ## 16. Journal d’exécution
 
 Ajouter une entrée par tentative, sans effacer les précédentes.

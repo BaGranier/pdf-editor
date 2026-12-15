@@ -77,6 +77,21 @@ Contrôler git status --short --branch, git diff --check, git diff --cached --ch
 
 ## 15. Amendements de périmètre approuvés
 
+**15 décembre 2026 · [ARCH-003](../../ARCH-003_PLAN_REMEDIATION.md)** · Découpage, preuve et affectation proposés après [ARCH-002](../../ARCH-002_INDEPENDENT_REVIEW.md). Autorisation documentaire uniquement.
+
+- Dépendances obligatoires : MIG-002, MIG-005, MIG-006
+- Ordre actif : cette liste remplace aussi celle du §4. Vérifier les preuves héritées et les conditions du [plan](../../MIGRATION_PLAN.md).
+- Parallélisable avec / conflits connus : MIG-008, MIG-009 sur bancs distincts. MIG-006 précède MIG-007.
+- Modèle recommandé : Astra 6.3
+- Effort de raisonnement recommandé : Extra High
+- Escalade : si les budgets, l’isolation ou la terminaison de l’arbre ne sont pas démontrés, niveau maximal, suspendre et saisir le mainteneur avec une seconde expertise.
+- Revue indépendante : obligatoire · IPC et sûreté du processus
+
+**Critères complémentaires** · à prouver au §16 et à vérifier au §17.
+
+- [ ] A1 · Sur budgets de MIG-002, schéma de MIG-005 et opération réelle de MIG-006, comparer bibliothèque, worker jetable et persistant. Séparer coût synthétique et calcul. Relever copies et mémoire de tout l’arbre, latence de lecture derrière une tâche longue et réponse de la vue. Fournir au coordinateur la commande à rejouer avec l’OCR réel de MIG-017 avant gel du choix.
+- [ ] A2 · Exécuter SAT de TEST_STRATEGY sur chaque cible. Soumettre les crédits, plafonds locaux, délais, recyclage et risque résiduel au mainteneur. Pour C2, remettre une recommandation motivée. Le mainteneur décide au rapprochement avant MIG-010. Une trame valide isolée ou un calcul simulé ne suffit pas.
+
 ## 16. Journal d’exécution
 
 Ajouter une entrée par tentative, sans effacer les précédentes.

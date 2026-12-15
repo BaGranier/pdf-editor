@@ -78,6 +78,17 @@ Contrôler git status --short --branch, git diff --check, git diff --cached --ch
 
 ## 15. Amendements de périmètre approuvés
 
+**15 décembre 2026 · [ARCH-003](../../ARCH-003_PLAN_REMEDIATION.md)** · Découpage, preuve et affectation proposés après [ARCH-002](../../ARCH-002_INDEPENDENT_REVIEW.md). Autorisation documentaire uniquement.
+
+- Modèle recommandé : Sol
+- Effort de raisonnement recommandé : High
+- Escalade : si deux matrices plausibles donnent des zones ou occurrences distinctes, passer à Astra 6.3 High.
+- Revue indépendante : obligatoire · géométrie PDF
+
+**Critères complémentaires** · à prouver au §16 et à vérifier au §17.
+
+- [ ] A1 · Sur MediaBox négative et UserUnit non unitaire, comparer aussi les quads réordonnés et l’inverse PDF.js → PDF → MuPDF. Un dépassement de 0,25 point physique ou une occurrence ambiguë impose arrêt et analyse, sans tolérance de fuite.
+
 ## 16. Journal d’exécution
 
 Ajouter une entrée par tentative, sans effacer les précédentes.

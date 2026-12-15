@@ -77,6 +77,18 @@ Contrôler git status --short --branch, git diff --check, git diff --cached --ch
 
 ## 15. Amendements de périmètre approuvés
 
+**15 décembre 2026 · [ARCH-003](../../ARCH-003_PLAN_REMEDIATION.md)** · Découpage, preuve et affectation proposés après [ARCH-002](../../ARCH-002_INDEPENDENT_REVIEW.md). Autorisation documentaire uniquement.
+
+- Modèle recommandé : Astra 6.3
+- Effort de raisonnement recommandé : High
+- Escalade : si une annotation, un parent ou un groupe est perdu ou partagé à tort, passer à Astra 6.3 Extra High.
+- Revue indépendante : obligatoire · intégrité du graphe PDF
+
+**Critères complémentaires** · à prouver au §16 et à vérifier au §17.
+
+- [ ] A1 · Exécuter GREF sur copie, extraction, fusion et greffe. En ordre original contrôler catalogue et champs. Après réorganisation, remapper /P, parents, popups et apparences par occurrence, préserver /Group et isoler les mutations de doublons. Compter les ressources partagées. Déléguer la résolution des destinations à MIG-104 sur inventaire explicite.
+- [ ] A2 · Classer chaque objet avant de choisir le moteur, même sans edit. Aucune sortie exploitable pour une classe non prouvée. Un refus nouveau figure comme écart de parité à solder avant retrait.
+
 ## 16. Journal d’exécution
 
 Ajouter une entrée par tentative, sans effacer les précédentes.

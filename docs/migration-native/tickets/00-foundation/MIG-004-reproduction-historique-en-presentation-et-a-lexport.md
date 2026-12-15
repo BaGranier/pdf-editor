@@ -78,6 +78,17 @@ Contrôler git status --short --branch, git diff --check, git diff --cached --ch
 
 ## 15. Amendements de périmètre approuvés
 
+**15 décembre 2026 · [ARCH-003](../../ARCH-003_PLAN_REMEDIATION.md)** · Découpage, preuve et affectation proposés après [ARCH-002](../../ARCH-002_INDEPENDENT_REVIEW.md). Autorisation documentaire uniquement.
+
+- Modèle recommandé : Sol
+- Effort de raisonnement recommandé : High
+- Escalade : si une frame révèle une zone sensible ou écran et export divergent sans cause isolée, passer à Astra 6.3 High.
+- Revue indépendante : obligatoire · QA de présentation
+
+**Critères complémentaires** · à prouver au §16 et à vérifier au §17.
+
+- [ ] A1 · Sur la référence figée, distinguer H1–H4 avec page étrangère, A08 → UI → A10 et A09 séparé. Conserver les zones attendues sur les frames avant, pendant et après swap, puis rouvrir le fichier. DESK historique sur créneau isolé. Aucune correction dans cette étude.
+
 ## 16. Journal d’exécution
 
 Ajouter une entrée par tentative, sans effacer les précédentes.

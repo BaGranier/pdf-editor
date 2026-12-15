@@ -78,6 +78,17 @@ Contrôler git status --short --branch, git diff --check, git diff --cached --ch
 
 ## 15. Amendements de périmètre approuvés
 
+**15 décembre 2026 · [ARCH-003](../../ARCH-003_PLAN_REMEDIATION.md)** · Découpage, preuve et affectation proposés après [ARCH-002](../../ARCH-002_INDEPENDENT_REVIEW.md). Autorisation documentaire uniquement.
+
+- Modèle recommandé : Sol
+- Effort de raisonnement recommandé : High
+- Escalade : si l’absence de paquet comparable ou l’instabilité change le protocole de référence, passer à Astra 6.3 High.
+- Revue indépendante : obligatoire · mesure desktop
+
+**Critères complémentaires** · à prouver au §16 et à vérifier au §17.
+
+- [ ] A1 · Avant A/B, figer avec le mainteneur hôtes, profils, plafond de dispersion A/A et marges métier par opération. Appliquer les trois campagnes de BENCHMARKS avec séries brutes, maximum, refus et arbre complet. DESK historique, sans attendre MIG-014. Sur hôte ou référence manquant, bloquer la cible et soumettre l’alternative.
+
 ## 16. Journal d’exécution
 
 Ajouter une entrée par tentative, sans effacer les précédentes.

@@ -78,6 +78,17 @@ Contrôler git status --short --branch, git diff --check, git diff --cached --ch
 
 ## 15. Amendements de périmètre approuvés
 
+**15 décembre 2026 · [ARCH-003](../../ARCH-003_PLAN_REMEDIATION.md)** · Découpage, preuve et affectation proposés après [ARCH-002](../../ARCH-002_INDEPENDENT_REVIEW.md). Autorisation documentaire uniquement.
+
+- Modèle recommandé : Sol
+- Effort de raisonnement recommandé : High
+- Escalade : si la réécriture d’un objet partagé affecte une autre occurrence, passer à Astra 6.3 High.
+- Revue indépendante : obligatoire · compression et ressources
+
+**Critères complémentaires** · à prouver au §16 et à vérifier au §17.
+
+- [ ] A1 · Rejouer H5, usages multiples autour de 225→180 et 125→100 DPI, JPEG 85/65. Contrôler aussi les images partagées avec /AP et les masques exclus. Un changement de texte ou de transparence échoue même si la taille baisse.
+
 ## 16. Journal d’exécution
 
 Ajouter une entrée par tentative, sans effacer les précédentes.
