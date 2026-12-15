@@ -1,0 +1,200 @@
+[
+  {
+    "case": "0",
+    "correction": 0,
+    "wall_seconds": 0.405,
+    "cpu_seconds": 0.406,
+    "bytes": 125736,
+    "peak_rss_bytes": 95764480,
+    "pages": 1,
+    "witness": true,
+    "accents": {
+      "fran\u00e7ais": true,
+      "\u00e9t\u00e9": true,
+      "d\u00e9j\u00e0": true,
+      "\u00e9l\u00e8ve": true,
+      "\u00e9cole": true,
+      "caf\u00e9": true
+    }
+  },
+  {
+    "case": "90",
+    "correction": 0,
+    "wall_seconds": 1.272,
+    "cpu_seconds": 1.277,
+    "bytes": 159459,
+    "peak_rss_bytes": 94588928,
+    "pages": 1,
+    "witness": false,
+    "accents": {
+      "fran\u00e7ais": false,
+      "\u00e9t\u00e9": false,
+      "d\u00e9j\u00e0": false,
+      "\u00e9l\u00e8ve": false,
+      "\u00e9cole": false,
+      "caf\u00e9": false
+    }
+  },
+  {
+    "case": "90",
+    "correction": 270,
+    "wall_seconds": 0.33,
+    "cpu_seconds": 0.331,
+    "bytes": 125736,
+    "peak_rss_bytes": 96161792,
+    "pages": 1,
+    "witness": true,
+    "accents": {
+      "fran\u00e7ais": true,
+      "\u00e9t\u00e9": true,
+      "d\u00e9j\u00e0": true,
+      "\u00e9l\u00e8ve": true,
+      "\u00e9cole": true,
+      "caf\u00e9": true
+    }
+  },
+  {
+    "case": "180",
+    "correction": 0,
+    "wall_seconds": 0.488,
+    "cpu_seconds": 0.49,
+    "bytes": 126428,
+    "peak_rss_bytes": 96423936,
+    "pages": 1,
+    "witness": false,
+    "accents": {
+      "fran\u00e7ais": false,
+      "\u00e9t\u00e9": false,
+      "d\u00e9j\u00e0": false,
+      "\u00e9l\u00e8ve": false,
+      "\u00e9cole": false,
+      "caf\u00e9": false
+    }
+  },
+  {
+    "case": "180",
+    "correction": 180,
+    "wall_seconds": 0.451,
+    "cpu_seconds": 0.453,
+    "bytes": 125736,
+    "peak_rss_bytes": 96288768,
+    "pages": 1,
+    "witness": true,
+    "accents": {
+      "fran\u00e7ais": true,
+      "\u00e9t\u00e9": true,
+      "d\u00e9j\u00e0": true,
+      "\u00e9l\u00e8ve": true,
+      "\u00e9cole": true,
+      "caf\u00e9": true
+    }
+  },
+  {
+    "case": "270",
+    "correction": 0,
+    "wall_seconds": 0.901,
+    "cpu_seconds": 0.89,
+    "bytes": 158376,
+    "peak_rss_bytes": 94851072,
+    "pages": 1,
+    "witness": false,
+    "accents": {
+      "fran\u00e7ais": false,
+      "\u00e9t\u00e9": false,
+      "d\u00e9j\u00e0": false,
+      "\u00e9l\u00e8ve": false,
+      "\u00e9cole": false,
+      "caf\u00e9": false
+    }
+  },
+  {
+    "case": "270",
+    "correction": 90,
+    "wall_seconds": 0.359,
+    "cpu_seconds": 0.355,
+    "bytes": 125736,
+    "peak_rss_bytes": 96423936,
+    "pages": 1,
+    "witness": true,
+    "accents": {
+      "fran\u00e7ais": true,
+      "\u00e9t\u00e9": true,
+      "d\u00e9j\u00e0": true,
+      "\u00e9l\u00e8ve": true,
+      "\u00e9cole": true,
+      "caf\u00e9": true
+    }
+  },
+  {
+    "case": "skew-positive",
+    "correction": 0,
+    "wall_seconds": 0.51,
+    "cpu_seconds": 0.505,
+    "bytes": 168199,
+    "peak_rss_bytes": 94593024,
+    "pages": 1,
+    "witness": true,
+    "accents": {
+      "fran\u00e7ais": true,
+      "\u00e9t\u00e9": true,
+      "d\u00e9j\u00e0": true,
+      "\u00e9l\u00e8ve": true,
+      "\u00e9cole": true,
+      "caf\u00e9": true
+    }
+  },
+  {
+    "case": "skew-negative",
+    "correction": 0,
+    "wall_seconds": 0.354,
+    "cpu_seconds": 0.352,
+    "bytes": 166665,
+    "peak_rss_bytes": 94486528,
+    "pages": 1,
+    "witness": true,
+    "accents": {
+      "fran\u00e7ais": true,
+      "\u00e9t\u00e9": true,
+      "d\u00e9j\u00e0": true,
+      "\u00e9l\u00e8ve": true,
+      "\u00e9cole": true,
+      "caf\u00e9": true
+    }
+  },
+  {
+    "case": "contrast",
+    "correction": 0,
+    "wall_seconds": 0.446,
+    "cpu_seconds": 0.444,
+    "bytes": 98411,
+    "peak_rss_bytes": 95776768,
+    "pages": 1,
+    "witness": true,
+    "accents": {
+      "fran\u00e7ais": true,
+      "\u00e9t\u00e9": true,
+      "d\u00e9j\u00e0": true,
+      "\u00e9l\u00e8ve": true,
+      "\u00e9cole": true,
+      "caf\u00e9": true
+    }
+  },
+  {
+    "case": "multipage",
+    "correction": 0,
+    "wall_seconds": 1.101,
+    "cpu_seconds": 1.096,
+    "bytes": 378031,
+    "peak_rss_bytes": 109576192,
+    "pages": 3,
+    "witness": true,
+    "accents": {
+      "fran\u00e7ais": true,
+      "\u00e9t\u00e9": true,
+      "d\u00e9j\u00e0": true,
+      "\u00e9l\u00e8ve": true,
+      "\u00e9cole": true,
+      "caf\u00e9": true
+    }
+  }
+]
