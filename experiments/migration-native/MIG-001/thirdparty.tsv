@@ -1,0 +1,19 @@
+arbre	indice_version	rôle_Make	licence_indicative	notice	obligation_et_point_à_lever
+brotli	1.1.0 c/common/version.h	DEF	MIT	LICENSE	Garder copyright et permission
+curl	git	hors libs	curl	COPYING	Conserver les conditions si découvert, notices seules observées
+dlg	git	hors libs	BSL-1.0	LICENSE	Vérifier attribution et exception objet, licence seule dans FreeType
+extract	git	D TD DEF	AGPL-3.0 à préciser	COPYING	Établir octroi et titulaires, sources, modèles DOCX et ODT, générateur et dates
+freeglut	git	hors libs	MIT apparent	COPYING	Vérifier exceptions par fichier, notices seules observées
+freetype	2.13.3 freetype.h	toutes	FTL ou GPL	LICENSE.TXT + @FTL.TXT	Choisir une voie, crédit FreeType et modifications sous FTL, vérifier modules
+gumbo-parser	git	DEF	Apache-2.0	COPYING	Joindre texte, attributions, changements et NOTICE applicable
+harfbuzz	6.0.0 hb-version.h	DEF	Old MIT + exceptions	COPYING	Conserver notices par fichier et conditions des tables générées
+jbig2dec	0.20 jbig2.h	toutes	AGPL-3.0-or-later	LICENSE + COPYING	Source et dates, distinguer portabilité et exception AFPL spécifique
+lcms2	LCMS2MT 2160-2000 lcms2mt.h	toutes	MIT	LICENSE	Crédit Marti Maria Saguer, vérifier variante MT et exclure plugins GPL non demandés
+leptonica	1.85.0 allheaders.h	T TD DEF	BSD-2-Clause	src/environ.h + @leptonica-license.txt	Reproduire avis, clauses et garantie, recenser codecs actifs
+libjpeg	IJG 9f jversion.h	toutes	IJG	jversion.h + @README	README et changements source, crédit IJG en documentation binaire, vérifier autres fichiers
+mujs	1.3.8 mujs.h	DEF	ISC	COPYING	Conserver mentions Artifex et permission, exclure JS des variantes contrôlées
+openjpeg	2.5.3 opj_config.h	toutes	BSD-2-Clause	LICENSE	Reproduire avis et décharge, vérifier autres droits dont brevets
+tesseract	5.0.0-alpha scripts/tesseract/tesseract/version.h	T TD DEF	Apache-2.0	LICENSE + AUTHORS	Confirmer en-tête injecté, NOTICE éventuel, mentions et modifications
+zint	2.13.0 build 9 zintconfig.h	hors options	BSD-3-Clause backend	LICENSE	Conserver clauses et non-promotion, isoler frontend GPL et fontes incorporées
+zlib	1.3.1 zlib.h	toutes	Zlib	LICENSE	Conserver avis source, origine et modifications
+zxing-cpp	git	hors options	Apache-2.0	LICENSE	Changements, licence et NOTICE applicable, vérifier libzueci et Zint séparément

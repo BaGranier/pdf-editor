@@ -1,0 +1,21 @@
+triple	minimum_proposé	variante	features_wrapper	features_sys	Make_tesseract	Make_extract	FZ_ENABLE_DOCX_OUTPUT	références_OCR_Extract_MSBuild	binaire
+x86_64-pc-windows-msvc	Windows 11 x64	B	base14-fonts	zerocopy,base14-fonts	N/A	N/A	0	oui	INCONNU
+x86_64-pc-windows-msvc	Windows 11 x64	T	base14-fonts,tesseract	zerocopy,base14-fonts,tesseract	N/A	N/A	0	oui	INCONNU
+x86_64-pc-windows-msvc	Windows 11 x64	D	base14-fonts,docx-output	zerocopy,base14-fonts,docx-output	N/A	N/A	1	oui	INCONNU
+x86_64-pc-windows-msvc	Windows 11 x64	TD	base14-fonts,tesseract,docx-output	zerocopy,base14-fonts,tesseract,docx-output	N/A	N/A	1	oui	INCONNU
+x86_64-pc-windows-msvc	Windows 11 x64	DEF	js,xps,svg,cbz,img,html,epub,system-fonts,tesseract,brotli,docx-output,base14-fonts	zerocopy,js,xps,svg,cbz,img,html,epub,tesseract,brotli,docx-output,base14-fonts	N/A	N/A	1	oui	INCONNU
+x86_64-unknown-linux-gnu	Ubuntu 22.04 x64	B	base14-fonts	zerocopy,base14-fonts	0	0	0	N/A	INCONNU
+x86_64-unknown-linux-gnu	Ubuntu 22.04 x64	T	base14-fonts,tesseract	zerocopy,base14-fonts,tesseract	1	0	0	N/A	INCONNU
+x86_64-unknown-linux-gnu	Ubuntu 22.04 x64	D	base14-fonts,docx-output	zerocopy,base14-fonts,docx-output	0	1	1	N/A	INCONNU
+x86_64-unknown-linux-gnu	Ubuntu 22.04 x64	TD	base14-fonts,tesseract,docx-output	zerocopy,base14-fonts,tesseract,docx-output	1	1	1	N/A	INCONNU
+x86_64-unknown-linux-gnu	Ubuntu 22.04 x64	DEF	js,xps,svg,cbz,img,html,epub,system-fonts,tesseract,brotli,docx-output,base14-fonts	zerocopy,js,xps,svg,cbz,img,html,epub,tesseract,brotli,docx-output,base14-fonts	1	1	1	N/A	INCONNU
+aarch64-apple-darwin	macOS 14 arm64	B	base14-fonts	zerocopy,base14-fonts	0	0	0	N/A	INCONNU
+aarch64-apple-darwin	macOS 14 arm64	T	base14-fonts,tesseract	zerocopy,base14-fonts,tesseract	1	0	0	N/A	INCONNU
+aarch64-apple-darwin	macOS 14 arm64	D	base14-fonts,docx-output	zerocopy,base14-fonts,docx-output	0	1	1	N/A	INCONNU
+aarch64-apple-darwin	macOS 14 arm64	TD	base14-fonts,tesseract,docx-output	zerocopy,base14-fonts,tesseract,docx-output	1	1	1	N/A	INCONNU
+aarch64-apple-darwin	macOS 14 arm64	DEF	js,xps,svg,cbz,img,html,epub,system-fonts,tesseract,brotli,docx-output,base14-fonts	zerocopy,js,xps,svg,cbz,img,html,epub,tesseract,brotli,docx-output,base14-fonts	1	1	1	N/A	INCONNU
+x86_64-apple-darwin	macOS 14 Intel	B	base14-fonts	zerocopy,base14-fonts	0	0	0	N/A	INCONNU
+x86_64-apple-darwin	macOS 14 Intel	T	base14-fonts,tesseract	zerocopy,base14-fonts,tesseract	1	0	0	N/A	INCONNU
+x86_64-apple-darwin	macOS 14 Intel	D	base14-fonts,docx-output	zerocopy,base14-fonts,docx-output	0	1	1	N/A	INCONNU
+x86_64-apple-darwin	macOS 14 Intel	TD	base14-fonts,tesseract,docx-output	zerocopy,base14-fonts,tesseract,docx-output	1	1	1	N/A	INCONNU
+x86_64-apple-darwin	macOS 14 Intel	DEF	js,xps,svg,cbz,img,html,epub,system-fonts,tesseract,brotli,docx-output,base14-fonts	zerocopy,js,xps,svg,cbz,img,html,epub,tesseract,brotli,docx-output,base14-fonts	1	1	1	N/A	INCONNU

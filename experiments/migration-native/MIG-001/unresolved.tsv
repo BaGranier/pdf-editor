@@ -1,0 +1,49 @@
+artefact	portée	licence_indicative	preuve_à_obtenir
+rustc	build	MIT/Apache et tiers	Version hôte et cible, distribution officielle et LLVM embarqué
+cargo	build	MIT/Apache et tiers	Version et lock résolu hors ligne par banc
+rust-std	toutes	MIT/Apache et tiers	Sources, exceptions, objets incorporés par triple
+libclang	build	LLVM à préciser	Version chargée par bindgen, SDK et licence
+Make	Linux et macOS	à identifier	Version, origine et droits si repackagé
+GCC/G++	Linux	GPL et exceptions à vérifier	Compilateur, options, multilib et objets runtime
+binutils	Linux	GPL à préciser	objcopy, ar, ld et droits si embarqués
+glibc	Linux	LGPL à préciser	Dépendance OS, symboles et version minimale, reliaison si applicable
+libgcc_s	Linux	GPL et exception à vérifier	Version système, origine et applicabilité exception
+libstdc++	Linux	GPL et exception à vérifier	ABI GLIBCXX, version et reliaison selon scénario
+WebKitGTK	Linux	multiples	OS ou paquet, inventaire et notices dont LGPL
+GTK	Linux	LGPL à préciser	OS, versions et redistribuables
+portal-gtk	Linux	à établir	Paquet système et origine si inclus
+MSBuild	Windows	termes Microsoft	Édition, licence installée et PlatformToolset
+MSVC	Windows	termes Microsoft	cl.exe, link.exe, SDK et déclaration /MD ou /MT
+Windows SDK	Windows	termes Microsoft	Version et redistribuables par fichier
+UCRT	Windows	termes Microsoft	Origine OS et imports directs et différés
+msvcp140.dll	Windows	termes Microsoft	VC/Redist x64 réel, import et hash, exclure debug
+vcruntime140.dll	Windows	termes Microsoft	VC/Redist x64 réel, import et hash, exclure debug
+vcruntime140_1.dll	Windows	termes Microsoft	VC/Redist x64 réel, import et hash, exclure debug
+WebView2LoaderStatic.lib	Windows	SDK Microsoft	Comparer NuGet, crate et objet final, autorisation SDK
+WebView2 bootstrapper	Windows	termes Microsoft	Identifier téléchargement et signature, scénario installation hors ligne
+WebView2 Runtime	Windows	termes Microsoft	Préinstallé ou redistribué, version, canal et licence
+Xcode/Apple Clang	macOS	Apple et LLVM	Droits SDK, version de déploiement, codesign et notarisation par architecture
+macOS SDK	macOS	Apple	En-têtes et bibliothèques liées, conditions par version
+libc++	macOS	LLVM et Apple à vérifier	Version ABI et provenance système
+libSystem	macOS	Apple	Imports par tranche, conditions si copie
+WebKit	macOS	Apple et tiers	Framework système, version et dépendances
+contrôleur hors ligne du biffage	natif	non choisi	Avant MIG-010 spécifier parseur indépendant, décodeur, crypto et droits, distinct de la QA
+JPEG alternatif	natif	non choisi	Réouvrir si codec autre que celui qualifié
+ZIP alternatif	natif	non choisi	Réouvrir si extension hors moteur
+XML alternatif	natif	non choisi	Réouvrir avant sélection OOXML
+JPEG XR	hors options	non choisi	Source système explicite uniquement à requalifier
+libarchive	hors options	non choisi	Source système et codecs à qualifier si activation
+QPDF CLI	QA	à vérifier	Épingler oracle structure, aucune livraison supposée
+Poppler	QA	à vérifier	Épingler oracle de rendu et ses dépendances
+LibreOffice	QA	à vérifier	Épingler oracle DOCX et ses fontes
+CPython	transition	PSF et tiers	3.11.9 historique, DLL et notices Analysis/PKG à reconstruire
+PyInstaller	transition	GPL et exception à vérifier	Bootloader et scripts, scripts/audit-ocr-licenses.py
+OpenSSL	transition	Apache à vérifier	Contrôler version chargée, scripts/release-inventory.py
+Expat	transition	MIT à vérifier	Contrôler version chargée, scripts/release-inventory.py
+libxml2	transition	MIT à vérifier	Contrôler version chargée, scripts/release-inventory.py
+libxslt	transition	MIT à vérifier	Contrôler version chargée, scripts/release-inventory.py
+Node	build UI	MIT et tiers	Version de build, vérifier absence du runtime
+npm	build UI	à vérifier	Version et provenance, réconcilier modules émis
+tx	génération URW	à vérifier	Épingler outil de conversion Type 1 et options de tocff.sh
+advzip	génération césure	à vérifier	Identifier version et capacité de reproduire les deux ZIP
+Python	génération	PSF et tiers	Recenser zip.py et éventuelle régénération des modèles, aucune exigence à l’usage
