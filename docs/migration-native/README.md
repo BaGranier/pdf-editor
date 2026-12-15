@@ -1,0 +1,46 @@
+# ARCH-001 · Migration du backend desktop
+
+**Mission de planification COMPLETED · validation humaine EN ATTENTE.** Les 70 tickets sont en BACKLOG. Une demande explicite ultérieure est indispensable pour lever la porte du plan. Aucune migration applicative engagée, aucun push, merge vers main, tag ou publication.
+
+## Parcours de lecture
+
+1. Lire [mandat et relevé Git initial](ARCH-001_MISSION.md) et [AGENTS du programme](AGENTS.md). Cette lecture est obligatoire même pour une tâche qui ne touche que du code situé hors de ce dossier. Respecter [les instructions racine](../../AGENTS.md).
+2. Partir de [l’audit du code et des routes](AUDIT_CURRENT_STACK.md), de [l’inventaire Python](PYTHON_INVENTORY.md) et de [la matrice de parité](FEATURE_PARITY.md). Vérifier [les API natives](NATIVE_API.md), [les licences](LICENSE_REVIEW.md), [les risques](RISK_REGISTER.md) et [les mesures](BENCHMARKS.md).
+3. Lire [l’architecture cible et transitoire](TARGET_ARCHITECTURE.md), puis les cinq propositions de décision. [ADR-001 Core](adr/ADR-001-core.md), [ADR-002 processus](adr/ADR-002-processus.md), [ADR-003 contrats](adr/ADR-003-contrats.md), [ADR-004 intégrité](adr/ADR-004-integrite.md), [ADR-005 distribution](adr/ADR-005-distribution.md).
+4. Consulter [le plan et ses portes](MIGRATION_PLAN.md), [le graphe, les vagues et les verrous](DEPENDENCIES.md) et [la stratégie de tests](TEST_STRATEGY.md). [Le futur moteur d’affichage](FUTURE_RENDERER.md) relève d’un programme indépendant.
+5. Le [registre central](TICKET_REGISTRY.md) lie chaque cahier des charges. Lire les journaux des prérequis, vérifier les SHA réellement intégrés et réserver auprès du coordinateur avant toute intervention. [Modèle autonome](TICKET_TEMPLATE.md) pour les nouveaux tickets. Le modèle historique de ticket n’a pas été trouvé dans ce clone.
+
+## Rapport de remise
+
+**Git.** Branche `migration/python-to-native` conservée dans `/workspace/.cache/arch-001`. Base `6f7ad881c9c6084d225e5a1d19b5435e306035b5` identique à main et à la branche agent laissée dans /workspace. Checkout initial propre, aucun chantier local concurrent visible. Ne pas purger ce worktree avec les caches. Commits de mesures `600c91f` puis `1e82437` et commit documentaire dédié. Le SHA de HEAD est résolu par les commandes ci-dessous pour éviter une autoréférence Git. Sur une branche ayant avancé, identifier la remise par le sujet `docs(migration): define desktop-native backend architecture and execution plan`.
+
+**Audit.** 13 opérations explicites, quatre routes de documentation, 29 entrées uv dont sept dépendances directes de production et seize transitives ou conditionnelles, 37 parcours et sept familles de défauts ou qualifications historiques. 84 fichiers Vitest exécutés, 57 specs Playwright et 41 modules Python de test inventoriés à la base. Le backend organise avec pypdf, compose avec PyMuPDF et délègue notamment copie biffée, OCR et conversions. Les signalements filigrane/biffage restent à caractériser sur les configurations affectées. Aucun correctif dans ARCH-001.
+
+**Architecture.** Core privé Rust, adaptateur MuPDF-rs 0.8.0 / MuPDF C 1.27.2 et extensions ciblées proposés. Worker supervisé, protocole IPC et sauvegarde transactionnelle, façade transitoire avec choix préalable du moteur, préservation de React, PDF.js et des sources. Le biffage impose une copie reconstruite et inspectée, à distinguer d’un masque et de l’export vectoriel normal. Alternatives et conditions de révision dans les ADR, tous PROPOSED.
+
+**Mesures et limites.** [Protocoles et preuves](../../experiments/migration-native/README.md) sur Debian 12 x86-64/WSL2, app inchangée. Service prêt en médiane 1 334 ms, composition 250 pages 40,12 ms, copie biffée d’une page 1 311 ms, premier affichage web du petit PDF selon le helper 292 ms. Les fréquences de test et limites sont dans [BENCHMARKS](BENCHMARKS.md). Vitest 455 réussites, contrôles TS et build passés, Chromium 5 scénarios puis 21 passages réussis. Pytest ciblé 222 réussites et quatre ignorés. Sur une autre sélection, 156 réussites, quatre échecs sans Tesseract système et treize ignorés. Les 55 tests de conversion passent avec OCR embarqué. Contrôles complémentaires de l’index et AES via qpdf documentés séparément. Ces séries se recouvrent. Pas de validation globale des tests système, de Firefox, de Rust/Tauri installé, de Windows ou de macOS. Le transfert volumineux Node est simulé. Pas de compilation native réalisée.
+
+**Plan conditionnel.** 10 lots, 70 tickets, 103 dépendances, 39 niveaux topologiques. Premières racines après autorisation et réservation, MIG-001 licences, MIG-002 mesures desktop, MIG-003 corpus, MIG-004 anomalies et MIG-005 contrat. Chemin long par qualification FFI, supervision, documents, graphisme, widgets, biffage, convergence avec OCR/DOCX, résilience, packaging, retrait et validation. Ces rangs ne prédisent aucune durée. La branche de conversions peut avancer dès la revue des opérations documentaires G01. Les sept verrous de G08 incluent validation humaine spécifique du retrait, puis qualification à nouveau après nettoyage.
+
+**Arbitrages du mainteneur.** Statuer sur le plan avant tout démarrage. Ratifier ou réviser les cinq propositions sur preuves, traiter l’autorisation des composants et leurs droits, arbitrer le protocole et les budgets après mesures, la couverture deskew, l’éditabilité DOCX, la politique des PDF signés et les architectures de distribution, particulièrement macOS. L’accès aux machines réelles et la preuve de build sont des prérequis ouverts, pas des dérogations. Aucun feu vert de livraison.
+
+## Contrôle de remise et reproductibilité
+
+Depuis la racine du worktree d’intégration, Python 3.11+ sans dépendance de production pour le contrôle documentaire.
+
+```bash
+BASE=6f7ad881c9c6084d225e5a1d19b5435e306035b5
+git status --short --branch
+git worktree list
+git rev-parse HEAD refs/heads/main
+git log --oneline "$BASE"..HEAD
+git log --stat "$BASE"..HEAD
+git diff --check "$BASE"..HEAD
+git diff --stat "$BASE"..HEAD
+git diff --name-only "$BASE"..HEAD | grep -Ev '^(docs|experiments)/migration-native/' || true
+python docs/migration-native/check.py
+python scripts/check-doc-links.py
+sha256sum -c docs/migration-native/fixtures.sha256
+```
+
+Attendus à la remise, arbre propre, main à la base, aucune ligne hors des deux dossiers, contrôle des tickets, des liens de la mission et des empreintes sans erreur. Le contrôle historique global retourne 1 sur deux liens préexistants vers RELEASE_006.md dans docs/architecture/THIRD_PARTY_NOTICES.md:32 et docs/getting-started/WINDOWS_PREVIEW.md:61. Même échec vérifié dans le checkout initial, 287 liens internes avant ajout. Aucun de ces documents hors mission modifié. Le script [check.py](check.py) compare liens locaux et IDs, registre et 17 rubriques, réservations, gates et dépendances, calcule les vagues et vérifie que tout converge vers MIG-909. Il contrôle aussi les décorateurs explicites de la référence et les versions uv. Il ne prouve ni la réalité d’un test, ni l’accord humain, ni les liens externes. Le script historique ne voit que les fichiers suivis, le lancer après indexation. Si le graphe évolue, reporter les blocs calculés sous revue. Le statut de planification est distinct des conditions non satisfaites de **réalisation** du programme.
