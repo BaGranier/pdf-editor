@@ -1,24 +1,24 @@
-# Première vague après validation humaine
+# Première vague · réservation et lancement individuel
 
-**État de remise · aucune autorisation, aucune réservation.** Le [registre](TICKET_REGISTRY.md) fait foi. Les commandes ci-dessous sont une procédure future. Il faut une décision explicite sur le plan, son SHA et les études permises, puis l’attribution de chaque ticket. Aucun code applicatif dans cette vague.
+[Plan approuvé le 15 décembre 2026](PLAN_APPROVAL.md) · [Registre](TICKET_REGISTRY.md) · [Prompts prêts à copier](FIRST_WAVE_PROMPTS.md)
 
-## Répartition et ressources
+Les cinq racines sont **READY pour réservation** à l’enregistrement de la décision. Aucune n’est attribuée. Le coordinateur Codex tient le registre sur `migration/python-to-native`. Lui seul confirme le passage à IN_PROGRESS. Aucun agent ne réserve sa propre fiche. Les cinq études excluent les modifications applicatives.
 
-| ID et suffixe de branche | Agent recommandé | Livrable réservé et revue par un tiers |
-|---|---|---|
-| MIG-001 · droits | Astra 6.3 High | Dossier par composant, versions/triples et variantes, étude/intégration/diffusion. Relecture licences et distribution, décision humaine sur toute inconnue |
-| MIG-002 · mesures | Sol High | Référence desktop par hôte, campagnes brutes, marges et refus. Relecture performance sur hôte exclusif |
-| MIG-003 · corpus | Sol High | Manifeste des 34 fixtures et générateurs synthétiques GREF. Relecture indépendante du graphe PDF et des oracles |
-| MIG-004 · historique | Sol High | Traces H1–H4 sur la base historique, page étrangère et fichier rouvert. Relecture UI et confidentialité |
-| MIG-005 · contrat | Astra 6.3 Extra High | Schéma neutre et exemples, générations et effets. Relecture croisée frontend, shell, moteur et QA |
+## 1. Choisir le ticket et les moyens
 
-Chaque branche réserve sa fiche et uniquement son sous-dossier `experiments/migration-native/MIG-NNN/` pour recettes, petits témoins textuels ou relevés filtrés. Préparer les sorties volumineuses ou sensibles dans le répertoire ignoré de test de ce worktree. Ne jamais intégrer de données personnelles, profils, secrets ou binaires de build. Toute extension de périmètre passe par le coordinateur. Le registre, le plan, les ADR et les interfaces applicatives restent hors de ces cinq réservations.
+| Ticket et prompt | Modèle et effort | Travail possible après réservation | Ressource à confirmer et domaine de revue |
+|---|---|---|---|
+| [MIG-001](FIRST_WAVE_PROMPTS.md#mig-001) | Astra 6.3 High | Provenance, droits et variantes, sans compilation produit | Sources épinglées autorisées, environnement propre, tiers licences et distribution |
+| [MIG-002](FIRST_WAVE_PROMPTS.md#mig-002) | Sol High | Référence HTTP, web et desktop par profil | Hôte exclusif par cible, version installée comparable, écran et conditions stables, tiers performance. Pas de preuve DESK sans hôte réel |
+| [MIG-003](FIRST_WAVE_PROMPTS.md#mig-003) | Sol High | Manifeste, oracles synthétiques et essais GREF | Générateurs et outils de lecture indépendants, tiers structure PDF. Décaler les charges lourdes de 002 |
+| [MIG-004](FIRST_WAVE_PROMPTS.md#mig-004) | Sol High | Reproduction H1–H4 sur les fixtures existantes | Navigateurs et desktop historique, profil et capture dédiés, tiers UI et confidentialité. Autre créneau ou autre hôte que 002 |
+| [MIG-005](FIRST_WAVE_PROMPTS.md#mig-005) | Astra 6.3 Extra High | Schéma et générations hors produit | Outils de génération TS et Rust, parsing Pydantic et revue croisée UI, shell, moteur et QA |
 
-Les cinq études n’ont aucun parent. Démarrer en priorité 001 et 003 pour la chaîne native, réserver les machines de 002 immédiatement et préparer 005 en parallèle. 004 peut lire les fixtures existantes sans attendre 003. Réserver un autre hôte ou un autre créneau que 002 pour toute charge, y compris les builds et la génération lourde. Si trois exécutants sont disponibles, commencer par 001, 002, 003 puis attribuer 005 et 004 dès libération. Un reviewer distinct doit rester disponible pour chaque résultat.
+**Sur le poste de coordination**, privilégier les volets documentaires de 001, le manifeste de 003 et le contrat de 005 une fois les auteurs et relecteurs désignés. Les cinq peuvent avancer sur des environnements indépendants. L’absence de poste graphique ici empêche les campagnes desktop de 002 et 004. Les travaux web ou préparatoires seuls ne les valident pas. Si les moyens requis manquent à l’attribution ou pendant l’étude, consigner le périmètre bloqué et sa condition de reprise selon [AGENTS](AGENTS.md). Ne jamais valider sur une simple disponibilité théorique.
 
-## 1. Contrôle du coordinateur
+## 2. Contrôles et réservation par le coordinateur
 
-Depuis le worktree d’intégration, avant puis après chaque réservation. Lire [AGENTS](AGENTS.md). Comparer la référence de main, les deux HEAD, les arbres et les verrous, sans actualisation distante.
+Depuis l’intégration propre, comparer les deux branches sans actualisation distante. Inspecter le résultat de chaque commande. Refaire le contrôle juste avant d’écrire le registre, puis avant de créer l’arbre.
 
 ```bash
 cd /workspace/.cache/arch-001
@@ -35,82 +35,118 @@ sha256sum --quiet -c docs/migration-native/fixtures.sha256
 python -B scripts/check-doc-links.py
 ```
 
-Conserver le code du contrôle global. Les deux erreurs historiques et la décision nécessaire pour DOC sont décrites dans le [rapport](ARCH-003_PLAN_REMEDIATION.md). Arrêter sur toute nouvelle erreur. Ne jamais transformer un échec en PASS. Le coordinateur consigne l’accord puis, sous verrou exclusif, les passages READY et IN_PROGRESS autorisés, l’agent réel, la branche, le reviewer, les chemins, l’hôte et le créneau. Vérifier la ligne et HEAD avant chaque écriture. Commit de réservation central séparé. Communiquer à l’exécutant son SHA complet et son périmètre. Aucun agent ne se réserve lui-même.
+Conserver le code 1 des [deux liens historiques](PLAN_APPROVAL.md) tant qu’ils subsistent. Toute nouvelle erreur impose l’arrêt. Appliquer le profil DOC avant validation, sans dérogation implicite.
 
-## 2. Création et lancement contrôlés
+1. Vérifier le SHA courant, la ligne READY unique, ses prérequis, les portes et les journaux. Examiner les autres réservations, y compris dans les clones distincts. Vérifier que le nom de branche et le chemin sont libres. Un seul coordinateur traite les demandes en série.
+2. Confirmer l’auteur, le modèle et l’effort, un relecteur différent, les chemins, l’hôte, les outils, le profil, les ports et le créneau UTC. Vérifier les conflits décrits au §4. Si le SHA, la ligne ou une ressource a changé, suspendre et réexaminer.
+3. Dans un **commit local de réservation distinct**, passer la ligne à IN_PROGRESS, inscrire l’agent et la branche exacte, puis ajouter l’entrée au journal du registre avec le SHA antérieur. Contrôler le diff, le registre et les verrous. Le SHA du commit de réservation ou un descendant reconfirmé devient la base de travail. Ne pas utiliser le seul SHA du plan.
+4. Communiquer à l’agent son identité, la base complète, le créneau, l’hôte, les droits et le relecteur. Créer uniquement l’arbre réservé. Tout transfert, expiration ou abandon exige une vérification centrale. Conserver les travaux existants.
 
-Exécuter le bloc Bash suivant **une seule fois par réservation**, dans un terminal du coordinateur depuis l’intégration propre. Saisir l’ID, le nom exact de l’agent et le SHA du commit de réservation convenu, qui doit encore être HEAD. Si le registre a avancé, le coordinateur revérifie les verrous et communique une nouvelle base commune avant création. Les entrées attendues sont les identifiants affichés dans le registre. Aucun secret.
+## 3. Créer la branche et le worktree ensemble
 
-Les noms Sol et Astra 6.3 sont les affectations du plan. Renseigner `SOL_ID` et `ASTRA63_ID` avec les identifiants effectivement disponibles dans le lanceur autorisé. Exemples pour un catalogue qui les expose, `gpt-6.2-sol` et `gpt-6.3-astra`. Ne pas substituer de modèle sans le signaler. L’effort High correspond à `high`, Extra High à `xhigh`. Vérifier l’aide locale `codex --help` et la [référence des commandes](https://developers.openai.com/codex/cli/reference/) et des [efforts disponibles](https://developers.openai.com/codex/config-reference/). Si le lanceur diffère, utiliser le même worktree et le prompt complet dans son interface. Aucun lancement automatique en série. Après confirmation des deux identifiants, les fournir dans le terminal, par exemple avec `export SOL_ID=gpt-6.2-sol ASTRA63_ID=gpt-6.3-astra` si le catalogue local utilise ces noms. Si la protection du dépôt empêche un commit local, conserver les modifications et transmettre le blocage au coordinateur. Ne pas élargir les permissions.
+Définir cette fonction dans le terminal Bash du coordinateur. Elle refuse une ligne sans réservation, un autre agent, une base périmée ou un emplacement occupé. Elle ne modifie aucun statut et ne lance aucun agent. Vérifier manuellement la disponibilité et l’échéance des ressources avant chaque appel.
 
 ```bash
-(
+creer_worktree_migration() (
   set -euo pipefail
   cd /workspace/.cache/arch-001
-  read -r -p "ID réservé (MIG-001 à MIG-005) " ID
-  read -r -p "Agent inscrit au registre " OWNER
-  read -r -p "SHA complet de réservation confirmé " BASE
-  case "$ID" in
-    MIG-001) SLUG=droits; MODEL=${ASTRA63_ID:?}; EFFORT=high
-      TASK="Établis la matrice des droits par variante, OS et triple. Distingue étude, intégration et diffusion. Fixe les entrées candidates de 006 et 020. Signale toute inconnue sans décider des droits." ;;
-    MIG-002) SLUG=mesures; MODEL=${SOL_ID:?}; EFFORT=high
-      TASK="Sur les hôtes réservés, mesure la référence historique par profil. Conserve les séries brutes, les refus et les budgets à ratifier. Documente tout hôte ou paquet manquant sans simuler une mesure." ;;
-    MIG-003) SLUG=corpus; MODEL=${SOL_ID:?}; EFFORT=high
-      TASK="Vérifie les 34 empreintes et construis les oracles synthétiques GREF, y compris annotation invisible, widget, groupe et image partagée. Prouve les deux générations et les mutations négatives." ;;
-    MIG-004) SLUG=historique; MODEL=${SOL_ID:?}; EFFORT=high
-      TASK="Sur le créneau réservé hors mesures, reproduis H1 à H4 sur les fixtures existantes. Compare la page étrangère, les transitions, la sélection et la sortie rouverte. Ne corrige aucun défaut." ;;
-    MIG-005) SLUG=contrat; MODEL=${ASTRA63_ID:?}; EFFORT=xhigh
-      TASK="Décris le contrat neutre et teste les exemples TS et Rust hors produit. Couvre les versions, générations, terminaux, deux effets disque et trois entrées de conversion. Soumets les arbitrages sans les trancher." ;;
-    *) exit 2 ;;
+  local id=${1:?ID requis} suffixe agent base branche arbre
+  case "$id" in
+    MIG-001) suffixe=droits ;;
+    MIG-002) suffixe=mesures ;;
+    MIG-003) suffixe=corpus ;;
+    MIG-004) suffixe=historique ;;
+    MIG-005) suffixe=contrat ;;
+    *) echo "ID hors première vague" >&2; exit 2 ;;
   esac
-  BRANCH="migration/$ID-$SLUG"
-  WT="/workspace/.cache/$ID-$SLUG"
+  read -r -p "Agent inscrit au registre " agent
+  read -r -p "SHA complet confirmé après réservation " base
+  branche="migration/$id-$suffixe"
+  arbre="/workspace/.cache/$id-$suffixe"
   test "$(git branch --show-current)" = migration/python-to-native
-  test "$(git rev-parse HEAD)" = "$BASE"
+  test "$(git rev-parse HEAD)" = "$base"
   test -z "$(git status --porcelain)"
-  command -v codex
+  git merge-base --is-ancestor be3a13f56ba0c72282a040cc21c2118e9974bf20 "$base"
   python -B docs/migration-native/check.py
-  python -B - "$ID" "$OWNER" "$BRANCH" <<'PY'
+  python -B - "$id" "$agent" "$branche" <<'PY'
 from pathlib import Path
+import subprocess
 import sys
+
 ticket, owner, branch = sys.argv[1:]
-lines = Path("docs/migration-native/TICKET_REGISTRY.md").read_text().splitlines()
+lines = Path("docs/migration-native/TICKET_REGISTRY.md").read_text(encoding="utf-8").splitlines()
 rows = [line for line in lines if line.startswith("| [" + ticket + "]")]
-if "PLAN_APPROVED" not in lines or len(rows) != 1:
-    sys.exit("Visa ou ligne unique manquante")
+log = [line for line in lines if line.startswith("| " + ticket + " |")]
+if "PLAN_APPROVED" not in lines or len(rows) != 1 or not log:
+    sys.exit("Accord, ligne unique ou journal de réservation manquant")
 fields = [cell.strip() for cell in rows[0].strip("|").split("|")]
-if fields[5] != "—" or fields[9:12] != [owner, "IN_PROGRESS", branch]:
-    sys.exit("Réservation ou prérequis incompatibles")
+if fields[5] != "—" or fields[9:12] != [owner, "IN_PROGRESS", branch] or fields[13] != "—":
+    sys.exit("Réservation, branche, blocage ou prérequis incompatibles")
+entry = [cell.strip() for cell in log[-1].strip("|").split("|")]
+if len(entry) != 9 or any(value in {"", "—"} for value in entry):
+    sys.exit("Réservation incomplète")
+if entry[2] != owner or entry[3] == owner:
+    sys.exit("Vérifier l’auteur et le tiers de revue")
+if len(entry[1]) != 40 or any(c not in "0123456789abcdef" for c in entry[1]):
+    sys.exit("SHA avant réservation invalide")
+subprocess.run(["git", "merge-base", "--is-ancestor", entry[1], "HEAD^"], check=True)
 PY
-  test -z "$(git branch --list "migration/$ID-*")"
-  test ! -e "$WT"
-  test ! -L "$WT"
-  test "$(git rev-parse HEAD)" = "$BASE"
-  git worktree add -b "$BRANCH" "$WT" "$BASE"
-  test "$(git -C "$WT" rev-parse --show-toplevel)" = "$WT"
-  test "$(git -C "$WT" rev-parse HEAD)" = "$BASE"
-  export CARGO_TARGET_DIR="$WT/.cache/target" UV_CACHE_DIR="$WT/.cache/uv"
-  export npm_config_cache="$WT/.cache/npm" UV_PROJECT_ENVIRONMENT="$WT/.cache/venv"
-  PROMPT="Traite uniquement $ID pour $OWNER sur $BRANCH, base $BASE, dans $WT.
-Lis AGENTS.md et docs/migration-native/AGENTS.md, README.md, les lectures imposées,
-ta fiche et ses amendements §15. Vérifie visa, identité, SHA, droits et ressources réservées.
-Limite tes écritures à ta fiche et à experiments/migration-native/$ID/ dans ce worktree,
-hors sorties de test ignorées. Aucune modification applicative ni du registre, des ADR ou de main.
-$TASK
-Relève commandes, preuves et écarts C et A au §16. En cas de manque, propose BLOCKED.
-Sinon soumets REVIEW à un tiers. Commits locaux selon le protocole. Aucun autre ticket,
-aucun push, aucune fusion, publication ou approbation par toi-même."
-  codex --cd "$WT" --sandbox workspace-write --model "$MODEL" \
-    --config "model_reasoning_effort=\"$EFFORT\"" "$PROMPT"
+  test -z "$(git branch --list "migration/$id-*")"
+  test ! -e "$arbre"
+  test ! -L "$arbre"
+  git -C /workspace check-ignore -q ".cache/$id-$suffixe"
+  git worktree list --porcelain
+  test "$(git rev-parse HEAD)" = "$base"
+  test -z "$(git status --porcelain)"
+  git worktree add -b "$branche" "$arbre" "$base"
+  test "$(git -C "$arbre" rev-parse --show-toplevel)" = "$arbre"
+  test "$(git -C "$arbre" branch --show-current)" = "$branche"
+  test "$(git -C "$arbre" rev-parse HEAD)" = "$base"
+  git -C "$arbre" status --short --branch
 )
 ```
 
-Le script ne choisit pas les ports, les profils d’installation ou l’outil de signature. Ces ressources dépendent de l’hôte et doivent être attribuées avant la session. Vite autorisé en développement sur 5173/5174, FastAPI par défaut sur 8000. Si deux serveurs sont nécessaires, vérifier les origines, fournir individuellement QA_BASE_URL et QA_BACKEND_URL et utiliser QA_SKIP_WEBSERVERS seulement avec ses propres serveurs. Vérifier la cible effective du build Linux. Ne pas partager le même profil installé, le même répertoire de résultats ou l’instance unique. Après une interruption, conserver l’arbre et contacter le coordinateur pour reprise, sans relancer la création.
+Exécuter la fonction seule, hors condition Bash et sans masquer son code de sortie. Choisir **uniquement la ligne du ticket réservé**. Les commentaires indiquent les branches attendues. Les chemins sont sous `/workspace/.cache/` et portent le nom de la branche sans le préfixe `migration/`.
 
-## 3. Sortie et vagues suivantes
+```bash
+creer_worktree_migration MIG-001  # migration/MIG-001-droits
+creer_worktree_migration MIG-002  # migration/MIG-002-mesures
+creer_worktree_migration MIG-003  # migration/MIG-003-corpus
+creer_worktree_migration MIG-004  # migration/MIG-004-historique
+creer_worktree_migration MIG-005  # migration/MIG-005-contrat
+```
 
-L’auteur transmet ses commits et son dossier de preuve. Le tiers vérifie indépendamment et renseigne §17. Après intégration autorisée seulement, l’intégrateur contrôle le résultat et renseigne les SHA intégrés avant DONE. Vérifier `git merge-base --is-ancestor "$SHA_INTEGRE" "$BASE"` pour chaque dépendance sur la base prévue.
+Ne pas rejouer la création sur un arbre existant. En cas d’interruption, vérifier l’identité du worktree, la base et la réservation avec le coordinateur avant de reprendre. Aucun nettoyage, remplacement ou changement de branche automatique.
 
-- **001 seul** libère potentiellement 020 pour l’essai de paquet témoin. **001 et 003** rendent 006 éligible. **003 et 005** rendent 009 éligible. Leurs locks et bancs doivent rester séparés.
+## 4. Fichiers, ports, caches et ressources
+
+| Ressource | Partage et prévention des conflits |
+|---|---|
+| Fichiers suivis | Chaque auteur modifie uniquement sa fiche dans `docs/migration-native/tickets/00-foundation/` et `experiments/migration-native/MIG-NNN/` pour ses recettes, exemples et relevés filtrés. Les autres fiches, le schéma commun hors banc, les fixtures existantes, l’application, les locks, les scripts partagés et les ADR sont en lecture seule. Registre réservé au coordinateur |
+| Résultats | Répertoires propres à chaque worktree. Sorties lourdes, captures et témoins temporaires sous `data/output/MIG-NNN/` ignoré. Aucun fichier personnel, secret, profil ou binaire produit versionné. 004 lit les fixtures initiales sans consommer les nouveaux cas de 003 |
+| Vite et FastAPI | Les serveurs Playwright intégrés lancent 5173/8000 et peuvent réutiliser un processus existant. Vérifier PID et propriétaire. Sérialiser ces ports par défaut. Pour deux environnements sans mesure concurrente, proposer 5173/8000 et 5174/8001 après contrôle de disponibilité. CORS de développement autorise 5173 et 5174 |
+| Serveurs distincts | Démarrer ses propres services sur loopback dans le bon arbre. Par exemple pour le second, backend sur 127.0.0.1:8001 et Vite sur 127.0.0.1:5174 avec `VITE_PDF_ENGINE_URL=http://127.0.0.1:8001`. Fournir à Playwright `QA_SKIP_WEBSERVERS=1`, `QA_BASE_URL=http://127.0.0.1:5174` et `QA_BACKEND_URL=http://127.0.0.1:8001`. Changer les URL seules ne change pas les ports des commandes intégrées. Ne jamais arrêter un service tiers |
+| Caches et outils | Isoler node_modules, npm, uv, environnement virtuel, navigateurs, Cargo et rapports. Playwright impose aussi `.uv-cache` à la racine de son worktree. Le build Linux force `apps/desktop/src-tauri/target`. Vérifier les chemins réellement utilisés, ne pas partager de répertoire inscriptible ni purger `/workspace/.cache/arch-001` |
+| OS et mesures | Verrou exclusif sur l’hôte de 002 durant les séries, y compris CPU, GPU, mémoire, disque et charge thermique. Pas de 004, build, OCR ou génération lourde sur cet hôte au même moment. Sérialiser les tests desktop partageant profil, association OS ou instance unique. `PDF_STUDIO_QA_DATA_ROOT` est limité au debug sous data/output. Vérifier PID et hash du binaire. Les worktrees n’isolent pas une session OS |
+
+Dans chaque terminal d’agent, **depuis son worktree confirmé**, appliquer ces réglages aux outils utilisés. Vérifier les caches préparés sur l’hôte et ne pas inclure leur installation dans les séries de référence.
+
+```bash
+WT=$(git rev-parse --show-toplevel)
+export npm_config_cache="$WT/.cache/npm"
+export UV_CACHE_DIR="$WT/.cache/uv" UV_PROJECT_ENVIRONMENT="$WT/.cache/venv"
+export CARGO_TARGET_DIR="$WT/.cache/target"
+export PLAYWRIGHT_BROWSERS_PATH="$WT/.playwright-browsers"
+```
+
+## 5. Démarrage indépendant et sortie
+
+Ouvrir une session dans le worktree vérifié et y envoyer le bloc complet correspondant dans les [cinq prompts indépendants](FIRST_WAVE_PROMPTS.md). Les prompts n’exigent aucune substitution. Le nom de l’agent et la base sont ceux communiqués par le coordinateur et contrôlés localement. Un agent travaillant dans le mauvais arbre ou sans réservation doit s’arrêter.
+
+Pour le lanceur Codex, vérifier les identifiants réellement disponibles et l’effort dans l’interface ou via l’aide locale. Exemples pour un catalogue qui les expose, `gpt-6.2-sol` et `gpt-6.3-astra`, efforts `high` ou `xhigh`. Consulter la [référence des commandes](https://developers.openai.com/codex/cli/reference/) et des [réglages](https://developers.openai.com/codex/config-reference/). Ne pas substituer silencieusement un modèle, étendre les permissions ou confondre recommandation et identité réservée.
+
+L’auteur transmet ses commits et ses preuves. Le tiers vérifie indépendamment et renseigne §17. Après intégration autorisée seulement, l’intégrateur contrôle le résultat et renseigne les SHA intégrés avant DONE. Vérifier `git merge-base --is-ancestor "$SHA_INTEGRE" "$BASE"` pour chaque dépendance sur la base prévue.
+
+- **001 seul** rend 020 éligible sous réserve des droits et des cibles. **001 et 003** rendent 006 éligible. **003 et 005** rendent 009 éligible. Leurs locks et bancs doivent rester séparés.
 - **006** ouvre 008, 017 et 018. **002, 005 et 006** ouvrent 007. **001, 002 et 009** permettent de soumettre 011, sous réserve de l’autorisation applicative et de la décision B3.
 - Pour 010 et les suivants, appliquer la [décision intermédiaire et les conditions par phase](MIGRATION_PLAN.md). Les [rangs et verrous](DEPENDENCIES.md) indiquent les autres travaux simultanés possibles. Aucune libération par simple arrivée au rang suivant.

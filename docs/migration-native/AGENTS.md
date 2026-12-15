@@ -4,7 +4,7 @@ Ce fichier s’applique au dossier migration. **Pour toute mission du programme,
 
 ## Ordre et autorité
 
-Lire [README](README.md), [revue](ARCH-002_INDEPENDENT_REVIEW.md), [remédiation](ARCH-003_PLAN_REMEDIATION.md), [guide de démarrage](FIRST_WAVE.md), [mission](ARCH-001_MISSION.md), [audit](AUDIT_CURRENT_STACK.md), [architecture](TARGET_ARCHITECTURE.md), ADR applicables, [licences](LICENSE_REVIEW.md), [risques](RISK_REGISTER.md), [parité](FEATURE_PARITY.md), [QA](TEST_STRATEGY.md), [mesures](BENCHMARKS.md), [plan](MIGRATION_PLAN.md), [graphe](DEPENDENCIES.md), [registre](TICKET_REGISTRY.md), ticket et journaux des prérequis. Relire le code sur la base de travail. Aucune conversation antérieure requise.
+Lire [README](README.md), [décision du mainteneur](PLAN_APPROVAL.md), [revue](ARCH-002_INDEPENDENT_REVIEW.md), [remédiation](ARCH-003_PLAN_REMEDIATION.md), [guide de démarrage](FIRST_WAVE.md), [mission](ARCH-001_MISSION.md), [audit](AUDIT_CURRENT_STACK.md), [architecture](TARGET_ARCHITECTURE.md), ADR applicables, [licences](LICENSE_REVIEW.md), [risques](RISK_REGISTER.md), [parité](FEATURE_PARITY.md), [QA](TEST_STRATEGY.md), [mesures](BENCHMARKS.md), [plan](MIGRATION_PLAN.md), [graphe](DEPENDENCIES.md), [registre](TICKET_REGISTRY.md), ticket et journaux des prérequis. Relire le code sur la base de travail. Aucune conversation antérieure requise.
 
 | Statut du registre | Autorité et condition |
 |---|---|
@@ -16,7 +16,7 @@ Lire [README](README.md), [revue](ARCH-002_INDEPENDENT_REVIEW.md), [remédiation
 | DONE | intégrateur seul, après application autorisée, contrôles et mise à jour des références |
 | BLOCKED | tests manquants, conflit, inconnue ou décision. Décrire la levée, retour READY par le coordinateur après vérification |
 
-Le registre est seul officiel. Le statut initial dans le ticket est immuable. Les journaux portent des propositions datées. Aucun READY, même pour étude, avant approbation explicite du plan dans une nouvelle demande. Seul le coordinateur change le marqueur du registre et cite la décision. Les types, priorités et tailles du [modèle](TICKET_TEMPLATE.md) correspondent au registre. XS/S/M/L/XL = estimations relatives, scinder tout XL avant réservation si deux résultats peuvent être validés séparément. P0 bloque le programme ou l’intégrité, P1 préserve une fonction attendue, P2 amélioration secondaire, sans dispense de parité.
+Le registre est seul officiel. Le statut initial dans le ticket est immuable. Les journaux portent des propositions datées. L’accord global du mainteneur est enregistré pour le plan à `be3a13f56ba0c72282a040cc21c2118e9974bf20`. Codex est mandaté comme coordinateur et intégrateur du programme. Il tient seul le registre, vérifie les autorisations propres à chaque phase et ne se substitue ni au mainteneur ni au relecteur indépendant. Les types, priorités et tailles du [modèle](TICKET_TEMPLATE.md) correspondent au registre. XS/S/M/L/XL = estimations relatives, scinder tout XL avant réservation si deux résultats peuvent être validés séparément. P0 bloque le programme ou l’intégrité, P1 préserve une fonction attendue, P2 amélioration secondaire, sans dispense de parité.
 
 ## Lecture des amendements et attribution
 
@@ -39,12 +39,7 @@ git rev-parse HEAD
 git tag --list
 ```
 
-Exemple à compléter uniquement après réservation. Branche et dossier doivent être libres. Dans ce clone, choisir un emplacement ignoré à l’intérieur de /workspace, distinct du worktree d’intégration.
-
-```bash
-BASE=$(git rev-parse refs/heads/migration/python-to-native)
-git worktree add -b "migration/$ID-$SLUG" "/workspace/.cache/$ID-$SLUG" "$BASE"
-```
+Pour les cinq racines, employer les [commandes de création contrôlées](FIRST_WAVE.md) et les [prompts individuels](FIRST_WAVE_PROMPTS.md). Pour les suivantes, appliquer les mêmes contrôles et vérifier chaque parent DONE sur la base de départ confirmée. Ne jamais substituer le dernier HEAD au SHA de réservation sans réexamen. Une branche ou un dossier déjà présent impose un arrêt et une vérification d’identité.
 
 Vérifier le chemin avec git rev-parse --show-toplevel. Réserver ports Vite et FastAPI, répertoires de rapports, caches npm/uv et environnement virtuel par worktree, CARGO_TARGET_DIR et profil de données de test. Vérifier la réécriture de target dans le script Linux. Si ports historiques nécessaires, sérialiser, ou lancer ses propres serveurs et configurer QA_SKIP_WEBSERVERS, QA_BASE_URL et QA_BACKEND_URL dans les origines permises. Sérialiser les tests installés qui partagent un identifiant d’application, un profil ou l’instance unique. Le répertoire QA de debug ne suffit pas à isoler une installation. Contrôler PID, hash et challenge. Ne jamais réutiliser un processus inconnu. Ne pas supprimer un worktree, stasher, reset, clean, rebase, amend, fetch/pull implicite, forcer, pousser ou fusionner sans autorisation. Préserver les travaux parallèles, ne pas s’approprier une branche existante.
 

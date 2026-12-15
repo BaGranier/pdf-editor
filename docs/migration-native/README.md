@@ -1,8 +1,8 @@
 # Migration du backend desktop · plan révisé ARCH-003
 
-**Validation humaine en attente.** 71 tickets en BACKLOG, 104 dépendances directes, 34 niveaux. Les cinq ADR restent PROPOSED. Les six problèmes du [contre-audit ARCH-002](ARCH-002_INDEPENDENT_REVIEW.md) ont une réponse dans le plan et restent ouverts techniquement. Aucune migration applicative engagée.
+**Plan approuvé le 15 décembre 2026** au commit `be3a13f56ba0c72282a040cc21c2118e9974bf20`. Le [mainteneur autorise le lancement progressif](PLAN_APPROVAL.md) sous les conditions du plan. À l’enregistrement, MIG-001 à MIG-005 sont READY pour réservation et 66 tickets restent en BACKLOG. Le graphe conserve 104 dépendances directes et 34 niveaux. Les cinq ADR restent PROPOSED. Les six problèmes du [contre-audit ARCH-002](ARCH-002_INDEPENDENT_REVIEW.md) ont une réponse dans le plan et restent ouverts techniquement. Aucune migration applicative engagée.
 
-Commencer par le [rapport ARCH-003 et sa matrice de suivi](ARCH-003_PLAN_REMEDIATION.md), le [registre officiel](TICKET_REGISTRY.md) puis les [conditions par phase](MIGRATION_PLAN.md). Pour la première vague, suivre le [guide des commandes et prompts](FIRST_WAVE.md) après décision explicite et réservation. Les §15 des fiches portent les corrections, l’effort, l’escalade et la revue. Les listes historiques des §4 ne remplacent pas le graphe révisé.
+Commencer par le [rapport ARCH-003 et sa matrice de suivi](ARCH-003_PLAN_REMEDIATION.md), le [registre officiel](TICKET_REGISTRY.md) puis les [conditions par phase](MIGRATION_PLAN.md). Pour la première vague, suivre le [guide de réservation et de création des worktrees](FIRST_WAVE.md) puis utiliser le [prompt individuel](FIRST_WAVE_PROMPTS.md) dans l’arbre attribué. Les mentions d’attente dans les rapports historiques se rapportent à leur date de remise. Les §15 des fiches portent les corrections, l’effort, l’escalade et la revue. Les listes historiques des §4 ne remplacent pas le graphe révisé.
 
 ## Parcours de lecture
 

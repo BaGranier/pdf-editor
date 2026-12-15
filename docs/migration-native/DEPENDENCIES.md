@@ -12,7 +12,7 @@ main
 
 ## Vagues au plus tôt
 
-Version ARCH-003, **71 tickets, 104 arêtes directes, 34 niveaux**. [Première vague, commandes et prompts](FIRST_WAVE.md). Les [conditions d’entrée](MIGRATION_PLAN.md) s’ajoutent aux liens du graphe. Les racines restent en BACKLOG.
+Version ARCH-003, **71 tickets, 104 arêtes directes, 34 niveaux**. [Première vague, commandes et prompts](FIRST_WAVE.md). Les [conditions d’entrée](MIGRATION_PLAN.md) s’ajoutent aux liens du graphe. Les cinq racines sont passées à READY pour réservation lors de l’[approbation du plan](PLAN_APPROVAL.md). Seul le registre donne leur état courant.
 
 Rang = 1 + maximum du rang des prérequis, racines au rang 1. Les IDs sont abrégés par leur numéro. Le [contrôle](check.py) compare cette table au calcul réel. L’intégrateur ordonne les écritures partagées même à rang égal. Les vagues n’imposent pas de barrière globale. En particulier les recherches OCR/DOCX ne doivent pas retarder une tâche indépendante du même rang.
 

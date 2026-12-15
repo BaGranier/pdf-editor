@@ -1,6 +1,6 @@
 # Ordre, critères de passage et restauration
 
-**PLAN_APPROVAL_REQUIRED.** [Registre](TICKET_REGISTRY.md) = état officiel. [Graphe](DEPENDENCIES.md) = dépendances et conflits. Les gates ci-dessous définissent les décisions attendues. Aucune durée ni version cible. Un ticket en début de vague reste interdit tant que le mainteneur n’a pas donné son accord explicite dans une nouvelle demande. G00 doit intervenir avant les lots métier.
+**PLAN_APPROVED** · [Décision du mainteneur du 15 décembre 2026](PLAN_APPROVAL.md) sur `be3a13f56ba0c72282a040cc21c2118e9974bf20`. Le [registre](TICKET_REGISTRY.md) fixe le statut de chaque ticket. Le [graphe](DEPENDENCIES.md) décrit les dépendances et conflits. Le lancement progressif est autorisé après réservation et satisfaction des conditions ci-dessous. Les visas particuliers restent requis. G00 doit intervenir avant les lots métier.
 
 ## Conditions d’entrée par phase
 
@@ -8,7 +8,7 @@ Ce plan intègre les amendements documentaires [ARCH-003](ARCH-003_PLAN_REMEDIAT
 
 | Avant de réserver | Preuves et décisions nécessaires |
 |---|---|
-| Études MIG-001 à MIG-005 | Validation humaine datée du plan et du périmètre des études, accès aux seules ressources autorisées, réservation et tiers de revue. Appliquer le [guide de lancement](FIRST_WAVE.md) |
+| Études MIG-001 à MIG-005 | Accord sur le plan et lancement progressif enregistrés. Confirmer les ressources autorisées, la réservation et le tiers de revue. Appliquer le [guide de lancement](FIRST_WAVE.md) |
 | Bancs MIG-020, MIG-006 et MIG-009 | Dès 001, 020 peut étudier les triples autorisés sur banc isolé. 006 exige aussi le corpus 003. 009 attend 003 et le schéma 005. Vérifier séparément le droit d’utiliser chaque dépendance. Aucune attente globale de 002 pour ces bancs |
 | Bancs MIG-007, MIG-008, MIG-017, MIG-018 | Après preuve 006, bancs distincts pour sûreté, OCR et DOCX. La mesure IPC attend aussi 002 et 005. Une alternative majeure requiert autorisation préalable |
 | Façade historique MIG-011 puis MIG-016 | Accord explicite sur ce travail applicatif limité, droits 001, mesures 002, contrat 005 et comparateur 009. Trancher B3, entrées OCR/conversion et compatibilité ADR-003/004. Conserver le mode historique par défaut. 016 exige en plus 004 et une décision par cause. Aucune capacité native activée |
@@ -50,7 +50,7 @@ Dès G00, tests et packaging accompagnent chaque lot. Avant GO, examiner au SHA 
 
 ## Portes transversales
 
-- Après accord du plan, MIG-001 à MIG-005 sont les racines à proposer au coordinateur. Aucune migration applicative avant mesures de référence du périmètre et licence du composant. Les recherches initiales sont isolées, aucun prototype promu directement. Une absence de paquet historique sur un OS demande une décision documentée sur la référence comparable, par exemple shell source avec backend historique sur ce même OS. Aucune dérogation implicite.
+- MIG-001 à MIG-005 constituent la première vague éligible. L’attribution nominative est centralisée. Aucune migration applicative avant mesures de référence du périmètre et licence du composant. Les recherches initiales sont isolées, aucun prototype promu directement. Une absence de paquet historique sur un OS demande une décision documentée sur la référence comparable, par exemple shell source avec backend historique sur ce même OS. Aucune dérogation implicite.
 - MIG-020 et MIG-006 à MIG-008 étudient dépendances, risques FFI et coût du worker. MIG-017 et MIG-018 conditionnent les options OCR et DOCX. Changement de moteur, de fonctionnalités, coût de licence, dépendance majeure, contrat ou affaiblissement d’intégrité imposent arbitrage humain et révision des tickets liés. G00 n’est pas franchi sur un simple plan de résolution.
 - Activation limitée à une combinaison complète de capacités acceptée. En cas d’écart, couper la capacité, geler les sorties, contrôler les destinations et restaurer le snapshot original. Refuser toute bascule silencieuse. Avant retrait, retour explicite au profil historique seulement pour une nouvelle opération. Si le défaut touche aussi l’historique, bloquer les deux. Après retrait, réinstaller hors ligne la dernière distribution qualifiée sur profil de test, vérifier lecture des données et sources sans écraser un fichier, puis soumettre la décision de restauration. Jamais de reset Git ni d’altération de l’original.
 - Reprise après analyse de cause, ajout d’un test de non-régression, correction autorisée, nouvelle revue et requalification des combinaisons affectées. Une modification de main peut rouvrir l’audit d’un endpoint ou d’une dépendance. Procédure dans [AGENTS](AGENTS.md).
