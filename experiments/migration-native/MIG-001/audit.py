@@ -18,6 +18,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 BASE = "a39a9681310ce610f82c8f454572e81ee39ce4fd"
+NOTICES_REVISION = "7aea01b61b98c2273e7675a856f244738a799ee9"
 WRAPPER = "mupdf-0.8.0.crate"
 SYS = "mupdf-sys-0.8.0.crate"
 Files = dict[str, bytes]
@@ -746,7 +747,9 @@ class Inventory:
         ]:
             self.add(
                 path,
-                BASE,
+                NOTICES_REVISION
+                if path == "docs/architecture/THIRD_PARTY_NOTICES.md"
+                else BASE,
                 sha((ROOT / path).read_bytes()),
                 path,
                 "LICENSE",
