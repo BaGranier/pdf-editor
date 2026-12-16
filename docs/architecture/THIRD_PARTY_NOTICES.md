@@ -29,7 +29,7 @@ Les bindings `webview2-com-sys` 0.39.1 embarquent le loader du SDK Microsoft
 1.0.3800.47, comparé octet pour octet aux sources du SDK verrouillé par hash.
 Les notices des nouvelles versions Rust sont jointes ; la qualification CRT
 14.44.35211.0 et MuPDF 1.26.3 est rejouée sur le nouveau payload.
-`release:verify` et `qa:mvp` passent. Voir [RELEASE_006.md](RELEASE_006.md).
+`release:verify` et `qa:mvp` passent. Voir [RELEASE_006.md](../../RELEASE_006.md).
 
 ## MVP-004 — CRT Microsoft officiel, 2026-11-02
 

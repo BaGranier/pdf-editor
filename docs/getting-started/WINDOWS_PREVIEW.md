@@ -58,6 +58,6 @@ l'archive source au binaire ; un commit documentaire ult?rieur est identifi? en
 `reviewCommit` et ne peut changer le code compil?. Livrer l'ensemble du kit.
 
 
-Candidate finale : [RELEASE_006.md](RELEASE_006.md). DESKTOP-005 est inclus ;
+Candidate finale : [RELEASE_006.md](../../RELEASE_006.md). DESKTOP-005 est inclus ;
 Explorer et le scaling Windows 125 % réel sont qualifiés sur le package installé.
 La prochaine étape est exclusivement la validation humaine de cette candidate sur VM clean.
