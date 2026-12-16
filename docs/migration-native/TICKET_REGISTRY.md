@@ -13,7 +13,7 @@ READY indique qu’une réservation peut être instruite. Avant IN_PROGRESS, le 
 
 | ID et spécification | Lot | Priorité | Complexité | Risque | Dépendances | Modèle | Effort | Revue indépendante | Agent | Statut | Branche | Commits | Blocages |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| [MIG-001](tickets/00-foundation/MIG-001-provenance-et-compatibilite-des-composants.md) Provenance et compatibilité des composants | 00 | P0 | L | critique | — | Astra 6.3 | High | droits des composants | — | READY | — | — | — |
+| [MIG-001](tickets/00-foundation/MIG-001-provenance-et-compatibilite-des-composants.md) Provenance et compatibilité des composants | 00 | P0 | L | critique | — | Astra 6.3 | High | droits des composants | — | BLOCKED | — | — | C1 et A1 · droits, sources, notices, cibles et visas non établis. [Preuves et reprise](MIG-001_REPRISE.md) |
 | [MIG-002](tickets/00-foundation/MIG-002-reference-desktop-et-budgets-reproductibles.md) Référence desktop et budgets reproductibles | 00 | P0 | L | critique | — | Sol | High | mesure desktop | — | READY | — | — | — |
 | [MIG-003](tickets/00-foundation/MIG-003-manifeste-du-corpus-et-oracles-synthetiques.md) Manifeste du corpus et oracles synthétiques | 00 | P0 | M | élevé | — | Sol | High | oracles PDF | — | READY | — | — | — |
 | [MIG-004](tickets/00-foundation/MIG-004-reproduction-historique-en-presentation-et-a-lexport.md) Reproduction historique en présentation et à l’export | 00 | P0 | L | élevé | — | Sol | High | QA de présentation | — | READY | — | — | — |
@@ -84,6 +84,12 @@ READY indique qu’une réservation peut être instruite. Avant IN_PROGRESS, le 
 | [MIG-901](tickets/09-final-validation/MIG-901-documentation-du-produit-et-de-la-maintenance.md) Documentation du produit et de la maintenance | 09 | P1 | M | élevé | MIG-809 | Sol | Medium | guides et reproductibilité | — | BACKLOG | — | — | Prérequis non intégrés |
 | [MIG-902](tickets/09-final-validation/MIG-902-campagne-finale-de-non-regression.md) Campagne finale de non-régression | 09 | P0 | L | critique | MIG-809 | Sol | High | campagne finale indépendante | — | BACKLOG | — | — | Prérequis non intégrés |
 | [MIG-909](tickets/09-final-validation/MIG-909-dossier-de-decision-de-la-candidate.md) Dossier de décision de la candidate | 09 | P0 | L | critique | MIG-901, MIG-902 | Astra 6.3 | Extra High | revue G09 et décision humaine | — | BACKLOG | — | — | Prérequis non intégrés |
+
+## Décision de coordination du 16 décembre 2026
+
+**MIG-001 · READY → BLOCKED** sur demande du mainteneur. Codex, coordinateur, retient la proposition du [§16](tickets/00-foundation/MIG-001-provenance-et-compatibilite-des-composants.md#16-journal-dexécution). Tentative exceptionnelle sans réservation préalable, aucune attribution rétroactive ni validation. Réalisation `b4e918de24e16ace3af88132112cdbd0d00562ca` et rapport `d5dbdffdb9b9ea2da10e62a7b2a66c1e96398fa1` sur la branche centrale. Voir les [SHA d’origine et résultats](MIG-001_REPRISE.md) et le [suivi de la notice](../../experiments/migration-native/MIG-001/README.md) à `1d756dcaf029f26d66b9187f3fe0c432d1dfcb74`.
+
+C2 et le refus C3 sont reproduits. Les 479 lignes principales restent sans approbateur et les 20 configurations sans preuve binaire. Les contrôles documentaires corrigés ne lèvent aucune suspension. MIG-006, MIG-011 et MIG-020 restent fermés. Avant retour à READY, faire arbitrer cibles et périmètre, instruire les droits distincts par artefact, préciser les preuves accessibles sur machine propre et réunir les moyens et le tiers indépendant prévus au §15. Le coordinateur réexamine ces éléments avant toute nouvelle réservation. La reprise devra compléter C1 et A1 et rejouer les contrôles sans dérogation.
 
 ## Journal des réservations
 
