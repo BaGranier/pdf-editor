@@ -1,11 +1,12 @@
 """Verify the migration dossier from any working directory, Python 3.11+."""
 
+import argparse
 import ast
 import re
 import subprocess
 import sys
 import tomllib
-from datetime import date
+from datetime import UTC, date, datetime
 from graphlib import TopologicalSorter
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -35,6 +36,65 @@ def integrated(sha: str, label: str) -> None:
         ["git", "merge-base", "--is-ancestor", sha, "HEAD"], cwd=ROOT
     )
     require(result.returncode == 0, f"{label} not integrated at HEAD: {sha}")
+
+
+def git(*args: str) -> str:
+    return subprocess.check_output(
+        ["git", "--no-optional-locks", *args], cwd=ROOT, text=True
+    ).strip()
+
+
+def check_session(ticket: str, owner: str, base: str) -> None:
+    """Read-only preflight, after the normal plan, registry and graph checks."""
+    require(ROOT == Path("/workspace") == Path.cwd(), "Wrong checkout")
+    require(
+        re.fullmatch(ID, ticket) and re.fullmatch(r"[a-f0-9]{40}", base), "ID or base"
+    )
+    path = "docs/migration-native/TICKET_REGISTRY.md"
+    central = "refs/heads/migration/python-to-native"
+    require(git("rev-parse", central) == base, "Coordinator base changed")
+    require(git("rev-parse", "HEAD") == base, "Session base changed")
+    require(not git("status", "--porcelain", "--untracked-files=all"), "Dirty checkout")
+    content = read(ROOT / path).strip()
+    require(content == git("show", f"{central}:{path}"), "Registry mismatch")
+    lines = content.splitlines()
+    rows = [s for s in lines if s.startswith(f"| [{ticket}]")]
+    log = [s for s in lines if s.startswith(f"| {ticket} |")]
+    require("PLAN_APPROVED" in lines and len(rows) == 1 and log, "Missing reservation")
+    fields = [v.strip() for v in rows[0].strip("|").split("|")]
+    branch = git("branch", "--show-current")
+    require(
+        fields[9:12] == [owner, "IN_PROGRESS", branch] and fields[13] == "—",
+        "Wrong author, state, branch or blocker",
+    )
+    entry = [v.strip() for v in log[-1].strip("|").split("|")]
+    require(
+        len(entry) == 9 and all(v not in {"", "—"} for v in entry), "Incomplete log"
+    )
+    require(
+        entry[2] == owner and entry[3].casefold() != owner.casefold(), "Review identity"
+    )
+    reservation = git("log", "-1", "--format=%H", base, "--", path)
+    require(
+        re.fullmatch(r"[a-f0-9]{40}", entry[1])
+        and entry[1] == git("rev-parse", reservation + "^"),
+        "Wrong prior SHA",
+    )
+    start, end = entry[5].split("/")
+    require(start.endswith("Z") and end.endswith("Z"), "UTC required")
+    require(
+        datetime.fromisoformat(start)
+        <= datetime.now(UTC)
+        < datetime.fromisoformat(end),
+        "Outside reservation window",
+    )
+    require(
+        git("rev-parse", central) == git("rev-parse", "HEAD") == base
+        and git("branch", "--show-current") == branch
+        and not git("status", "--porcelain", "--untracked-files=all"),
+        "Checkout changed during checks",
+    )
+    print(f"{ticket} {branch} {base} — verify resources and permissions separately")
 
 
 def registry() -> dict[str, list[str]]:
@@ -126,7 +186,11 @@ def registry() -> dict[str, list[str]]:
         )
         if state in {"IN_PROGRESS", "REVIEW", "VALIDATED"}:
             require(
-                branch.startswith("migration/" + key + "-") and branch not in branches,
+                (
+                    branch.startswith("migration/" + key + "-")
+                    or re.fullmatch(r"agent/[A-Za-z0-9][A-Za-z0-9_-]*", branch)
+                )
+                and branch not in branches,
                 f"{key} branch collision",
             )
             require(
@@ -143,6 +207,10 @@ def registry() -> dict[str, list[str]]:
         parents = [] if deps == "—" else deps.split(", ")
         require(len(parents) == len(set(parents)), f"{key} duplicate edge")
         rows[key] = (ticket, parents, state)
+    require(
+        sum(state == "IN_PROGRESS" for _, _, state in rows.values()) <= 1,
+        "Multiple tickets in progress",
+    )
     require(
         rows and {v[0] for v in rows.values()} == set((DOC / "tickets").rglob("*.md")),
         "Missing or unregistered tickets",
@@ -281,10 +349,15 @@ def coverage():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--session", nargs=3, metavar=("ID", "OWNER", "BASE"))
+    args = parser.parse_args()
     try:
         data = registry()
         graph(data)
         links(data)
         coverage()
-    except (ValueError, OSError, KeyError) as error:
+        if args.session:
+            check_session(*args.session)
+    except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as error:
         sys.exit(str(error))

@@ -1,13 +1,12 @@
 # Graphe exécutable et coordination
 
-Les arêtes exactes sont les dépendances obligatoires du [registre](TICKET_REGISTRY.md). Sens prérequis **vers** consommateur, toutes cumulatives et **intégrées** avant création de la branche consommatrice. Une conception ou preuve reste obligatoire même sans import de code. Les lots sont des portes d’intégration de capacités, pas une sérialisation des études de domaines indépendants. Le [plan](MIGRATION_PLAN.md) indique les décisions. L’état d’exécution et la disponibilité réelle ne se déduisent pas du rang.
+Les arêtes exactes sont les dépendances obligatoires du [registre](TICKET_REGISTRY.md). Sens prérequis **vers** consommateur, toutes cumulatives et **intégrées** avant la session du ticket consommateur. Une conception ou preuve reste obligatoire même sans import de code. Le graphe autorise plusieurs ordres. Le [protocole séquentiel](FIRST_WAVE.md) conserve un seul ticket en cours dans le checkout partagé. Le [plan](MIGRATION_PLAN.md) indique les décisions. L’état d’exécution et la disponibilité réelle ne se déduisent pas du rang.
 
 ```text
-main
-  └─ migration/python-to-native
-        ├─ migration/MIG-003-corpus       (après visa et réservation)
-        ├─ migration/MIG-005-contrats     (autre worktree)
-        └─ migration/MIG-009-comparateur  (après intégration des deux)
+Exemple dans /workspace, sous réserve des visas et des moyens
+  Session MIG-003 → remise au coordinateur
+  Session MIG-005 → remise au coordinateur
+  Session MIG-009 → seulement après revue et intégration des deux parents DONE
 ```
 
 ## Vagues au plus tôt
