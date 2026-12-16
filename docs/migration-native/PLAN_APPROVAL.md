@@ -27,3 +27,7 @@ La décision remplace les mentions historiques d’attente d’approbation du pl
 Le contrôle des réservations a utilisé cinq attributions fictives en mémoire, une par racine, sans création d’arbre. Les cinq ont passé les vérifications d’identité, de branche et de journal. Les 50 essais négatifs ont été rejetés, notamment en cas d’auto-revue, d’agent déjà occupé, de mauvais SHA, de prérequis inachevé ou d’absence de réservation. Les blocs Bash ont été vérifiés avec `bash -n`. Les tests ne réservent ni hôte ni port.
 
 Pour l’état courant, consulter le [registre](TICKET_REGISTRY.md). Les [commandes du coordinateur](FIRST_WAVE.md) et les [cinq prompts indépendants](FIRST_WAVE_PROMPTS.md) sont prêts pour une réservation nominative. Les rôles, hôtes et créneaux suggérés ne constituent pas une affectation.
+
+## Suivi du 16 décembre 2026
+
+Le [contrôle de continuité](CONTINUITE_GIT.md) confirme l’arbre et l’ascendance du SHA approuvé après raccordement local autorisé. La décision et les critères restent inchangés. La coordination se fait désormais sur le checkout unique de /workspace selon le [protocole séquentiel](FIRST_WAVE.md). Les deux liens hérités sont corrigés par `7aea01b61b98c2273e7675a856f244738a799ee9`. DOC exige le succès des deux contrôles. Aucune dérogation. Consulter le [registre](TICKET_REGISTRY.md) pour les états actuels.

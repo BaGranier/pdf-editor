@@ -4,6 +4,8 @@
 
 Commencer par le [rapport ARCH-003 et sa matrice de suivi](ARCH-003_PLAN_REMEDIATION.md), le [registre officiel](TICKET_REGISTRY.md) puis les [conditions par phase](MIGRATION_PLAN.md). Pour la première vague, suivre le [guide des sessions séquentielles](FIRST_WAVE.md) puis utiliser le [prompt individuel](FIRST_WAVE_PROMPTS.md) dans une nouvelle session sous `/workspace`. Aucun worktree par ticket. Consulter le [diagnostic de reprise de MIG-001](MIG-001_REPRISE.md) avant de planifier la suite. Les mentions d’attente dans les rapports historiques se rapportent à leur date de remise. Les §15 des fiches portent les corrections, l’effort, l’escalade et la revue. Les listes historiques des §4 ne remplacent pas le graphe révisé.
 
+**Coordination du 16 décembre** · [Continuité Git et transmission](CONTINUITE_GIT.md). Le SHA approuvé est de nouveau ancêtre de la branche centrale. MIG-001 est BLOCKED. [MIG-003 est préparé](FIRST_WAVE.md#préparation-de-mig-003-au-16-décembre-2026), sans réservation.
+
 ## Parcours de lecture
 
 1. Lire [mandat et relevé Git initial](ARCH-001_MISSION.md) et [AGENTS du programme](AGENTS.md). Cette lecture est obligatoire même pour une tâche qui ne touche que du code situé hors de ce dossier. Respecter [les instructions racine](../../AGENTS.md).

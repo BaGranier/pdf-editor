@@ -1,6 +1,6 @@
 # Prompts individuels de la première vague
 
-Chaque bloc se copie seul dans une session indépendante ouverte dans `/workspace`, une seule à la fois, sans créer de worktree. Le [coordinateur](FIRST_WAVE.md) communique séparément l’identité de l’agent, la branche exacte, la base complète, le relecteur, les ressources et la durée de réservation. Vérifier ces informations avant l’envoi. Les identifiants de modèle et d’effort sont à sélectionner dans le lanceur. Aucun de ces textes ne réserve un ticket.
+Chaque bloc se copie seul dans une session indépendante ouverte dans `/workspace`, une seule à la fois, sans créer de worktree. Le [coordinateur](FIRST_WAVE.md) communique séparément l’identité de l’agent, la branche exacte, la base complète et le [relevé Git](CONTINUITE_GIT.md) avec arbre, parents et blob du registre, le relecteur, les ressources et la durée de réservation. Vérifier ces informations avant l’envoi. Les identifiants de modèle et d’effort sont à sélectionner dans le lanceur. Aucun de ces textes ne réserve un ticket.
 
 ## MIG-001
 

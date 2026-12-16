@@ -4,7 +4,7 @@
 
 ## Ce que le rejeu établit
 
-La base commune est `a39a9681310ce610f82c8f454572e81ee39ce4fd`. Les objets d’origine absents au premier examen ont été reproduits exactement. Leurs SHA diffèrent des identifiants de la branche centrale. Arbres parents, arbres finaux et diffs binaires sont identiques pour chaque paire. Les SHA centraux retracent les travaux sans attester une validation.
+La base commune est `a39a9681310ce610f82c8f454572e81ee39ce4fd`. Le [contrôle Git](CONTINUITE_GIT.md) a reproduit exactement les objets d’origine absents au premier examen. Leurs SHA diffèrent des identifiants de la branche centrale. Arbres parents, arbres finaux et diffs binaires sont identiques pour chaque paire. Les SHA centraux retracent les travaux sans attester une validation.
 
 | Rôle | SHA communiqué | Commit présent dans ce clone |
 |---|---|---|

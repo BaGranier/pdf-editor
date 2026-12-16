@@ -4,7 +4,7 @@
 
 **Mode séquentiel du 16 décembre 2026.** Un seul checkout de travail, `/workspace`, et une session distincte par ticket. La préparation, l’exécution, la revue et l’intégration ont des responsables identifiés. Ne jamais ouvrir deux sessions d’écriture simultanées. Ne créer aucun worktree individuel. Les chemins d’ARCH-001 et les affectations d’exemple historiques ne sont pas des consignes de lancement.
 
-Les cinq racines sont **READY pour réservation** à l’enregistrement de la décision. Aucune n’est attribuée. Le coordinateur Codex tient le registre sur `migration/python-to-native`. Lui seul confirme le passage à IN_PROGRESS. Aucun agent ne réserve sa propre fiche. Les cinq études excluent les modifications applicatives.
+Les cinq racines étaient READY à l’enregistrement de la décision. Au 16 décembre, MIG-001 est **BLOCKED** et MIG-002 à MIG-005 restent READY, sans réservation. Vérifier le registre à chaque session. Le coordinateur Codex tient le registre sur `migration/python-to-native`. Lui seul confirme le passage à IN_PROGRESS. Aucun agent ne réserve sa propre fiche. Les cinq études excluent les modifications applicatives.
 
 ## 1. Choisir le ticket et les moyens
 
@@ -16,7 +16,16 @@ Les cinq racines sont **READY pour réservation** à l’enregistrement de la d�
 | [MIG-004](FIRST_WAVE_PROMPTS.md#mig-004) | Sol High | Reproduction H1–H4 sur les fixtures existantes | Navigateurs et desktop historique, profil et capture dédiés, tiers UI et confidentialité. Autre créneau ou autre hôte que 002 |
 | [MIG-005](FIRST_WAVE_PROMPTS.md#mig-005) | Astra 6.3 Extra High | Schéma et générations hors produit | Outils de génération TS et Rust, parsing Pydantic et revue croisée UI, shell, moteur et QA |
 
-**Sur le poste de coordination**, privilégier les volets documentaires de 001, le manifeste de 003 et le contrat de 005 une fois les auteurs et relecteurs désignés. Sélectionner un seul ticket selon les moyens de la session. L’absence de poste graphique ici empêche les campagnes desktop de 002 et 004. Les travaux web ou préparatoires seuls ne les valident pas. Si les moyens requis manquent à l’attribution ou pendant l’étude, consigner le périmètre bloqué et sa condition de reprise selon [AGENTS](AGENTS.md). Ne jamais valider sur une simple disponibilité théorique.
+**Sur le poste de coordination**, privilégier le manifeste de 003 et le contrat de 005 une fois les auteurs et relecteurs désignés. Sélectionner un seul ticket selon les moyens de la session. L’absence de poste graphique ici empêche les campagnes desktop de 002 et 004. Les travaux web ou préparatoires seuls ne les valident pas. Si les moyens requis manquent à l’attribution ou pendant l’étude, consigner le périmètre bloqué et sa condition de reprise selon [AGENTS](AGENTS.md). Ne jamais valider sur une simple disponibilité théorique.
+
+### Préparation de MIG-003 au 16 décembre 2026
+
+**READY sans réservation.** Aucun parent, aucun besoin d’attendre la levée de MIG-001 pour le corpus indépendant. Aucun droit du futur moteur présumé. [Fiche et §15](tickets/00-foundation/MIG-003-manifeste-du-corpus-et-oracles-synthetiques.md) · [prompt de la prochaine session](FIRST_WAVE_PROMPTS.md#mig-003).
+
+- Déjà vérifiés en coordination sur ce checkout, ascendance du plan, DOC, 34 empreintes et présence des chemins du §1. Aucun générateur lancé. Refaire les contrôles sur la base de réservation. La comparaison avec main, absente ici, reste à obtenir du dépôt de référence pour le contrôle de lot.
+- À confirmer avant attribution, auteur Sol High ou écart justifié, relecteur indépendant des oracles PDF, hôte, créneau UTC, branche de session, disponibilité et droits des générateurs, lecteur structurel indépendant et second rendu. Python, uv, Node et npm présents ici. qpdf, pdftoppm et mutool absents du PATH au relevé. Vérifier des outils adaptés et leurs versions, sans présumer une installation ni imposer un exécutable particulier.
+- Prévoir le verrou exclusif corpus, aucun port par défaut, caches et sorties ignorés par tentative, hors mesures MIG-002. Seules écritures suivies prévues pour l’auteur, sa fiche et experiments/migration-native/MIG-003/. Les fixtures, générateurs communs, le registre et l’application restent en lecture seule.
+- Pour la future session, conserver les exigences C1–C3 et A1, DOC, PY, GREF, témoins négatifs, générations indépendantes et escalade Astra 6.3 High du §15. Ne lancer le prompt qu’après le commit de réservation et la remise de sa base confirmée.
 
 ## 2. Contrôles et réservation par le coordinateur
 
@@ -39,7 +48,7 @@ sha256sum --quiet -c docs/migration-native/fixtures.sha256
 python -B scripts/check-doc-links.py
 ```
 
-Conserver le code 1 des [deux liens historiques](PLAN_APPROVAL.md) tant qu’ils subsistent. Toute nouvelle erreur impose l’arrêt. Appliquer le profil DOC avant validation, sans dérogation implicite.
+Les [deux liens historiques](PLAN_APPROVAL.md) sont corrigés. Exiger désormais zéro lien cassé et conserver tout code d’échec. Appliquer le profil DOC avant validation, sans dérogation implicite.
 
 1. Vérifier le SHA courant, la ligne READY unique, ses prérequis, les portes et les journaux. Examiner les autres réservations, y compris dans les clones distincts. Vérifier l’absence de ligne IN_PROGRESS et de travaux non remis. Écarter toute réservation périmée ou concurrente par réexamen explicite. Pour un ticket ayant déjà proposé BLOCKED au §16, traiter cette proposition avant une nouvelle attribution, même si sa ligne affiche encore READY.
 2. Confirmer l’auteur, le modèle et l’effort, un relecteur différent, les chemins, l’hôte, les outils, le profil, les ports et le créneau UTC. Vérifier les conflits décrits au §4. Si le SHA, la ligne ou une ressource a changé, suspendre et réexaminer.
@@ -48,7 +57,7 @@ Conserver le code 1 des [deux liens historiques](PLAN_APPROVAL.md) tant qu’ils
 
 ## 3. Ouvrir la session
 
-Ouvrir une nouvelle session dans `/workspace` sur la branche convenue. Lire les deux AGENTS.md et le [parcours de lecture](README.md), puis la fiche avec ses amendements et les journaux parents. Les trois valeurs ci-dessous viennent de l’attribution du coordinateur. Ne pas déduire BASE de HEAD. Aucun changement de branche automatique. En cas d’écart, préserver l’état, transmettre le constat et attendre une nouvelle confirmation.
+Ouvrir une nouvelle session dans `/workspace` sur la branche convenue. Appliquer la [réception du relevé Git](CONTINUITE_GIT.md) avant le contrôle ci-dessous. Lire les deux AGENTS.md et le [parcours de lecture](README.md), puis la fiche avec ses amendements et les journaux parents. Les trois valeurs ci-dessous viennent de l’attribution du coordinateur. Ne pas déduire BASE de HEAD. Aucun changement de branche automatique. En cas d’écart, préserver l’état, transmettre le constat et attendre une nouvelle confirmation.
 
 ```bash
 cd /workspace
@@ -94,7 +103,7 @@ Utiliser le [prompt du ticket](FIRST_WAVE_PROMPTS.md) avec l’attribution confi
 
 Pour le lanceur Codex, vérifier les identifiants réellement disponibles et l’effort dans l’interface ou via l’aide locale. Exemples pour un catalogue qui les expose, `gpt-6.2-sol` et `gpt-6.3-astra`, efforts `high` ou `xhigh`. Consulter la [référence des commandes](https://developers.openai.com/codex/cli/reference/) et des [réglages](https://developers.openai.com/codex/config-reference/). Ne pas substituer silencieusement un modèle, étendre les permissions ou confondre recommandation et identité réservée.
 
-L’auteur exécute les contrôles Git et les profils requis, sépare réalisation et rapport §16, puis transmet le relevé suivant au coordinateur. Les fichiers ignorés peuvent disparaître entre sessions. Conserver les commandes, les hashes et les preuves filtrées nécessaires à leur reconstruction dans le périmètre autorisé.
+Le coordinateur conserve le [relevé de transmission](CONTINUITE_GIT.md) à chaque changement de base. L’auteur exécute les contrôles Git et les profils requis, sépare réalisation et rapport §16, puis transmet le relevé suivant au coordinateur. Les fichiers ignorés peuvent disparaître entre sessions. Conserver les commandes, les hashes et les preuves filtrées nécessaires à leur reconstruction dans le périmètre autorisé.
 
 ```text
 Ticket, tentative, auteur, relecteur, branche et racine
