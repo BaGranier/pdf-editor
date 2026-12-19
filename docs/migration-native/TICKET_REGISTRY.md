@@ -17,7 +17,7 @@ READY indique qu’une réservation peut être instruite. Avant IN_PROGRESS, le 
 | [MIG-002](tickets/00-foundation/MIG-002-reference-desktop-et-budgets-reproductibles.md) Référence desktop et budgets reproductibles | 00 | P0 | L | critique | — | Sol | High | mesure desktop | — | READY | — | — | — |
 | [MIG-003](tickets/00-foundation/MIG-003-manifeste-du-corpus-et-oracles-synthetiques.md) Manifeste du corpus et oracles synthétiques | 00 | P0 | M | élevé | — | Sol | High | oracles PDF | Codex | DONE | agent/20261216T213020267043Z | 52a7a3c561bcd1d4a1d192b289b5b72d4b31b04a, cd143e638caf2c8ef5ba4852555cae3ee3af0713 | — |
 | [MIG-004](tickets/00-foundation/MIG-004-reproduction-historique-en-presentation-et-a-lexport.md) Reproduction historique en présentation et à l’export | 00 | P0 | L | élevé | — | Sol | High | QA de présentation | — | READY | — | — | — |
-| [MIG-005](tickets/00-foundation/MIG-005-schema-commun-et-regles-de-compatibilite.md) Schéma commun et règles de compatibilité | 00 | P0 | L | critique | — | Astra 6.3 | Extra High | contrat UI, shell, moteur et QA | Codex | VALIDATED | migration/MIG-005-schema-commun | — | — |
+| [MIG-005](tickets/00-foundation/MIG-005-schema-commun-et-regles-de-compatibilite.md) Schéma commun et règles de compatibilité | 00 | P0 | L | critique | — | Astra 6.3 | Extra High | contrat UI, shell, moteur et QA | Codex | DONE | migration/MIG-005-schema-commun | 350d0f3e1f44c7f05db53eaaa199c1c4421a63e1, 5bf1c3b2f41eb1b49d1435d6e7ccc1f1a130a1b0 | — |
 | [MIG-006](tickets/00-foundation/MIG-006-ouverture-composition-et-ecriture-mupdf-rs.md) Ouverture, composition et écriture MuPDF-rs | 00 | P0 | L | critique | MIG-001, MIG-003 | Astra 6.3 | Extra High | greffe PDF et ABI | — | BACKLOG | — | — | Prérequis non intégrés |
 | [MIG-007](tickets/00-foundation/MIG-007-mesure-ipc-et-decision-worker.md) Mesure IPC et décision worker | 00 | P0 | L | élevé | MIG-002, MIG-005, MIG-006 | Astra 6.3 | Extra High | IPC et sûreté du processus | — | BACKLOG | — | — | Prérequis non intégrés |
 | [MIG-008](tickets/00-foundation/MIG-008-qualification-ffi-secrets-et-objets-pdf.md) Qualification FFI, secrets et objets PDF | 00 | P0 | L | critique | MIG-006 | Astra 6.3 | Extra High | sécurité FFI | — | BACKLOG | — | — | Prérequis non intégrés |
@@ -106,6 +106,10 @@ La réalisation reste à intégrer sur `migration/python-to-native` après réce
 **MIG-005 · IN_PROGRESS → VALIDATED.** Le mainteneur du projet, relecteur indépendant désigné, donne son accord sur la réalisation `ad7b8610a039012ac8674cdb20fa80ce35b9bf8e` et le rapport `6c598d04ed666c5626053d71893f7de899669929`. [Verdict de revue](tickets/00-foundation/MIG-005-schema-commun-et-regles-de-compatibilite.md#17-revue-et-intégration)
 
 L’intégration des commits sur `migration/python-to-native` reste à autoriser et à contrôler. La référence `main` est absente dans ce clone. La comparaison pré-intégration reste due, et le report accordé pour MIG-003 ne couvre pas MIG-005. MIG-009 reste en attente des SHA intégrés de MIG-005.
+
+## Clôture de MIG-005 du 19 décembre 2026
+
+**MIG-005 · VALIDATED → DONE** après intégration locale autorisée et contrôles sur les commits intégrés. Rapport d’intégration `6d6bf1c647f546052159cd12ec4c956a41f9a006`. [SHA intégrés, vérifications et report de comparaison autorisé](tickets/00-foundation/MIG-005-schema-commun-et-regles-de-compatibilite.md#19-décembre-2026--intégration-locale).
 
 ## Journal des réservations
 
