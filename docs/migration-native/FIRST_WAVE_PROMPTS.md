@@ -1,4 +1,4 @@
-# Prompts individuels de la première vague
+# Prompts individuels de lancement
 
 Chaque bloc se copie seul dans une session indépendante ouverte dans `/workspace`, une seule à la fois, sans créer de worktree. Le [coordinateur](FIRST_WAVE.md) communique séparément l’identité de l’agent, la branche exacte, la base complète et le [relevé Git](CONTINUITE_GIT.md) avec arbre, parents et blob du registre, le relecteur, les ressources et la durée de réservation. Vérifier ces informations avant l’envoi. Les identifiants de modèle et d’effort sont à sélectionner dans le lanceur. Aucun de ces textes ne réserve un ticket.
 
@@ -65,4 +65,24 @@ Avant toute écriture, applique FIRST_WAVE.md §3, y compris check.py --session 
 Exécute DOC, parsing Pydantic et deux générations déterministes des types TypeScript et Rust hors produit. Teste les champs absents, invalides ou périmés, une réponse tronquée, un marqueur manquant et un reçu substitué. Organise la revue croisée frontend, shell, moteur et QA. N’ajoute ni modèle au produit ni dépendance majeure.
 Limite les modifications suivies à ta fiche dans docs/migration-native/tickets/00-foundation/ et à experiments/migration-native/MIG-005/. Utilise uniquement des données synthétiques, des caches et sorties ignorés propres à ce ticket et à cette tentative. Respecte les verrous de FIRST_WAVE.md et les conditions d’escalade du §15. Laisse intacts l’application, le registre, les ADR, les autres tickets et main.
 Consigne au §16 les critères C et A, commandes, codes, SHA, preuves filtrées, limites et écarts. Signale tout test manquant ou en échec, y compris DOC, sans dérogation implicite. Vérifie Git et sépare commits locaux de réalisation et rapport. Propose REVIEW ou BLOCKED au coordinateur. Transmets le relevé de fin de session du §5. Aucune auto-validation, intégration, publication ni push.
+```
+
+## MIG-009
+
+**Sol · High** · Revue indépendante du domaine « différentiel indépendant ». [Préparation et outillage](FIRST_WAVE.md#préparation-de-mig-009-au-19-décembre-2026)
+
+Message de lancement du mainteneur : **« Lance MIG-009. Je confirme être le relecteur indépendant. »**
+
+```text
+Traite MIG-009 dans le checkout unique /workspace. Comme coordinateur, vérifie le relevé de préparation dans FIRST_WAVE.md et la concordance de migration/python-to-native avec migration/MIG-009-comparateur-differentiel. Après le feu vert du mainteneur, confirme l’auteur réel, le relecteur indépendant, l’hôte, les outils, l’absence de réservation concurrente, les chemins et le créneau UTC. Réserve officiellement MIG-009 dans un commit dédié et transmets le SHA, l’arbre, les parents et le blob du registre. Le SHA de préparation ne vaut pas réservation. Après attribution, travaille sur la branche de session, sans créer de worktree.
+
+Lis AGENTS.md à la racine puis docs/migration-native/AGENTS.md, README.md, PLAN_APPROVAL.md, TEST_STRATEGY.md, la fiche MIG-009 avec le §15 et les §16 et §17 de MIG-003 et MIG-005. Vérifie que les deux commits intégrés de chaque parent DONE sont ancêtres de la base réservée et que le registre central et HEAD correspondent. Lance check.py --session MIG-009 avec les valeurs de réservation et exige le code 0 avant toute écriture d’exécution.
+
+Garde le corpus de MIG-003, ses empreintes, ses attentes et les schémas/exemples de MIG-005 en lecture seule. Utilise seulement des fichiers synthétiques. Le périmètre est le backend Python de référence et un adaptateur de test hors produit. Préserve MIG-001 BLOCKED et les restrictions du moteur candidat. Garde des outils, des temporaires et des sorties par tentative. Exploite le kit QA préparé en lecture seule ou reconstruis-le avec les versions et empreintes de FIRST_WAVE.md. N’utilise aucun port par défaut.
+
+Épingle le manifeste commun, les entrées, les plans logiques, les ressources et les résultats de référence. Joue le même manifeste dans des processus séparés contre Python et l’adaptateur de test. Conserve une représentation utilisable par la future CLI et par l’IPC. Observe ordre, texte et positions, objets, champs, liens, images, erreurs, événements et effets disque. Vérifie les octets source avant et après. Classe les divergences et garde les preuves brutes avant normalisation. Utilise des attentes absolues indépendantes de la référence et de l’adaptateur, QPDF pour la structure et Poppler pour le rendu. Le script historique validate-qa-pdf.py est un point de départ. Le verdict doit rester indépendant de MuPDF.
+
+Prouve C1–C3 et A1. Le cas directeur modifie /V en conservant /AP et des pixels identiques. Fais détecter le décalage d’un point, le témoin invisible, le mauvais refus, le lien disparu, les droits élargis, le glyphe voisin supprimé, la page déplacée, l’événement ancien et la confirmation disque indue sur des témoins synthétiques. Fais échouer aussi les mutations reproduites des deux côtés. Accepte un résultat équivalent après réordonnancement de la sérialisation. Justifie chaque normalisation et calibre les tolérances sur répétitions A/A puis mutations selon TEST_STRATEGY.md. Aucune actualisation automatique de la référence. Si les deux côtés donnent le même résultat erroné ou si un seuil masque une perte, applique l’escalade du §15.
+
+Exécute DOC, PY sur les oracles utilisés et les validations positives et négatives des jeux de données. Travaille uniquement dans experiments/migration-native/MIG-009/ et le §16 de la fiche du ticket. Consigne commandes, codes, nombres, SHA, preuves filtrées, limites et écarts. Sépare les commits de réalisation et de rapport, puis vérifie checkout et continuité Git. Propose REVIEW ou BLOCKED et indique au mainteneur le §16 à lire et le §17 où consigner son verdict. Aucune auto-validation, intégration, publication ni push.
 ```

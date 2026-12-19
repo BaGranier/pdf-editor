@@ -21,7 +21,7 @@ READY indique qu’une réservation peut être instruite. Avant IN_PROGRESS, le 
 | [MIG-006](tickets/00-foundation/MIG-006-ouverture-composition-et-ecriture-mupdf-rs.md) Ouverture, composition et écriture MuPDF-rs | 00 | P0 | L | critique | MIG-001, MIG-003 | Astra 6.3 | Extra High | greffe PDF et ABI | — | BACKLOG | — | — | Prérequis non intégrés |
 | [MIG-007](tickets/00-foundation/MIG-007-mesure-ipc-et-decision-worker.md) Mesure IPC et décision worker | 00 | P0 | L | élevé | MIG-002, MIG-005, MIG-006 | Astra 6.3 | Extra High | IPC et sûreté du processus | — | BACKLOG | — | — | Prérequis non intégrés |
 | [MIG-008](tickets/00-foundation/MIG-008-qualification-ffi-secrets-et-objets-pdf.md) Qualification FFI, secrets et objets PDF | 00 | P0 | L | critique | MIG-006 | Astra 6.3 | Extra High | sécurité FFI | — | BACKLOG | — | — | Prérequis non intégrés |
-| [MIG-009](tickets/00-foundation/MIG-009-comparateur-differentiel-et-reference-python.md) Comparateur différentiel et référence Python | 00 | P0 | L | critique | MIG-003, MIG-005 | Sol | High | différentiel indépendant | — | BACKLOG | — | — | Prérequis non intégrés |
+| [MIG-009](tickets/00-foundation/MIG-009-comparateur-differentiel-et-reference-python.md) Comparateur différentiel et référence Python | 00 | P0 | L | critique | MIG-003, MIG-005 | Sol | High | différentiel indépendant | — | READY | — | — | — |
 | [MIG-010](tickets/00-foundation/MIG-010-core-interne-et-adaptateur-borne.md) Core interne et adaptateur borné | 00 | P0 | L | critique | MIG-007, MIG-008, MIG-009, MIG-017, MIG-018, MIG-020 | Astra 6.3 | Extra High | architecture et FFI | — | BACKLOG | — | — | Prérequis non intégrés |
 | [MIG-011](tickets/00-foundation/MIG-011-facade-typescript-et-adaptateur-historique.md) Façade TypeScript et adaptateur historique | 00 | P0 | L | élevé | MIG-001, MIG-002, MIG-009 | Sol | High | compatibilité frontend et effets disque | — | BACKLOG | — | — | Prérequis non intégrés |
 | [MIG-012](tickets/00-foundation/MIG-012-supervision-ipc-et-selection-par-requete.md) Supervision, IPC et sélection par requête | 00 | P0 | L | critique | MIG-010, MIG-011 | Astra 6.3 | Extra High | supervision, IPC et ACL | — | BACKLOG | — | — | Prérequis non intégrés |
@@ -110,6 +110,12 @@ L’intégration des commits sur `migration/python-to-native` reste à autoriser
 ## Clôture de MIG-005 du 19 décembre 2026
 
 **MIG-005 · VALIDATED → DONE** après intégration locale autorisée et contrôles sur les commits intégrés. Rapport d’intégration `6d6bf1c647f546052159cd12ec4c956a41f9a006`. [SHA intégrés, vérifications et report de comparaison autorisé](tickets/00-foundation/MIG-005-schema-commun-et-regles-de-compatibilite.md#19-décembre-2026--intégration-locale).
+
+## Préparation de MIG-009 du 19 décembre 2026
+
+**MIG-009 · BACKLOG → READY.** Le coordinateur vérifie les quatre SHA intégrés des parents MIG-003 et MIG-005, le corpus, le contrat et les moyens du banc Python local. Le périmètre utilise la référence historique, les lecteurs QA indépendants et un adaptateur de test. Les droits des composants candidats restent soumis à MIG-001. [Prévol des dépendances et des ressources](FIRST_WAVE.md#préparation-de-mig-009-au-19-décembre-2026) · [Message de lancement](FIRST_WAVE_PROMPTS.md#mig-009)
+
+La préparation ne réserve ni agent ni créneau. La branche de session est préparée à partir de la tête centrale par le coordinateur. La réservation officielle, son SHA et le contrôle de session suivent le lancement par le mainteneur.
 
 ## Journal des réservations
 
