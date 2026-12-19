@@ -1,0 +1,96 @@
+%PDF-1.7
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Count 1 /Kids [4 0 R] >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 320 260] /Group << /S /Transparency /CS /DeviceRGB /I true /K false >> /Contents 5 0 R /Resources << /Font << /F1 3 0 R /Glyphs 6 0 R /Missing 13 0 R >> /ExtGState << /Alpha << /ca 0.35 >> >> >> >>
+endobj
+5 0 obj
+<<  /Length 420 >>
+stream
+BT /F1 14 Tf 24 230 Td (SYNTHETIC ARTICLE) Tj ET
+BT /F1 14 Tf 24 200 Td (Column one: data) Tj ET
+BT /F1 14 Tf 160 200 Td (Column two: result) Tj ET
+BT /Glyphs 22 Tf 78 130 Td <01> Tj  -16 0 Td <05> Tj ET
+BT /F1 14 Tf 160 145 Td (CJK and ligature) Tj ET
+BT /Glyphs 26 Tf 160 110 Td <020304> Tj ET
+BT /Missing 11 Tf 22 70 Td (Fallback witness) Tj ET
+0.2 w 24 217 m 296 217 l S q /Alpha gs 0 0.7 0.2 rg 159 88 100 8 re f Q
+
+endstream
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type3 /Name /QASyntheticSubset /FontBBox [0 0 600 720] /FontMatrix [0.001 0 0 0.001 0 0] /CharProcs << /alef 8 0 R /cjk 9 0 R /ligature 10 0 R /sum 11 0 R /bet 12 0 R >> /Encoding << /Type /Encoding /Differences [1 /alef /cjk /ligature /sum /bet] >> /FirstChar 1 /LastChar 5 /Widths [600 600 600 600 600] /ToUnicode 7 0 R /Resources << >> >>
+endobj
+7 0 obj
+<<  /Length 374 >>
+stream
+ /CIDInit /ProcSet findresource begin 12 dict begin begincmap
+/CIDSystemInfo << /Registry (QA) /Ordering (QA) /Supplement 0 >> def
+/CMapName /SyntheticUnicode def /CMapType 2 def
+1 begincodespacerange <01> <05> endcodespacerange
+5 beginbfchar <01> <05d0> <02> <4e2d> <03> <fb01> <04> <2211> <05> <05d1> endbfchar
+endcmap CMapName currentdict /CMap defineresource pop end end
+endstream
+endobj
+8 0 obj
+<<  /Length 99 >>
+stream
+600 0 0 0 600 720 d1 55 w 0 0 m 440 700 l 390 700 m 110 480 l 110 420 l 40 40 m 90 40 l 300 340 l S
+endstream
+endobj
+9 0 obj
+<<  /Length 65 >>
+stream
+600 0 0 0 600 720 d1 55 w 100 140 400 400 re 300 40 m 300 650 l S
+endstream
+endobj
+10 0 obj
+<<  /Length 122 >>
+stream
+600 0 0 0 600 720 d1 55 w 80 40 m 80 500 l 150 620 l 280 620 l 20 420 m 280 420 l 320 40 m 320 420 l 320 550 m 320 590 l S
+endstream
+endobj
+11 0 obj
+<<  /Length 73 >>
+stream
+600 0 0 0 600 720 d1 55 w 510 620 m 80 620 l 335 330 l 80 40 l 510 40 l S
+endstream
+endobj
+12 0 obj
+<<  /Length 82 >>
+stream
+600 0 0 0 600 720 d1 55 w 65 630 m 355 630 l 480 530 l 480 80 l 35 80 m 560 80 l S
+endstream
+endobj
+13 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /AbsentSyntheticQAFont >>
+endobj
+xref
+0 14
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000191 00000 n 
+0000000448 00000 n 
+0000000920 00000 n 
+0000001302 00000 n 
+0000001728 00000 n 
+0000001878 00000 n 
+0000001994 00000 n 
+0000002169 00000 n 
+0000002294 00000 n 
+0000002428 00000 n 
+trailer
+<< /Size 14 /Root 1 0 R  >>
+startxref
+2511
+%%EOF

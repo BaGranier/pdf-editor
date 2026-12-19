@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "coordinates": "PDF user space, points avant UserUnit, origine PDF, pages indexées à partir de 1",
+  "gref": [
+    {
+      "id": "original-a",
+      "occurrences": [
+        {"id": "A1.1", "source": "gref-a.pdf", "page": 1, "rotation_delta": 0, "annots": [], "image_group": "image-A"},
+        {"id": "A2.1", "source": "gref-a.pdf", "page": 2, "rotation_delta": 0, "direct_target": "A1.1", "self_target": "A2.1", "field_value": "ALPHA", "note": "note-A2", "image_group": "image-A"}
+      ],
+      "catalogue": "Conserver AcroForm, la hiérarchie et la liaison popup"
+    },
+    {
+      "id": "fusion-a2-b1-a2",
+      "occurrences": [
+        {"id": "A2.1", "source": "gref-a.pdf", "page": 2, "rotation_delta": 0, "direct_target": null, "self_target": "A2.1", "field_value": "ALPHA", "note": "note-A2", "image_group": "image-A"},
+        {"id": "B1.1", "source": "gref-b.pdf", "page": 1, "rotation_delta": 90, "direct_target": "B1.1", "self_target": "B1.1", "field_value": "BRAVO", "note": "note-B1", "image_group": "image-B"},
+        {"id": "A2.2", "source": "gref-a.pdf", "page": 2, "rotation_delta": 0, "direct_target": null, "self_target": "A2.2", "field_value": "ALPHA", "note": "note-A2", "image_group": "image-A"}
+      ],
+      "missing_target": "Refuser la navigation orpheline. L'effet historique exact sur l'annotation est à mesurer en MIG-006.",
+      "edit": {"occurrence": "A2.2", "new_value": "ALPHA-2", "other_value_unchanged": ["ALPHA", "BRAVO"]},
+      "graphics": "Deux identités de ressource image. L'image A est réutilisable. Groupe, alpha et CropBox persistent par occurrence.",
+      "catalogue": "Trois champs indépendants, parents et apparences propres à chaque occurrence. Les noms de sortie doivent résoudre la collision code."
+    },
+    {
+      "id": "extract-a2",
+      "occurrences": [
+        {"id": "A2.1", "source": "gref-a.pdf", "page": 2, "rotation_delta": 0, "direct_target": null, "self_target": "A2.1", "field_value": "ALPHA", "note": "note-A2", "image_group": "image-A"}
+      ],
+      "missing_target": "Refuser la navigation orpheline. L'effet historique exact sur l'annotation est à mesurer en MIG-006."
+    }
+  ],
+  "rights": [
+    {"id": "anonymous", "input": "restricted.pdf", "credential": "none", "open": "refuse", "replace": "refuse"},
+    {"id": "bad-credential", "input": "restricted.pdf", "credential": "invalid", "open": "refuse", "replace": "refuse"},
+    {"id": "user-credential", "input": "restricted.pdf", "credential": "synthetic-read", "open": "allow", "replace": "refuse", "extract": "refuse", "print": "low-resolution-only"},
+    {"id": "owner-credential", "input": "restricted.pdf", "credential": "synthetic-control", "open": "allow", "replace": "requires-destination-authorization"}
+  ],
+  "cancellation": [
+    {"id": "during-transfer", "events": ["accepted", "receiving", "cancelled"], "terminal": "cancelled", "publication": "preserve", "temporaries": 0},
+    {"id": "during-processing", "events": ["accepted", "receiving", "processing", "cancelled"], "terminal": "cancelled", "publication": "preserve", "temporaries": 0},
+    {"id": "before-commit", "events": ["accepted", "receiving", "processing", "staged", "cancelled"], "terminal": "cancelled", "publication": "preserve", "temporaries": 0},
+    {"id": "after-commit", "events": ["accepted", "receiving", "processing", "staged", "committed"], "terminal": "committed", "publication": "verified-replacement", "temporaries": 0}
+  ],
+  "redaction": {
+    "sources": ["exp-a.pdf", "exp-b.pdf"],
+    "source_occurrences": ["exp-a.1", "exp-b.1"],
+    "source_zone": [58, 46, 178, 135],
+    "carriers": ["glyph", "image", "inline-image", "ocr", "actual-text", "form-xobject", "annotation", "field", "xfa", "ocg", "attachment", "metadata", "previous-revision"],
+    "closed_structure_reference": "exp-clean.pdf",
+    "closed_structure_refusal": "exp-residual.pdf",
+    "invariant": "À réglages égaux, mêmes pixels sous et hors masque sur les deux variantes. Préserver les témoins voisins. Aucun résidu structurel ni révision antérieure. La page exp-clean représente un graphe fermé stylisé, sans prétention de correspondance avec le rendu des sources."
+  }
+}

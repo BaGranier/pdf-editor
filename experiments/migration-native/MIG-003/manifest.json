@@ -1,0 +1,1882 @@
+{
+  "version": 1,
+  "provenance": {
+    "origin": "Cas synthétiques du projet. Aucun apport documentaire extérieur.",
+    "project_license": "AGPL-3.0-only",
+    "fonts": {
+      "Base14": "Références PDF standard non incorporées. Substitution locale Liberation par Poppler.",
+      "NotoSans-Regular.ttf": "SIL OFL 1.1. Source et notice versionnées sous apps/web/public/fonts. Version 2.015.",
+      "QASyntheticSubset": "Cinq glyphes Type3 originaux dessinés dans generate.py, sous la licence du dépôt.",
+      "AbsentSyntheticQAFont": "Nom synthétique volontairement sans programme de fonte."
+    },
+    "source_sha256": {
+      "apps/web/public/fonts/NotoSans-Regular.ttf": "bfb7bb691513f12e734dc346c03a03f784912432d7e3fa8e56efcf906fe86b3d"
+    }
+  },
+  "tools": {
+    "Python": "3.12.16",
+    "zlib": "1.2.13",
+    "PyMuPDF": "1.26.3",
+    "pypdf": "6.14.2",
+    "QPDF": "11.3.0 (Debian 11.3.0-1+deb12u1)",
+    "Poppler": "22.12.0 (Debian 22.12.0-2+deb12u3)",
+    "Liberation": "Debian 1:1.07.4-11"
+  },
+  "recipes": {
+    "legacy-base": {
+      "file": "scripts/generate-qa-pdfs.py",
+      "seed": null,
+      "tools": [
+        "PyMuPDF",
+        "pypdf",
+        "Python",
+        "zlib"
+      ],
+      "source_inputs": [
+        "apps/web/public/fonts/NotoSans-Regular.ttf"
+      ]
+    },
+    "legacy-protection": {
+      "file": "scripts/generate-protection-ocr-fixtures.py",
+      "seed": null,
+      "tools": [
+        "PyMuPDF"
+      ],
+      "source_inputs": []
+    },
+    "legacy-redaction": {
+      "file": "scripts/generate-redaction-fixture.py",
+      "seed": null,
+      "tools": [
+        "PyMuPDF"
+      ],
+      "source_inputs": []
+    },
+    "small-raw": {
+      "file": "experiments/migration-native/MIG-003/generate.py",
+      "seed": null,
+      "tools": [
+        "Python",
+        "zlib"
+      ],
+      "source_inputs": []
+    },
+    "ocr-layer": {
+      "file": "experiments/migration-native/MIG-003/generate.py",
+      "seed": null,
+      "tools": [
+        "PyMuPDF"
+      ],
+      "source_inputs": [
+        "scripts/generate-qa-pdfs.py"
+      ]
+    },
+    "restricted": {
+      "file": "experiments/migration-native/MIG-003/generate.py",
+      "seed": null,
+      "tools": [
+        "PyMuPDF"
+      ],
+      "source_inputs": []
+    }
+  },
+  "cases": [
+    {
+      "name": "article.pdf",
+      "profile": "text",
+      "recipe": "small-raw",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              320,
+              260
+            ],
+            "text": [
+              "SYNTHETIC ARTICLE",
+              "Column one:",
+              "Column two:",
+              "中ﬁ∑",
+              "Fallback witness"
+            ],
+            "images": 0
+          }
+        ],
+        "unicode_scalars": [
+          "א",
+          "ב",
+          "中",
+          "ﬁ",
+          "∑"
+        ],
+        "font": "QASyntheticSubset",
+        "missing_font": "AbsentSyntheticQAFont"
+      },
+      "id": "article",
+      "reproduction": "byte-exact",
+      "path": "experiments/migration-native/MIG-003/fixtures/article.pdf",
+      "sha256": "39f1f124becc614992a3c07d7f391bd43c58f0f2b01550c403f25b3b79f24b2c"
+    },
+    {
+      "name": "conversion-docx-fidelity.pdf",
+      "profile": "conversion",
+      "recipe": "legacy-base",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              595,
+              842
+            ],
+            "text": [
+              "Engagement individuel",
+              "Page synthétique 1",
+              "Nom de l'étudiant"
+            ],
+            "images": 1
+          },
+          {
+            "media": [
+              0,
+              0,
+              595,
+              842
+            ],
+            "text": [
+              "Page synthétique 2",
+              "Rappel de la législation française"
+            ],
+            "images": 1
+          },
+          {
+            "media": [
+              0,
+              0,
+              595,
+              842
+            ],
+            "text": [
+              "Page synthétique 3",
+              "Sous-titre de continuité"
+            ],
+            "images": 1
+          }
+        ]
+      },
+      "id": "conversion-docx-fidelity",
+      "reproduction": "byte-exact",
+      "path": "apps/web/e2e/fixtures/conversion-docx-fidelity.pdf",
+      "sha256": "70112a9e30e723bad8ff67cbe1b0901b4a360039f23623d80b303913474aa56c"
+    },
+    {
+      "name": "conversion-images.pdf",
+      "profile": "conversion",
+      "recipe": "legacy-base",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              612,
+              792
+            ],
+            "text": [
+              "Document avec image intégrée"
+            ],
+            "images": 1
+          }
+        ]
+      },
+      "id": "conversion-images",
+      "reproduction": "byte-exact",
+      "path": "apps/web/e2e/fixtures/conversion-images.pdf",
+      "sha256": "bc341934c7831f33b8d12c5f3c5f93300e7f3e9f5ab7d3529bfd9e94bcab2a02"
+    },
+    {
+      "name": "conversion-landscape.pdf",
+      "profile": "conversion",
+      "recipe": "legacy-base",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              792,
+              612
+            ],
+            "text": [
+              "Landscape conversion witness"
+            ],
+            "images": 0
+          }
+        ]
+      },
+      "id": "conversion-landscape",
+      "reproduction": "byte-exact",
+      "path": "apps/web/e2e/fixtures/conversion-landscape.pdf",
+      "sha256": "71c47ef603a885c00e753d094de0307e5e2073f85c171329f021ae0a3d821093"
+    },
+    {
+      "name": "conversion-mixed.pdf",
+      "profile": "conversion",
+      "recipe": "legacy-base",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              612,
+              792
+            ],
+            "text": [
+              "DIGITAL MIXED WITNESS"
+            ],
+            "images": 0
+          },
+          {
+            "media": [
+              0,
+              0,
+              612,
+              792
+            ],
+            "text": [],
+            "images": 1
+          }
+        ]
+      },
+      "id": "conversion-mixed",
+      "reproduction": "byte-exact",
+      "path": "apps/web/e2e/fixtures/conversion-mixed.pdf",
+      "sha256": "51fb9dc27ae125135d97d41af9a938abf28a2fdecd1fe036ee6aea47c65b2f60"
+    },
+    {
+      "name": "conversion-scan-french.pdf",
+      "profile": "ocr",
+      "recipe": "legacy-base",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              612,
+              792
+            ],
+            "text": [],
+            "images": 1
+          }
+        ],
+        "ocr_witness": "Évaluation de la reconnaissance optique française."
+      },
+      "id": "conversion-scan-french",
+      "reproduction": "byte-exact",
+      "path": "apps/web/e2e/fixtures/conversion-scan-french.pdf",
+      "sha256": "f640ec8f1b820610627d997cef03c24e99f3210ba7b92f53bfe9af1243b9cb5d"
+    },
+    {
+      "name": "conversion-scan.pdf",
+      "profile": "ocr",
+      "recipe": "legacy-base",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              612,
+              792
+            ],
+            "text": [],
+            "images": 1
+          }
+        ],
+        "ocr_witness": "SCANNED OCR WITNESS"
+      },
+      "id": "conversion-scan",
+      "reproduction": "byte-exact",
+      "path": "apps/web/e2e/fixtures/conversion-scan.pdf",
+      "sha256": "82c2f3da760a8891b3d44672964f7cb2aeaf7bf9a9c62aa388f7b01e8cba0486"
+    },
+    {
+      "name": "conversion-simple-text.pdf",
+      "profile": "conversion",
+      "recipe": "legacy-base",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              612,
+              792
+            ],
+            "text": [
+              "Conversion locale PDF",
+              "été, élève, Noël"
+            ],
+            "images": 0
+          },
+          {
+            "media": [
+              0,
+              0,
+              612,
+              792
+            ],
+            "text": [
+              "English digital document - second page."
+            ],
+            "images": 0
+          }
+        ]
+      },
+      "id": "conversion-simple-text",
+      "reproduction": "byte-exact",
+      "path": "apps/web/e2e/fixtures/conversion-simple-text.pdf",
+      "sha256": "0ec687f98df40fea783ef096b5ff2db0548b93d7d43ed49101dc290deadf4792"
+    },
+    {
+      "name": "conversion-table.pdf",
+      "profile": "conversion",
+      "recipe": "legacy-base",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              612,
+              792
+            ],
+            "text": [
+              "Tableau simple",
+              "Produit",
+              "Quantité",
+              "Prix",
+              "Livre",
+              "24"
+            ],
+            "images": 0
+          }
+        ],
+        "layout": "3 colonnes, 3 lignes"
+      },
+      "id": "conversion-table",
+      "reproduction": "byte-exact",
+      "path": "apps/web/e2e/fixtures/conversion-table.pdf",
+      "sha256": "0918ecbeca12e311ef6728bbe8e47199f40d6180cff22dd4f8c4ab8c099cd4da"
+    },
+    {
+      "name": "conversion-two-columns.pdf",
+      "profile": "conversion",
+      "recipe": "legacy-base",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              612,
+              792
+            ],
+            "text": [
+              "Colonne gauche",
+              "Right column"
+            ],
+            "images": 0
+          }
+        ],
+        "layout": "ordre gauche puis droite"
+      },
+      "id": "conversion-two-columns",
+      "reproduction": "byte-exact",
+      "path": "apps/web/e2e/fixtures/conversion-two-columns.pdf",
+      "sha256": "7c6ab48637b495acaf24354fa12f63694916abeacd89d6a6b7f6aa9b5df44c53"
+    },
+    {
+      "name": "editor-image-oriented.jpg",
+      "profile": "image",
+      "recipe": "legacy-base",
+      "expected": {
+        "image": {
+          "dimensions": [
+            160,
+            80
+          ],
+          "orientation": 6
+        }
+      },
+      "id": "editor-image-jpg-oriented",
+      "reproduction": "byte-exact",
+      "path": "apps/web/e2e/fixtures/editor-image-oriented.jpg",
+      "sha256": "ecb77ea0ae68782800dfcc4369f7edbddd9cdaab8d828869f005739f6b26d1ce"
+    },
+    {
+      "name": "editor-image.jpg",
+      "profile": "image",
+      "recipe": "legacy-base",
+      "expected": {
+        "image": {
+          "dimensions": [
+            160,
+            80
+          ],
+          "orientation": null
+        }
+      },
+      "id": "editor-image-jpg",
+      "reproduction": "byte-exact",
+      "path": "apps/web/e2e/fixtures/editor-image.jpg",
+      "sha256": "3ab1bb460276116c6b080e60bf4be30dd3db85c1c41152f97cc3e0466dffa733"
+    },
+    {
+      "name": "editor-image.png",
+      "profile": "image",
+      "recipe": "legacy-base",
+      "expected": {
+        "image": {
+          "dimensions": [
+            160,
+            80
+          ],
+          "orientation": null,
+          "color_type": 2
+        }
+      },
+      "id": "editor-image-png",
+      "reproduction": "byte-exact",
+      "path": "apps/web/e2e/fixtures/editor-image.png",
+      "sha256": "3f60e55a858da547afc16d66fe50e3c33af3e39db2967ce293f1ef65c612015a"
+    },
+    {
+      "name": "editor-slides-20.pdf",
+      "profile": "navigation",
+      "recipe": "legacy-base",
+      "expected": {
+        "page_plan": "slides-20"
+      },
+      "id": "editor-slides-20",
+      "reproduction": "byte-exact",
+      "path": "apps/web/e2e/fixtures/editor-slides-20.pdf",
+      "sha256": "0d817ae5f69a59bd187a6f454f25befd33f0c3b8165d661293c2749f3957b298"
+    },
+    {
+      "name": "exp-a.pdf",
+      "profile": "redaction-source",
+      "recipe": "small-raw",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              240,
+              180
+            ],
+            "text": [
+              "PUBLIC LEFT",
+              "PUBLIC RIGHT",
+              "EXP GLYPH A",
+              "EXP OCR A"
+            ],
+            "images": 1,
+            "crop": [
+              4,
+              4,
+              236,
+              176
+            ],
+            "rotation": 90
+          }
+        ],
+        "variant": "A"
+      },
+      "id": "exp-a",
+      "reproduction": "byte-exact",
+      "path": "experiments/migration-native/MIG-003/fixtures/exp-a.pdf",
+      "sha256": "8cd8ec941ba6dd381dfec6279c2377f8633b2ff022deebe043fdff53c5f627d7"
+    },
+    {
+      "name": "exp-b.pdf",
+      "profile": "redaction-source",
+      "recipe": "small-raw",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              240,
+              180
+            ],
+            "text": [
+              "PUBLIC LEFT",
+              "PUBLIC RIGHT",
+              "EXP GLYPH B",
+              "EXP OCR B"
+            ],
+            "images": 1,
+            "crop": [
+              4,
+              4,
+              236,
+              176
+            ],
+            "rotation": 90
+          }
+        ],
+        "variant": "B"
+      },
+      "id": "exp-b",
+      "reproduction": "byte-exact",
+      "path": "experiments/migration-native/MIG-003/fixtures/exp-b.pdf",
+      "sha256": "7969fc142eaaa3f541de238d601258a3495eba2943da3acb3c8f9edb82003594"
+    },
+    {
+      "name": "exp-clean.pdf",
+      "profile": "redaction-closed",
+      "recipe": "small-raw",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              172,
+              232
+            ],
+            "text": [],
+            "images": 1
+          }
+        ],
+        "mask_image_columns": [
+          1,
+          2
+        ]
+      },
+      "id": "exp-clean",
+      "reproduction": "byte-exact",
+      "path": "experiments/migration-native/MIG-003/fixtures/exp-clean.pdf",
+      "sha256": "344d09ed6a49ca0c3addbcacbe218de35a37ef94b53e399581b51c12b12d72cf"
+    },
+    {
+      "name": "exp-residual.pdf",
+      "profile": "redaction-mutation",
+      "recipe": "small-raw",
+      "expected": {
+        "failure": "extra objects, including unreachable streams"
+      },
+      "id": "exp-residual",
+      "reproduction": "byte-exact",
+      "path": "experiments/migration-native/MIG-003/fixtures/exp-residual.pdf",
+      "sha256": "867b114f321ae975abf448f4fe4d8324f89d9f554e90036816ff8750d7f60807"
+    },
+    {
+      "name": "geometry.pdf",
+      "profile": "geometry",
+      "recipe": "small-raw",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              -40,
+              -25,
+              220,
+              165
+            ],
+            "crop": [
+              -12,
+              -5,
+              184,
+              149
+            ],
+            "rotation": 0,
+            "unit": 2,
+            "text": [
+              "GEOMETRY 4 OCCURRENCES"
+            ],
+            "images": 0
+          },
+          {
+            "media": [
+              -40,
+              -25,
+              220,
+              165
+            ],
+            "crop": [
+              -12,
+              -5,
+              184,
+              149
+            ],
+            "rotation": 90,
+            "unit": 2,
+            "text": [
+              "GEOMETRY 4 OCCURRENCES"
+            ],
+            "images": 0
+          },
+          {
+            "media": [
+              -40,
+              -25,
+              220,
+              165
+            ],
+            "crop": [
+              -12,
+              -5,
+              184,
+              149
+            ],
+            "rotation": 180,
+            "unit": 2,
+            "text": [
+              "GEOMETRY 4 OCCURRENCES"
+            ],
+            "images": 0
+          },
+          {
+            "media": [
+              -40,
+              -25,
+              220,
+              165
+            ],
+            "crop": [
+              -12,
+              -5,
+              184,
+              149
+            ],
+            "rotation": 270,
+            "unit": 2,
+            "text": [
+              "GEOMETRY 4 OCCURRENCES"
+            ],
+            "images": 0
+          }
+        ]
+      },
+      "id": "geometry",
+      "reproduction": "byte-exact",
+      "path": "experiments/migration-native/MIG-003/fixtures/geometry.pdf",
+      "sha256": "f57796e67987cb4d84554f93a9ffb5460aa3ee5d723d92b3c5de5764e1472a81"
+    },
+    {
+      "name": "gref-a.pdf",
+      "profile": "gref",
+      "recipe": "small-raw",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              240,
+              180
+            ],
+            "text": [
+              "GREF A1"
+            ],
+            "images": 1
+          },
+          {
+            "media": [
+              0,
+              0,
+              240,
+              180
+            ],
+            "text": [
+              "GREF A2"
+            ],
+            "images": 1,
+            "crop": [
+              12,
+              8,
+              225,
+              160
+            ]
+          }
+        ],
+        "annotated_page": 2,
+        "shares_with": 1,
+        "annots": [
+          "/Text",
+          "/Popup",
+          "/Link",
+          "/Widget",
+          "/Link"
+        ],
+        "note": [
+          "note-A2",
+          "QA",
+          "HIDDEN NOTE A2",
+          2,
+          [
+            190,
+            112,
+            210,
+            132
+          ]
+        ],
+        "widget": {
+          "name": "code",
+          "type": "/Tx",
+          "value": "ALPHA",
+          "flags": 2,
+          "rect": [
+            45,
+            20,
+            154,
+            42
+          ],
+          "annotation_flags": 4,
+          "appearance": "form",
+          "state": null,
+          "choices": [],
+          "inherited": true
+        },
+        "target": [
+          1,
+          "/XYZ",
+          40,
+          135,
+          null
+        ],
+        "pixels_sha256": "201e3ac87396ae8bb2e80dde280323f9a84577e2e4946d27fad381a5a976ddee"
+      },
+      "id": "gref-a",
+      "reproduction": "byte-exact",
+      "path": "experiments/migration-native/MIG-003/fixtures/gref-a.pdf",
+      "sha256": "b274eee0aaa2867a4246849ea1d9f39b87725f8de9c859bfe10e7df1dc8dbfed"
+    },
+    {
+      "name": "gref-b.pdf",
+      "profile": "gref",
+      "recipe": "small-raw",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              240,
+              180
+            ],
+            "text": [
+              "GREF B1"
+            ],
+            "images": 1,
+            "crop": [
+              12,
+              8,
+              225,
+              160
+            ]
+          }
+        ],
+        "annotated_page": 1,
+        "shares_with": null,
+        "annots": [
+          "/Text",
+          "/Popup",
+          "/Link",
+          "/Widget",
+          "/Link"
+        ],
+        "note": [
+          "note-B1",
+          "QA",
+          "HIDDEN NOTE B1",
+          2,
+          [
+            190,
+            112,
+            210,
+            132
+          ]
+        ],
+        "widget": {
+          "name": "code",
+          "type": "/Tx",
+          "value": "BRAVO",
+          "flags": 2,
+          "rect": [
+            45,
+            20,
+            154,
+            42
+          ],
+          "annotation_flags": 4,
+          "appearance": "form",
+          "state": null,
+          "choices": [],
+          "inherited": true
+        },
+        "target": [
+          1,
+          "/XYZ",
+          40,
+          135,
+          null
+        ],
+        "pixels_sha256": "050e3e562fd6b0036b4624fbd801cab1ef9c74e5dc2a5b94824399d1a5d70918"
+      },
+      "id": "gref-b",
+      "reproduction": "byte-exact",
+      "path": "experiments/migration-native/MIG-003/fixtures/gref-b.pdf",
+      "sha256": "665aebaa77001cacc5863c3417945b5d7d735b8ce44ddb6e83a7309bf15d7ed9"
+    },
+    {
+      "name": "gref-missing-note.pdf",
+      "profile": "gref-mutation",
+      "recipe": "small-raw",
+      "expected": {
+        "baseline": "gref-a.pdf",
+        "failure": "annotation inventory"
+      },
+      "id": "gref-missing-note",
+      "reproduction": "byte-exact",
+      "path": "experiments/migration-native/MIG-003/fixtures/gref-missing-note.pdf",
+      "sha256": "ade4661b1a62b89dc3a48d194297d4a1178bae2cd05c1f84f15f9ddbe93d9325"
+    },
+    {
+      "name": "gref-truncated.pdf",
+      "profile": "refusal",
+      "recipe": "small-raw",
+      "expected": {
+        "refusal": "structure",
+        "qpdf_exit": 2
+      },
+      "id": "gref-truncated",
+      "reproduction": "byte-exact",
+      "path": "experiments/migration-native/MIG-003/fixtures/gref-truncated.pdf",
+      "sha256": "0ac37f880c53080c503579e7799db2d17e32206be1da28e99484eec657e67039"
+    },
+    {
+      "name": "gref-wrong-parent.pdf",
+      "profile": "gref-mutation",
+      "recipe": "small-raw",
+      "expected": {
+        "baseline": "gref-a.pdf",
+        "failure": "widget parent outside AcroForm"
+      },
+      "id": "gref-wrong-parent",
+      "reproduction": "byte-exact",
+      "path": "experiments/migration-native/MIG-003/fixtures/gref-wrong-parent.pdf",
+      "sha256": "7fa6a8b1e42d90ee2238cb6839c8f9c017059afe2e3e8390cca5fb1058b4627a"
+    },
+    {
+      "name": "gref-wrong-target.pdf",
+      "profile": "gref-mutation",
+      "recipe": "small-raw",
+      "expected": {
+        "baseline": "gref-a.pdf",
+        "failure": "link target"
+      },
+      "id": "gref-wrong-target",
+      "reproduction": "byte-exact",
+      "path": "experiments/migration-native/MIG-003/fixtures/gref-wrong-target.pdf",
+      "sha256": "e933e672876cd6556e928918c1c6b29b273bc56ddc02b31add7490234f04ea53"
+    },
+    {
+      "name": "ocr-layer.pdf",
+      "profile": "ocr",
+      "recipe": "ocr-layer",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              612,
+              792
+            ],
+            "text": [
+              "SYNTHETIC SCAN TEXT"
+            ],
+            "images": 1
+          }
+        ],
+        "invisible_text": true
+      },
+      "id": "ocr-layer",
+      "reproduction": "byte-exact",
+      "path": "experiments/migration-native/MIG-003/fixtures/ocr-layer.pdf",
+      "sha256": "0a1832ae7867f03c2c818920c8f29f4d30dad9430b47320cda5904dc78699f86"
+    },
+    {
+      "name": "ocr-oriented-0.pdf",
+      "profile": "ocr",
+      "recipe": "legacy-protection",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              500,
+              650
+            ],
+            "text": [],
+            "images": 1
+          }
+        ],
+        "raster_rotation": 0,
+        "ocr_witness": [
+          "ORIENTATION WITNESS PAGE 1"
+        ]
+      },
+      "reproduction": "semantic-file-id",
+      "id": "ocr-oriented-0",
+      "path": "apps/web/e2e/fixtures/ocr-oriented-0.pdf",
+      "sha256": "19196bc81355d9735e99e23b030a45a9f319ba6f58999232ba476860d6914c86"
+    },
+    {
+      "name": "ocr-oriented-180.pdf",
+      "profile": "ocr",
+      "recipe": "legacy-protection",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              500,
+              650
+            ],
+            "text": [],
+            "images": 1
+          }
+        ],
+        "raster_rotation": 180,
+        "ocr_witness": [
+          "ORIENTATION WITNESS PAGE 1"
+        ]
+      },
+      "reproduction": "semantic-file-id",
+      "id": "ocr-oriented-180",
+      "path": "apps/web/e2e/fixtures/ocr-oriented-180.pdf",
+      "sha256": "3167576550fa4de687ca3b5d466927115e4d997d0bbe991286147d3e2add7032"
+    },
+    {
+      "name": "ocr-oriented-270.pdf",
+      "profile": "ocr",
+      "recipe": "legacy-protection",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              650,
+              500
+            ],
+            "text": [],
+            "images": 1
+          }
+        ],
+        "raster_rotation": 270,
+        "ocr_witness": [
+          "ORIENTATION WITNESS PAGE 1"
+        ]
+      },
+      "reproduction": "semantic-file-id",
+      "id": "ocr-oriented-270",
+      "path": "apps/web/e2e/fixtures/ocr-oriented-270.pdf",
+      "sha256": "45c8d0d07e34104cb92bc71843b68399d1e9cc6376ad1ae32b49405aa95cab8b"
+    },
+    {
+      "name": "ocr-oriented-90.pdf",
+      "profile": "ocr",
+      "recipe": "legacy-protection",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              650,
+              500
+            ],
+            "text": [],
+            "images": 1
+          }
+        ],
+        "raster_rotation": 90,
+        "ocr_witness": [
+          "ORIENTATION WITNESS PAGE 1"
+        ]
+      },
+      "reproduction": "semantic-file-id",
+      "id": "ocr-oriented-90",
+      "path": "apps/web/e2e/fixtures/ocr-oriented-90.pdf",
+      "sha256": "19352212310379cd422dc58e8f1f750d5881ad094d40bfd4349344fd6ec2270c"
+    },
+    {
+      "name": "ocr-oriented-contrast.pdf",
+      "profile": "ocr",
+      "recipe": "legacy-protection",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              500,
+              650
+            ],
+            "text": [],
+            "images": 1
+          }
+        ],
+        "raster_rotation": 0,
+        "ocr_witness": [
+          "ORIENTATION WITNESS PAGE 1"
+        ]
+      },
+      "reproduction": "semantic-file-id",
+      "id": "ocr-oriented-contrast",
+      "path": "apps/web/e2e/fixtures/ocr-oriented-contrast.pdf",
+      "sha256": "70be62bbd739c15312c592659f88da91616fa4ac30b3e1e8fbf3dbe1b335d7de"
+    },
+    {
+      "name": "ocr-oriented-multipage.pdf",
+      "profile": "ocr",
+      "recipe": "legacy-protection",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              500,
+              650
+            ],
+            "text": [],
+            "images": 1
+          },
+          {
+            "media": [
+              0,
+              0,
+              500,
+              650
+            ],
+            "text": [],
+            "images": 1
+          },
+          {
+            "media": [
+              0,
+              0,
+              500,
+              650
+            ],
+            "text": [],
+            "images": 1
+          }
+        ],
+        "raster_rotation": 0,
+        "ocr_witness": [
+          "ORIENTATION WITNESS PAGE 1",
+          "ORIENTATION WITNESS PAGE 2",
+          "ORIENTATION WITNESS PAGE 3"
+        ]
+      },
+      "reproduction": "semantic-file-id",
+      "id": "ocr-oriented-multipage",
+      "path": "apps/web/e2e/fixtures/ocr-oriented-multipage.pdf",
+      "sha256": "75c2b1886bc14da6f98506fe91a0c6928884bb9b0fe5e02551e9a640fe71a290"
+    },
+    {
+      "name": "ocr-oriented-skew-negative.pdf",
+      "profile": "ocr",
+      "recipe": "legacy-protection",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              500,
+              650
+            ],
+            "text": [],
+            "images": 1
+          }
+        ],
+        "raster_rotation": -3,
+        "ocr_witness": [
+          "ORIENTATION WITNESS PAGE 1"
+        ]
+      },
+      "reproduction": "semantic-file-id",
+      "id": "ocr-oriented-skew-negative",
+      "path": "apps/web/e2e/fixtures/ocr-oriented-skew-negative.pdf",
+      "sha256": "9701ae292feea30e498ab8df7b767547b3371a4bdfeb131926d047fbc505901c"
+    },
+    {
+      "name": "ocr-oriented-skew-positive.pdf",
+      "profile": "ocr",
+      "recipe": "legacy-protection",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              500,
+              650
+            ],
+            "text": [],
+            "images": 1
+          }
+        ],
+        "raster_rotation": 3,
+        "ocr_witness": [
+          "ORIENTATION WITNESS PAGE 1"
+        ]
+      },
+      "reproduction": "semantic-file-id",
+      "id": "ocr-oriented-skew-positive",
+      "path": "apps/web/e2e/fixtures/ocr-oriented-skew-positive.pdf",
+      "sha256": "70631de38b1e7307767ca7001237ac19b5020d4eb3e8a38fd4fcf9b9fd6510a1"
+    },
+    {
+      "name": "password-protected.pdf",
+      "profile": "rights",
+      "recipe": "legacy-protection",
+      "expected": {
+        "credentials": "legacy-open",
+        "expected_text": "PROTECTED PDF WITNESS",
+        "dimensions": [
+          500,
+          650
+        ]
+      },
+      "reproduction": "semantic-encryption",
+      "id": "password-protected",
+      "path": "apps/web/e2e/fixtures/password-protected.pdf",
+      "sha256": "954a3ec376d241c7132c3549ba93e7f49cc6c97f4c4410b937833d4b8f978bfb"
+    },
+    {
+      "name": "pdf-acroform.pdf",
+      "profile": "gref",
+      "recipe": "legacy-base",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              612,
+              792
+            ],
+            "text": [
+              "Formulaire QA"
+            ],
+            "images": 0
+          }
+        ],
+        "widgets": [
+          {
+            "name": "person.name",
+            "type": "/Tx",
+            "value": "Jean Dupont",
+            "flags": 2,
+            "rect": [
+              50,
+              666,
+              280,
+              692
+            ],
+            "annotation_flags": 4,
+            "appearance": "form",
+            "state": null,
+            "choices": [],
+            "inherited": false
+          },
+          {
+            "name": "person.notes",
+            "type": "/Tx",
+            "value": "Note initiale",
+            "flags": 4096,
+            "rect": [
+              50,
+              577,
+              280,
+              642
+            ],
+            "annotation_flags": 4,
+            "appearance": "form",
+            "state": null,
+            "choices": [],
+            "inherited": false
+          },
+          {
+            "name": "document.reference",
+            "type": "/Tx",
+            "value": "READONLY",
+            "flags": 1,
+            "rect": [
+              320,
+              666,
+              560,
+              692
+            ],
+            "annotation_flags": 4,
+            "appearance": "form",
+            "state": null,
+            "choices": [],
+            "inherited": false
+          },
+          {
+            "name": "options.newsletter",
+            "type": "/Btn",
+            "value": "/Yes",
+            "flags": 0,
+            "rect": [
+              50,
+              524,
+              68,
+              542
+            ],
+            "annotation_flags": 4,
+            "appearance": [
+              "/Off",
+              "/Yes"
+            ],
+            "state": "/Yes",
+            "choices": [],
+            "inherited": false
+          },
+          {
+            "name": "person.country",
+            "type": "/Ch",
+            "value": "France",
+            "flags": 131072,
+            "rect": [
+              50,
+              436,
+              280,
+              462
+            ],
+            "annotation_flags": 4,
+            "appearance": "form",
+            "state": null,
+            "choices": [
+              "France",
+              "Belgique",
+              "Suisse"
+            ],
+            "inherited": false
+          },
+          {
+            "name": "person.interests",
+            "type": "/Ch",
+            "value": "PDF",
+            "flags": 0,
+            "rect": [
+              320,
+              402,
+              560,
+              462
+            ],
+            "annotation_flags": 4,
+            "appearance": "form",
+            "state": null,
+            "choices": [
+              "PDF",
+              "OCR",
+              "Desktop"
+            ],
+            "inherited": false
+          }
+        ]
+      },
+      "id": "pdf-acroform",
+      "reproduction": "byte-exact",
+      "path": "apps/web/e2e/fixtures/pdf-acroform.pdf",
+      "sha256": "068acafc0f70b2a86f104ba38b1f2932f88e8f1bd95282aded9549bbc79a4de7"
+    },
+    {
+      "name": "pdf-corrupted.pdf",
+      "profile": "refusal",
+      "recipe": "legacy-base",
+      "expected": {
+        "refusal": "structure",
+        "qpdf_exit": 2
+      },
+      "id": "pdf-corrupted",
+      "reproduction": "byte-exact",
+      "path": "apps/web/e2e/fixtures/pdf-corrupted.pdf",
+      "sha256": "5959ab071dd8f2b0ab234068575f41efa0c7a249a34ebedeeedef96beeb163a8"
+    },
+    {
+      "name": "pdf-landscape-portrait.pdf",
+      "profile": "geometry",
+      "recipe": "legacy-base",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              320,
+              520
+            ],
+            "text": [],
+            "images": 0
+          },
+          {
+            "media": [
+              0,
+              0,
+              720,
+              360
+            ],
+            "text": [],
+            "images": 0
+          },
+          {
+            "media": [
+              0,
+              0,
+              360,
+              600
+            ],
+            "text": [],
+            "images": 0
+          },
+          {
+            "media": [
+              0,
+              0,
+              800,
+              400
+            ],
+            "text": [],
+            "images": 0
+          }
+        ]
+      },
+      "id": "pdf-landscape-portrait",
+      "reproduction": "byte-exact",
+      "path": "apps/web/e2e/fixtures/pdf-landscape-portrait.pdf",
+      "sha256": "df050f9685494b0e1519005cb47fb6968252c38f4afa30398e3fd84bcbb2e562"
+    },
+    {
+      "name": "pdf-links-layout.pdf",
+      "profile": "gref",
+      "recipe": "legacy-base",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              350,
+              540
+            ],
+            "text": [
+              "Section 1"
+            ],
+            "images": 0
+          },
+          {
+            "media": [
+              0,
+              0,
+              340,
+              715
+            ],
+            "text": [
+              "Section 2"
+            ],
+            "images": 0
+          },
+          {
+            "media": [
+              0,
+              0,
+              360,
+              510
+            ],
+            "text": [
+              "Section 3"
+            ],
+            "images": 0
+          },
+          {
+            "media": [
+              0,
+              0,
+              400,
+              620
+            ],
+            "text": [
+              "Section 4"
+            ],
+            "images": 0
+          },
+          {
+            "media": [
+              0,
+              0,
+              465,
+              340
+            ],
+            "text": [
+              "Section 5"
+            ],
+            "images": 0
+          },
+          {
+            "media": [
+              0,
+              0,
+              330,
+              520
+            ],
+            "text": [
+              "Section 6"
+            ],
+            "images": 0
+          },
+          {
+            "media": [
+              0,
+              0,
+              350,
+              570
+            ],
+            "text": [
+              "Section 7"
+            ],
+            "images": 0
+          },
+          {
+            "media": [
+              0,
+              0,
+              380,
+              510
+            ],
+            "text": [
+              "Section 8"
+            ],
+            "images": 0
+          }
+        ],
+        "links": [
+          {
+            "kind": "/URI",
+            "key": "/URI",
+            "target": "https://example.invalid/pdf-test",
+            "route": "allow-uri",
+            "rect": [
+              32,
+              461,
+              214,
+              480
+            ]
+          },
+          {
+            "kind": "/GoTo",
+            "key": "/D",
+            "target": [
+              2,
+              "/FitH",
+              375
+            ],
+            "route": "allow-internal",
+            "rect": [
+              32,
+              436,
+              214,
+              455
+            ]
+          },
+          {
+            "kind": "/GoTo",
+            "key": "/D",
+            "target": [
+              4,
+              "/Fit"
+            ],
+            "route": "allow-internal",
+            "rect": [
+              32,
+              411,
+              214,
+              430
+            ]
+          },
+          {
+            "kind": "/Launch",
+            "key": "/F",
+            "target": "https://example.invalid/launch",
+            "route": "deny-action",
+            "rect": [
+              32,
+              386,
+              214,
+              405
+            ]
+          },
+          {
+            "kind": "/JavaScript",
+            "key": "/JS",
+            "target": "app.launchURL('https://example.invalid/script');",
+            "route": "deny-action",
+            "rect": [
+              32,
+              361,
+              214,
+              380
+            ]
+          },
+          {
+            "kind": "/URI",
+            "key": "/URI",
+            "target": "javascript:alert(1)",
+            "route": "deny-scheme",
+            "rect": [
+              32,
+              336,
+              214,
+              355
+            ]
+          }
+        ]
+      },
+      "id": "pdf-links-layout",
+      "reproduction": "byte-exact",
+      "path": "apps/web/e2e/fixtures/pdf-links-layout.pdf",
+      "sha256": "b4b829d26101f3ff3721657e3fdbf93e30090b96fc0eff0c5742880591642f6a"
+    },
+    {
+      "name": "pdf-long.pdf",
+      "profile": "navigation",
+      "recipe": "legacy-base",
+      "expected": {
+        "page_plan": "long-30"
+      },
+      "id": "pdf-long",
+      "reproduction": "byte-exact",
+      "path": "apps/web/e2e/fixtures/pdf-long.pdf",
+      "sha256": "5adb27e21928bcece7062ec721696e6adac340ec3cdb1c1c347c3d53e3a0d89c"
+    },
+    {
+      "name": "pdf-multipage-250.pdf",
+      "profile": "navigation",
+      "recipe": "legacy-base",
+      "expected": {
+        "page_plan": "pages-250"
+      },
+      "id": "pdf-multipage-250",
+      "reproduction": "byte-exact",
+      "path": "apps/web/e2e/fixtures/pdf-multipage-250.pdf",
+      "sha256": "3be71e028933bac88842755eb73affcf3026a5b3a84c1e2fb01166cf9bf27254"
+    },
+    {
+      "name": "pdf-native-text.pdf",
+      "profile": "text",
+      "recipe": "legacy-base",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              612,
+              792
+            ],
+            "text": [
+              "Montant total : 1 250 €",
+              "EDIT-TEXT-NATIVE-001"
+            ],
+            "images": 0
+          }
+        ],
+        "font": "NotoSans-Regular.ttf"
+      },
+      "id": "pdf-native-text",
+      "reproduction": "byte-exact",
+      "path": "apps/web/e2e/fixtures/pdf-native-text.pdf",
+      "sha256": "08d7caa794ec8af360ec96f2ce0a9c8cdb99b49c100a671985e3c88542b7a90a"
+    },
+    {
+      "name": "pdf-render-sharpness.pdf",
+      "profile": "graphics",
+      "recipe": "legacy-base",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              600,
+              800
+            ],
+            "text": [
+              "DESKTOP-005: text and fine lines",
+              "Dense vector text row 16"
+            ],
+            "images": 0
+          }
+        ],
+        "strokes": [
+          0.25,
+          0.5,
+          0.75,
+          1
+        ]
+      },
+      "id": "pdf-render-sharpness",
+      "reproduction": "byte-exact",
+      "path": "apps/web/e2e/fixtures/pdf-render-sharpness.pdf",
+      "sha256": "1c5e0c7ae28b179f019556488fc8dd2ef89cd73e7348c939bfc2f304fd7741d6"
+    },
+    {
+      "name": "pdf-small-1-page.pdf",
+      "profile": "navigation",
+      "recipe": "legacy-base",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              320,
+              460
+            ],
+            "text": [],
+            "images": 0
+          }
+        ]
+      },
+      "id": "pdf-small-1-page",
+      "reproduction": "byte-exact",
+      "path": "apps/web/e2e/fixtures/pdf-small-1-page.pdf",
+      "sha256": "b9762bfdff86d61b6c7ae0810c468fb94b5c54ae969d657577ea18bc17a8efc8"
+    },
+    {
+      "name": "pdf-small-5-pages.pdf",
+      "profile": "navigation",
+      "recipe": "legacy-base",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              300,
+              500
+            ],
+            "text": [],
+            "images": 0
+          },
+          {
+            "media": [
+              0,
+              0,
+              325,
+              500
+            ],
+            "text": [],
+            "images": 0
+          },
+          {
+            "media": [
+              0,
+              0,
+              350,
+              500
+            ],
+            "text": [],
+            "images": 0
+          },
+          {
+            "media": [
+              0,
+              0,
+              375,
+              500
+            ],
+            "text": [],
+            "images": 0
+          },
+          {
+            "media": [
+              0,
+              0,
+              400,
+              500
+            ],
+            "text": [],
+            "images": 0
+          }
+        ]
+      },
+      "id": "pdf-small-5-pages",
+      "reproduction": "byte-exact",
+      "path": "apps/web/e2e/fixtures/pdf-small-5-pages.pdf",
+      "sha256": "1f0586412d70ee49903ca31cc018ee6248920f92639d54eaa50663660316fecf"
+    },
+    {
+      "name": "pdf-text-position.pdf",
+      "profile": "geometry",
+      "recipe": "legacy-base",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              612,
+              792
+            ],
+            "text": [],
+            "images": 0
+          }
+        ]
+      },
+      "id": "pdf-text-position",
+      "reproduction": "byte-exact",
+      "path": "apps/web/e2e/fixtures/pdf-text-position.pdf",
+      "sha256": "cbb2714365b3230b581eed73bdee3f9610f5dc5cd1e3af4fac4e1402bba399a0"
+    },
+    {
+      "name": "redaction-stamps.pdf",
+      "profile": "redaction",
+      "recipe": "legacy-redaction",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              400,
+              400
+            ],
+            "text": [
+              "SECRET_TEST_12345",
+              "PUBLIC_NEIGHBOR_PAGE_1"
+            ],
+            "images": 0
+          },
+          {
+            "media": [
+              0,
+              0,
+              400,
+              400
+            ],
+            "text": [
+              "SECRET_TEST_12345",
+              "PUBLIC_NEIGHBOR_PAGE_2"
+            ],
+            "images": 0
+          }
+        ]
+      },
+      "id": "redaction-stamps",
+      "reproduction": "byte-exact",
+      "path": "apps/web/e2e/fixtures/redaction-stamps.pdf",
+      "sha256": "810c36f772cf62884fe8405c86309feef18597514224b313ac4204f1ee14bb17"
+    },
+    {
+      "name": "restricted.pdf",
+      "profile": "rights",
+      "recipe": "restricted",
+      "expected": {
+        "credentials": "restricted",
+        "expected_text": "RESTRICTED WITNESS",
+        "dimensions": [
+          240,
+          180
+        ]
+      },
+      "reproduction": "semantic-encryption",
+      "id": "restricted",
+      "path": null,
+      "sha256": null
+    },
+    {
+      "name": "signature-placeholder.pdf",
+      "profile": "signature",
+      "recipe": "small-raw",
+      "expected": {
+        "pages": [
+          {
+            "media": [
+              0,
+              0,
+              240,
+              180
+            ],
+            "text": [
+              "TEST SIGNATURE PLACEHOLDER"
+            ],
+            "images": 0
+          }
+        ],
+        "signature": "invalid"
+      },
+      "id": "signature-placeholder",
+      "reproduction": "byte-exact",
+      "path": "experiments/migration-native/MIG-003/fixtures/signature-placeholder.pdf",
+      "sha256": "bfe82f00009fa689905519f284a496ddd2c757dbec7603699ea2f655430b148c"
+    }
+  ],
+  "ignored_cases": [
+    {
+      "id": "volume-51m",
+      "name": "pdf-large.pdf",
+      "pages": 250,
+      "attachment_bytes": 53477376,
+      "recipe": "legacy-base"
+    },
+    {
+      "id": "expansion-16m",
+      "name": "expansion-16m.pdf",
+      "pages": 1,
+      "attachment_bytes": 16777216,
+      "recipe": "small-raw"
+    },
+    {
+      "id": "edge-4095",
+      "name": "image-edge-4095.pdf",
+      "pages": 1,
+      "pixel_count": 16773120,
+      "recipe": "small-raw"
+    },
+    {
+      "id": "edge-4096",
+      "name": "image-edge-4096.pdf",
+      "pages": 1,
+      "pixel_count": 16777216,
+      "recipe": "small-raw"
+    },
+    {
+      "id": "edge-4097",
+      "name": "image-edge-4097.pdf",
+      "pages": 1,
+      "pixel_count": 16781312,
+      "recipe": "small-raw"
+    }
+  ]
+}
