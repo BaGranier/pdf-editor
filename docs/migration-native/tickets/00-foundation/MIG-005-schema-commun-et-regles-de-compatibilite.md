@@ -114,3 +114,11 @@ Ajouter une entrée par tentative, sans effacer les précédentes.
 - Écarts, risques, régressions, corrections attendues et décision motivée —
 - Autorisation, résolution de conflits, anciens et nouveaux SHA, commit de rapport —
 - Contrôles après intégration, état du registre, statut final et porte de lot —
+
+### 19 décembre 2026 · verdict du mainteneur
+
+Après remise du rapport et indication du présent paragraphe de revue, le mainteneur du projet, relecteur indépendant désigné à la réservation, a donné son accord « ok, c'est bon pour moi ». Codex enregistre ce verdict favorable sur la réalisation `ad7b8610a039012ac8674cdb20fa80ce35b9bf8e` et le rapport `6c598d04ed666c5626053d71893f7de899669929`.
+
+- **Preuves.** Couverture C1, C2, A1 et A2, 51 tests du banc, 29 tests des consommateurs web et double génération TypeScript/Rust compilée, selon le §16. Aucun rejeu supplémentaire ni réserve n’a été communiqué par le relecteur.
+- **Contre-vérifications du coordinateur.** Continuité Git, ascendance du plan et du raccordement, contrôles DOC, 34 empreintes historiques, diff et contrôle du périmètre au code 0 sur Linux x86_64 WSL2. `git rev-parse --verify --quiet refs/heads/main` retourne 1 dans ce clone.
+- **Statut.** `VALIDATED` dans le registre. La réalisation et le rapport restent sur `migration/MIG-005-schema-commun`. L’intégration locale sur `migration/python-to-native` et les contrôles d’intégration sont les étapes distinctes avant `DONE`. La comparaison avec `main` est à fournir depuis le dépôt de référence. Le report antérieur était limité à MIG-003. Les arbitrages documentés par MIG-005 restent à traiter aux portes prévues.
