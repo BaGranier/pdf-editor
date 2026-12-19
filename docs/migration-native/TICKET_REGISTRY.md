@@ -15,7 +15,7 @@ READY indique qu’une réservation peut être instruite. Avant IN_PROGRESS, le 
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | [MIG-001](tickets/00-foundation/MIG-001-provenance-et-compatibilite-des-composants.md) Provenance et compatibilité des composants | 00 | P0 | L | critique | — | Astra 6.3 | High | droits des composants | — | BLOCKED | — | — | C1 et A1 · droits, sources, notices, cibles et visas non établis. [Preuves et reprise](MIG-001_REPRISE.md) |
 | [MIG-002](tickets/00-foundation/MIG-002-reference-desktop-et-budgets-reproductibles.md) Référence desktop et budgets reproductibles | 00 | P0 | L | critique | — | Sol | High | mesure desktop | — | READY | — | — | — |
-| [MIG-003](tickets/00-foundation/MIG-003-manifeste-du-corpus-et-oracles-synthetiques.md) Manifeste du corpus et oracles synthétiques | 00 | P0 | M | élevé | — | Sol | High | oracles PDF | Codex | VALIDATED | agent/20261216T213020267043Z | — | — |
+| [MIG-003](tickets/00-foundation/MIG-003-manifeste-du-corpus-et-oracles-synthetiques.md) Manifeste du corpus et oracles synthétiques | 00 | P0 | M | élevé | — | Sol | High | oracles PDF | Codex | DONE | agent/20261216T213020267043Z | 52a7a3c561bcd1d4a1d192b289b5b72d4b31b04a, cd143e638caf2c8ef5ba4852555cae3ee3af0713 | — |
 | [MIG-004](tickets/00-foundation/MIG-004-reproduction-historique-en-presentation-et-a-lexport.md) Reproduction historique en présentation et à l’export | 00 | P0 | L | élevé | — | Sol | High | QA de présentation | — | READY | — | — | — |
 | [MIG-005](tickets/00-foundation/MIG-005-schema-commun-et-regles-de-compatibilite.md) Schéma commun et règles de compatibilité | 00 | P0 | L | critique | — | Astra 6.3 | Extra High | contrat UI, shell, moteur et QA | — | READY | — | — | — |
 | [MIG-006](tickets/00-foundation/MIG-006-ouverture-composition-et-ecriture-mupdf-rs.md) Ouverture, composition et écriture MuPDF-rs | 00 | P0 | L | critique | MIG-001, MIG-003 | Astra 6.3 | Extra High | greffe PDF et ABI | — | BACKLOG | — | — | Prérequis non intégrés |
@@ -96,6 +96,10 @@ C2 et le refus C3 sont reproduits. Les 479 lignes principales restent sans appro
 **MIG-003 · IN_PROGRESS → VALIDATED.** Le mainteneur, relecteur indépendant désigné, confirme sa revue et valide la réalisation `d0ded97ba2e443a9ce78622a0f931a85df0d492b` et le rapport `1271d8091b49a0bd450c8e421be009d6170988df`. Il demande de poursuivre sur la branche de migration, sans fusion sur `main`. Le verdict est consigné au [§17 de la fiche sur la branche de session](tickets/00-foundation/MIG-003-manifeste-du-corpus-et-oracles-synthetiques.md#17-revue-et-intégration).
 
 La réalisation reste à intégrer sur `migration/python-to-native` après réception du relevé de comparaison pré-intégration avec `main` du dépôt de référence. Cette référence est absente dans le clone de session. Les SHA intégrés et le passage à DONE seront enregistrés après les contrôles d’intégration.
+
+## Clôture de MIG-003 du 19 décembre 2026
+
+**MIG-003 · VALIDATED → DONE** après intégration locale autorisée et contrôles sur les commits intégrés. Rapport d’intégration `5df7e809c655c484aeeb61974337238ea100901f`. [Revue, correspondance des SHA et comparaison reportée](tickets/00-foundation/MIG-003-manifeste-du-corpus-et-oracles-synthetiques.md#19-décembre-2026--intégration-locale).
 
 ## Journal des réservations
 
