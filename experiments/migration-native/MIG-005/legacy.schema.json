@@ -1,0 +1,2466 @@
+{
+  "$comment": "Historical Pydantic structure. Route and model validators are checked separately.",
+  "$defs": {
+    "AddTextEdit": {
+      "properties": {
+        "id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "order": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Order",
+          "type": "integer"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "rect": {
+          "$ref": "#/$defs/PdfEditRect"
+        },
+        "sourceDocumentId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sourcedocumentid"
+        },
+        "style": {
+          "$ref": "#/$defs/AddTextStyle"
+        },
+        "text": {
+          "maxLength": 10000,
+          "title": "Text",
+          "type": "string"
+        },
+        "type": {
+          "const": "add_text",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "page",
+        "rect",
+        "text",
+        "style"
+      ],
+      "title": "AddTextEdit",
+      "type": "object"
+    },
+    "AddTextStyle": {
+      "properties": {
+        "bold": {
+          "default": false,
+          "title": "Bold",
+          "type": "boolean"
+        },
+        "color": {
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "title": "Color",
+          "type": "string"
+        },
+        "fontFamily": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Fontfamily",
+          "type": "string"
+        },
+        "fontRef": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fontref"
+        },
+        "fontSize": {
+          "maximum": 144.0,
+          "minimum": 6.0,
+          "title": "Fontsize",
+          "type": "number"
+        },
+        "fontStyle": {
+          "default": "normal",
+          "enum": [
+            "normal",
+            "italic"
+          ],
+          "title": "Fontstyle",
+          "type": "string"
+        }
+      },
+      "required": [
+        "fontFamily",
+        "fontSize",
+        "color"
+      ],
+      "title": "AddTextStyle",
+      "type": "object"
+    },
+    "ConversionOptions": {
+      "properties": {
+        "docx_mode": {
+          "$ref": "#/$defs/DocxMode",
+          "default": "editable"
+        },
+        "image_dpi": {
+          "default": 150,
+          "title": "Image Dpi",
+          "type": "integer"
+        },
+        "image_quality": {
+          "default": 85,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Image Quality",
+          "type": "integer"
+        },
+        "languages": {
+          "default": "fra",
+          "title": "Languages",
+          "type": "string"
+        },
+        "ocr_mode": {
+          "$ref": "#/$defs/OcrMode",
+          "default": "auto"
+        },
+        "pages": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pages"
+        },
+        "target_format": {
+          "$ref": "#/$defs/TargetFormat"
+        }
+      },
+      "required": [
+        "target_format"
+      ],
+      "title": "ConversionOptions",
+      "type": "object"
+    },
+    "DocxMode": {
+      "enum": [
+        "editable",
+        "visual"
+      ],
+      "title": "DocxMode",
+      "type": "string"
+    },
+    "ExportOptions": {
+      "properties": {
+        "allowModification": {
+          "default": true,
+          "title": "Allowmodification",
+          "type": "boolean"
+        },
+        "allowPrinting": {
+          "default": true,
+          "title": "Allowprinting",
+          "type": "boolean"
+        },
+        "flattenAnnotations": {
+          "default": false,
+          "title": "Flattenannotations",
+          "type": "boolean"
+        },
+        "flattenForms": {
+          "default": false,
+          "title": "Flattenforms",
+          "type": "boolean"
+        },
+        "openPassword": {
+          "default": "",
+          "format": "password",
+          "title": "Openpassword",
+          "type": "string",
+          "writeOnly": true
+        },
+        "ownerPassword": {
+          "default": "",
+          "format": "password",
+          "title": "Ownerpassword",
+          "type": "string",
+          "writeOnly": true
+        },
+        "quality": {
+          "default": "maximum",
+          "enum": [
+            "maximum",
+            "balanced",
+            "small"
+          ],
+          "title": "Quality",
+          "type": "string"
+        }
+      },
+      "title": "ExportOptions",
+      "type": "object"
+    },
+    "ExportWarning": {
+      "properties": {
+        "editId": {
+          "title": "Editid",
+          "type": "string"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "rendering": {
+          "enum": [
+            "expanded",
+            "partial"
+          ],
+          "title": "Rendering",
+          "type": "string"
+        },
+        "type": {
+          "const": "text_overflow",
+          "default": "text_overflow",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "editId",
+        "page",
+        "rendering"
+      ],
+      "title": "ExportWarning",
+      "type": "object"
+    },
+    "FontResourcePayload": {
+      "properties": {
+        "dataUrl": {
+          "maxLength": 28000000,
+          "minLength": 1,
+          "title": "Dataurl",
+          "type": "string"
+        },
+        "fileName": {
+          "maxLength": 255,
+          "minLength": 1,
+          "title": "Filename",
+          "type": "string"
+        },
+        "format": {
+          "enum": [
+            "ttf",
+            "otf"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "sha256",
+        "format",
+        "fileName",
+        "dataUrl"
+      ],
+      "title": "FontResourcePayload",
+      "type": "object"
+    },
+    "FreehandEdit": {
+      "properties": {
+        "id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "order": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Order",
+          "type": "integer"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "points": {
+          "items": {
+            "$ref": "#/$defs/FreehandPoint"
+          },
+          "maxItems": 10000,
+          "minItems": 2,
+          "title": "Points",
+          "type": "array"
+        },
+        "rect": {
+          "$ref": "#/$defs/PdfEditRect"
+        },
+        "sourceDocumentId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sourcedocumentid"
+        },
+        "style": {
+          "$ref": "#/$defs/FreehandStyle"
+        },
+        "type": {
+          "const": "freehand",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "page",
+        "rect",
+        "points",
+        "style"
+      ],
+      "title": "FreehandEdit",
+      "type": "object"
+    },
+    "FreehandPoint": {
+      "properties": {
+        "x": {
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "title": "Y",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "title": "FreehandPoint",
+      "type": "object"
+    },
+    "FreehandStyle": {
+      "properties": {
+        "color": {
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "title": "Color",
+          "type": "string"
+        },
+        "opacity": {
+          "default": 1,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Opacity",
+          "type": "number"
+        },
+        "strokeWidth": {
+          "maximum": 50.0,
+          "minimum": 0.5,
+          "title": "Strokewidth",
+          "type": "number"
+        }
+      },
+      "required": [
+        "color",
+        "strokeWidth"
+      ],
+      "title": "FreehandStyle",
+      "type": "object"
+    },
+    "HealthResponse": {
+      "properties": {
+        "status": {
+          "const": "ok",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "HealthResponse",
+      "type": "object"
+    },
+    "ImageCrop": {
+      "properties": {
+        "height": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Height",
+          "type": "number"
+        },
+        "width": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Width",
+          "type": "number"
+        },
+        "x": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Y",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "title": "ImageCrop",
+      "type": "object"
+    },
+    "ImageEdit": {
+      "properties": {
+        "aspectLocked": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Aspectlocked"
+        },
+        "crop": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImageCrop"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "imageId": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Imageid",
+          "type": "string"
+        },
+        "order": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Order",
+          "type": "integer"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "rect": {
+          "$ref": "#/$defs/PdfEditRect"
+        },
+        "sourceDocumentId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sourcedocumentid"
+        },
+        "type": {
+          "const": "image",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "page",
+        "rect",
+        "imageId"
+      ],
+      "title": "ImageEdit",
+      "type": "object"
+    },
+    "ImageLayout": {
+      "properties": {
+        "background": {
+          "default": "#ffffff",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "title": "Background",
+          "type": "string"
+        },
+        "fit": {
+          "default": "contain",
+          "enum": [
+            "contain",
+            "no-upscale"
+          ],
+          "title": "Fit",
+          "type": "string"
+        },
+        "margin": {
+          "default": 0,
+          "maximum": 144.0,
+          "minimum": 0.0,
+          "title": "Margin",
+          "type": "number"
+        },
+        "orientation": {
+          "default": "auto",
+          "enum": [
+            "auto",
+            "portrait",
+            "landscape"
+          ],
+          "title": "Orientation",
+          "type": "string"
+        },
+        "pageSize": {
+          "default": "image",
+          "enum": [
+            "image",
+            "a4",
+            "letter"
+          ],
+          "title": "Pagesize",
+          "type": "string"
+        },
+        "transforms": {
+          "items": {
+            "$ref": "#/$defs/ImageTransform"
+          },
+          "maxItems": 64,
+          "title": "Transforms",
+          "type": "array"
+        }
+      },
+      "title": "ImageLayout",
+      "type": "object"
+    },
+    "ImageTransform": {
+      "properties": {
+        "height": {
+          "default": 1,
+          "maximum": 1.0,
+          "minimum": 0.01,
+          "title": "Height",
+          "type": "number"
+        },
+        "type": {
+          "enum": [
+            "crop",
+            "rotate",
+            "mirror_horizontal",
+            "mirror_vertical"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "width": {
+          "default": 1,
+          "maximum": 1.0,
+          "minimum": 0.01,
+          "title": "Width",
+          "type": "number"
+        },
+        "x": {
+          "default": 0,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "default": 0,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Y",
+          "type": "number"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "ImageTransform",
+      "type": "object"
+    },
+    "InternalDestination": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "internal",
+          "title": "Kind",
+          "type": "string"
+        },
+        "pageIndex": {
+          "minimum": 0,
+          "title": "Pageindex",
+          "type": "integer"
+        },
+        "x": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "X"
+        },
+        "y": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Y"
+        }
+      },
+      "required": [
+        "kind",
+        "pageIndex"
+      ],
+      "title": "InternalDestination",
+      "type": "object"
+    },
+    "MatchProof": {
+      "properties": {
+        "digest": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Digest",
+          "type": "string"
+        },
+        "end": {
+          "exclusiveMinimum": 0,
+          "maximum": 2000000,
+          "title": "End",
+          "type": "integer"
+        },
+        "start": {
+          "maximum": 2000000,
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        },
+        "text": {
+          "maxLength": 10000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "digest",
+        "start",
+        "end",
+        "text"
+      ],
+      "title": "MatchProof",
+      "type": "object"
+    },
+    "NativeTextEdit": {
+      "properties": {
+        "id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "order": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Order",
+          "type": "integer"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "rect": {
+          "$ref": "#/$defs/PdfEditRect"
+        },
+        "source": {
+          "$ref": "#/$defs/NativeTextSource"
+        },
+        "sourceDocumentId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sourcedocumentid"
+        },
+        "style": {
+          "$ref": "#/$defs/AddTextStyle"
+        },
+        "text": {
+          "maxLength": 10000,
+          "title": "Text",
+          "type": "string"
+        },
+        "type": {
+          "const": "native_text",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "page",
+        "rect",
+        "source",
+        "text",
+        "style"
+      ],
+      "title": "NativeTextEdit",
+      "type": "object"
+    },
+    "NativeTextFontValidationPlan": {
+      "description": "A non-persistent check of the exact native-text export insertion path.",
+      "properties": {
+        "edit": {
+          "$ref": "#/$defs/NativeTextEdit"
+        },
+        "fontResources": {
+          "items": {
+            "$ref": "#/$defs/FontResourcePayload"
+          },
+          "title": "Fontresources",
+          "type": "array"
+        },
+        "pageIndex": {
+          "minimum": 0,
+          "title": "Pageindex",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "pageIndex",
+        "edit"
+      ],
+      "title": "NativeTextFontValidationPlan",
+      "type": "object"
+    },
+    "NativeTextPreviewPlan": {
+      "properties": {
+        "edits": {
+          "items": {
+            "$ref": "#/$defs/NativeTextEdit"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "title": "Edits",
+          "type": "array"
+        },
+        "fontResources": {
+          "items": {
+            "$ref": "#/$defs/FontResourcePayload"
+          },
+          "title": "Fontresources",
+          "type": "array"
+        },
+        "pageIndex": {
+          "minimum": 0,
+          "title": "Pageindex",
+          "type": "integer"
+        },
+        "rotation": {
+          "default": 0,
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ],
+          "title": "Rotation",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "pageIndex",
+        "edits"
+      ],
+      "title": "NativeTextPreviewPlan",
+      "type": "object"
+    },
+    "NativeTextSource": {
+      "properties": {
+        "editable": {
+          "default": true,
+          "title": "Editable",
+          "type": "boolean"
+        },
+        "limitation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Limitation"
+        },
+        "limitationMessage": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Limitationmessage"
+        },
+        "sourceBBox": {
+          "$ref": "#/$defs/PdfEditRect"
+        },
+        "sourceColor": {
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "title": "Sourcecolor",
+          "type": "string"
+        },
+        "sourceFingerprint": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sourcefingerprint",
+          "type": "string"
+        },
+        "sourceFontName": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sourcefontname"
+        },
+        "sourceFontResourceId": {
+          "anyOf": [
+            {
+              "maxLength": 50,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sourcefontresourceid"
+        },
+        "sourceFontSize": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 1000.0,
+          "title": "Sourcefontsize",
+          "type": "number"
+        },
+        "sourceId": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Sourceid",
+          "type": "string"
+        },
+        "sourceOrigin": {
+          "$ref": "#/$defs/PdfEditPoint"
+        },
+        "sourceRotation": {
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ],
+          "title": "Sourcerotation",
+          "type": "integer"
+        },
+        "sourceText": {
+          "maxLength": 10000,
+          "title": "Sourcetext",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sourceId",
+        "sourceText",
+        "sourceBBox",
+        "sourceOrigin",
+        "sourceFontSize",
+        "sourceColor",
+        "sourceRotation",
+        "sourceFingerprint"
+      ],
+      "title": "NativeTextSource",
+      "type": "object"
+    },
+    "OcrMode": {
+      "enum": [
+        "auto",
+        "never",
+        "always"
+      ],
+      "title": "OcrMode",
+      "type": "string"
+    },
+    "OrganizeExportPage": {
+      "properties": {
+        "rotation": {
+          "default": 0,
+          "title": "Rotation",
+          "type": "integer"
+        },
+        "sourceDocumentId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sourcedocumentid"
+        },
+        "sourcePageIndex": {
+          "minimum": 0,
+          "title": "Sourcepageindex",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "sourcePageIndex"
+      ],
+      "title": "OrganizeExportPage",
+      "type": "object"
+    },
+    "OrganizeExportPlan": {
+      "properties": {
+        "comments": {
+          "items": {
+            "$ref": "#/$defs/PdfCommentEdit"
+          },
+          "title": "Comments",
+          "type": "array"
+        },
+        "edits": {
+          "items": {
+            "$ref": "#/$defs/AddTextEdit"
+          },
+          "title": "Edits",
+          "type": "array"
+        },
+        "exportOptions": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExportOptions"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "fontResources": {
+          "items": {
+            "$ref": "#/$defs/FontResourcePayload"
+          },
+          "title": "Fontresources",
+          "type": "array"
+        },
+        "formLocks": {
+          "items": {
+            "$ref": "#/$defs/PdfFormLock"
+          },
+          "title": "Formlocks",
+          "type": "array"
+        },
+        "formValues": {
+          "items": {
+            "$ref": "#/$defs/PdfFormValue"
+          },
+          "title": "Formvalues",
+          "type": "array"
+        },
+        "freehands": {
+          "items": {
+            "$ref": "#/$defs/FreehandEdit"
+          },
+          "title": "Freehands",
+          "type": "array"
+        },
+        "images": {
+          "items": {
+            "$ref": "#/$defs/ImageEdit"
+          },
+          "title": "Images",
+          "type": "array"
+        },
+        "links": {
+          "items": {
+            "$ref": "#/$defs/PdfLinkEdit"
+          },
+          "maxItems": 5000,
+          "title": "Links",
+          "type": "array"
+        },
+        "nativeTextEdits": {
+          "items": {
+            "$ref": "#/$defs/NativeTextEdit"
+          },
+          "title": "Nativetextedits",
+          "type": "array"
+        },
+        "outputName": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Outputname"
+        },
+        "pages": {
+          "items": {
+            "$ref": "#/$defs/OrganizeExportPage"
+          },
+          "title": "Pages",
+          "type": "array"
+        },
+        "redactions": {
+          "items": {
+            "$ref": "#/$defs/RedactionEdit"
+          },
+          "maxItems": 2000,
+          "title": "Redactions",
+          "type": "array"
+        },
+        "saveToOutputDir": {
+          "default": false,
+          "title": "Savetooutputdir",
+          "type": "boolean"
+        },
+        "schemaVersion": {
+          "default": 1,
+          "enum": [
+            1,
+            2
+          ],
+          "title": "Schemaversion",
+          "type": "integer"
+        },
+        "shapes": {
+          "items": {
+            "$ref": "#/$defs/ShapeEdit"
+          },
+          "title": "Shapes",
+          "type": "array"
+        },
+        "signatureImages": {
+          "items": {
+            "$ref": "#/$defs/SignatureImagePayload"
+          },
+          "maxItems": 128,
+          "title": "Signatureimages",
+          "type": "array"
+        },
+        "signatures": {
+          "items": {
+            "$ref": "#/$defs/SignatureEdit"
+          },
+          "title": "Signatures",
+          "type": "array"
+        },
+        "stamps": {
+          "items": {
+            "$ref": "#/$defs/StampEdit"
+          },
+          "maxItems": 2000,
+          "title": "Stamps",
+          "type": "array"
+        },
+        "textMarkups": {
+          "items": {
+            "$ref": "#/$defs/TextMarkupEdit"
+          },
+          "title": "Textmarkups",
+          "type": "array"
+        }
+      },
+      "required": [
+        "pages"
+      ],
+      "title": "OrganizeExportPlan",
+      "type": "object"
+    },
+    "PdfAnnotationResponse": {
+      "properties": {
+        "appearanceHidden": {
+          "default": false,
+          "title": "Appearancehidden",
+          "type": "boolean"
+        },
+        "author": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Author"
+        },
+        "content": {
+          "default": "",
+          "title": "Content",
+          "type": "string"
+        },
+        "createdAt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Createdat"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "modifiedAt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Modifiedat"
+        },
+        "pageIndex": {
+          "title": "Pageindex",
+          "type": "integer"
+        },
+        "rect": {
+          "$ref": "#/$defs/PdfEditRect"
+        },
+        "rects": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/PdfEditRect"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rects"
+        },
+        "type": {
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "pageIndex",
+        "type",
+        "rect"
+      ],
+      "title": "PdfAnnotationResponse",
+      "type": "object"
+    },
+    "PdfCommentEdit": {
+      "properties": {
+        "author": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Author"
+        },
+        "commentType": {
+          "const": "text",
+          "default": "text",
+          "title": "Commenttype",
+          "type": "string"
+        },
+        "content": {
+          "maxLength": 10000,
+          "minLength": 1,
+          "title": "Content",
+          "type": "string"
+        },
+        "createdAt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Createdat"
+        },
+        "id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "modifiedAt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Modifiedat"
+        },
+        "order": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Order",
+          "type": "integer"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "rect": {
+          "$ref": "#/$defs/PdfEditRect"
+        },
+        "rects": {
+          "items": {
+            "$ref": "#/$defs/PdfEditRect"
+          },
+          "maxItems": 500,
+          "title": "Rects",
+          "type": "array"
+        },
+        "source": {
+          "const": "local",
+          "default": "local",
+          "title": "Source",
+          "type": "string"
+        },
+        "sourceDocumentId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sourcedocumentid"
+        },
+        "type": {
+          "const": "comment",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "page",
+        "rect",
+        "content"
+      ],
+      "title": "PdfCommentEdit",
+      "type": "object"
+    },
+    "PdfEditPoint": {
+      "properties": {
+        "x": {
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "title": "Y",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "title": "PdfEditPoint",
+      "type": "object"
+    },
+    "PdfEditRect": {
+      "properties": {
+        "x0": {
+          "title": "X0",
+          "type": "number"
+        },
+        "x1": {
+          "title": "X1",
+          "type": "number"
+        },
+        "y0": {
+          "title": "Y0",
+          "type": "number"
+        },
+        "y1": {
+          "title": "Y1",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x0",
+        "y0",
+        "x1",
+        "y1"
+      ],
+      "title": "PdfEditRect",
+      "type": "object"
+    },
+    "PdfFormFieldResponse": {
+      "properties": {
+        "buttonValue": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Buttonvalue"
+        },
+        "editable": {
+          "default": false,
+          "title": "Editable",
+          "type": "boolean"
+        },
+        "fieldType": {
+          "enum": [
+            "text",
+            "checkbox",
+            "radio",
+            "combo",
+            "list",
+            "unsupported"
+          ],
+          "title": "Fieldtype",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "multiline": {
+          "default": false,
+          "title": "Multiline",
+          "type": "boolean"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Options",
+          "type": "array"
+        },
+        "pageIndex": {
+          "title": "Pageindex",
+          "type": "integer"
+        },
+        "readOnly": {
+          "title": "Readonly",
+          "type": "boolean"
+        },
+        "rect": {
+          "$ref": "#/$defs/PdfEditRect"
+        },
+        "required": {
+          "default": false,
+          "title": "Required",
+          "type": "boolean"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ],
+          "default": "",
+          "title": "Value"
+        }
+      },
+      "required": [
+        "id",
+        "pageIndex",
+        "name",
+        "fieldType",
+        "rect",
+        "readOnly"
+      ],
+      "title": "PdfFormFieldResponse",
+      "type": "object"
+    },
+    "PdfFormLock": {
+      "description": "A document-scoped request to set the standard AcroForm ReadOnly flag.",
+      "properties": {
+        "locked": {
+          "default": true,
+          "title": "Locked",
+          "type": "boolean"
+        },
+        "sourceDocumentId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sourcedocumentid"
+        }
+      },
+      "title": "PdfFormLock",
+      "type": "object"
+    },
+    "PdfFormValue": {
+      "properties": {
+        "fieldName": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Fieldname",
+          "type": "string"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "sourceDocumentId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sourcedocumentid"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "page",
+        "fieldName",
+        "value"
+      ],
+      "title": "PdfFormValue",
+      "type": "object"
+    },
+    "PdfLinkEdit": {
+      "additionalProperties": false,
+      "properties": {
+        "areas": {
+          "items": {
+            "$ref": "#/$defs/PdfEditRect"
+          },
+          "maxItems": 256,
+          "title": "Areas",
+          "type": "array"
+        },
+        "destination": {
+          "anyOf": [
+            {
+              "discriminator": {
+                "mapping": {
+                  "internal": "#/$defs/InternalDestination",
+                  "uri": "#/$defs/WebDestination"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/WebDestination"
+                },
+                {
+                  "$ref": "#/$defs/InternalDestination"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Destination"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "rect": {
+          "$ref": "#/$defs/PdfEditRect"
+        },
+        "sourceDocumentId": {
+          "minLength": 1,
+          "title": "Sourcedocumentid",
+          "type": "string"
+        },
+        "sourceXref": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sourcexref"
+        }
+      },
+      "required": [
+        "sourceDocumentId",
+        "page",
+        "rect",
+        "destination"
+      ],
+      "title": "PdfLinkEdit",
+      "type": "object"
+    },
+    "RedactionEdit": {
+      "properties": {
+        "id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "rect": {
+          "$ref": "#/$defs/PdfEditRect"
+        },
+        "sourceDocumentId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sourcedocumentid"
+        },
+        "type": {
+          "const": "redaction",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "page",
+        "rect"
+      ],
+      "title": "RedactionEdit",
+      "type": "object"
+    },
+    "RedactionIndexRequest": {
+      "properties": {
+        "editedOnly": {
+          "default": false,
+          "title": "Editedonly",
+          "type": "boolean"
+        },
+        "edits": {
+          "items": {
+            "$ref": "#/$defs/AddTextEdit"
+          },
+          "maxItems": 2000,
+          "title": "Edits",
+          "type": "array"
+        },
+        "fontResources": {
+          "items": {
+            "$ref": "#/$defs/FontResourcePayload"
+          },
+          "maxItems": 32,
+          "title": "Fontresources",
+          "type": "array"
+        },
+        "nativeTextEdits": {
+          "items": {
+            "$ref": "#/$defs/NativeTextEdit"
+          },
+          "maxItems": 2000,
+          "title": "Nativetextedits",
+          "type": "array"
+        }
+      },
+      "title": "RedactionIndexRequest",
+      "type": "object"
+    },
+    "RequestedMatch": {
+      "properties": {
+        "id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "proof": {
+          "$ref": "#/$defs/MatchProof"
+        }
+      },
+      "required": [
+        "id",
+        "page",
+        "proof"
+      ],
+      "title": "RequestedMatch",
+      "type": "object"
+    },
+    "ResolveMatches": {
+      "properties": {
+        "matches": {
+          "items": {
+            "$ref": "#/$defs/RequestedMatch"
+          },
+          "maxItems": 2000,
+          "minItems": 1,
+          "title": "Matches",
+          "type": "array"
+        }
+      },
+      "required": [
+        "matches"
+      ],
+      "title": "ResolveMatches",
+      "type": "object"
+    },
+    "ShapeEdit": {
+      "properties": {
+        "end": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PdfEditPoint"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "lineStyle": {
+          "default": "line",
+          "enum": [
+            "line",
+            "arrow"
+          ],
+          "title": "Linestyle",
+          "type": "string"
+        },
+        "order": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Order",
+          "type": "integer"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "rect": {
+          "$ref": "#/$defs/PdfEditRect"
+        },
+        "shapeType": {
+          "enum": [
+            "rectangle",
+            "square",
+            "ellipse",
+            "circle",
+            "line"
+          ],
+          "title": "Shapetype",
+          "type": "string"
+        },
+        "sourceDocumentId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sourcedocumentid"
+        },
+        "start": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PdfEditPoint"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "style": {
+          "$ref": "#/$defs/ShapeStyle"
+        },
+        "type": {
+          "const": "shape",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "shapeType",
+        "page",
+        "rect",
+        "style"
+      ],
+      "title": "ShapeEdit",
+      "type": "object"
+    },
+    "ShapeStyle": {
+      "properties": {
+        "fillColor": {
+          "anyOf": [
+            {
+              "pattern": "^#[0-9A-Fa-f]{6}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fillcolor"
+        },
+        "opacity": {
+          "default": 1,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Opacity",
+          "type": "number"
+        },
+        "strokeColor": {
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "title": "Strokecolor",
+          "type": "string"
+        },
+        "strokeWidth": {
+          "maximum": 50.0,
+          "minimum": 0.5,
+          "title": "Strokewidth",
+          "type": "number"
+        }
+      },
+      "required": [
+        "strokeColor",
+        "strokeWidth"
+      ],
+      "title": "ShapeStyle",
+      "type": "object"
+    },
+    "SignatureEdit": {
+      "properties": {
+        "id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "imageId": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Imageid",
+          "type": "string"
+        },
+        "order": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Order",
+          "type": "integer"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "rect": {
+          "$ref": "#/$defs/PdfEditRect"
+        },
+        "sourceDocumentId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sourcedocumentid"
+        },
+        "type": {
+          "const": "signature",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "page",
+        "rect",
+        "imageId"
+      ],
+      "title": "SignatureEdit",
+      "type": "object"
+    },
+    "SignatureImagePayload": {
+      "properties": {
+        "dataUrl": {
+          "default": "",
+          "maxLength": 45000000,
+          "title": "Dataurl",
+          "type": "string"
+        },
+        "height": {
+          "exclusiveMinimum": 0,
+          "maximum": 20000,
+          "title": "Height",
+          "type": "integer"
+        },
+        "id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "mimeType": {
+          "enum": [
+            "image/png",
+            "image/jpeg"
+          ],
+          "title": "Mimetype",
+          "type": "string"
+        },
+        "width": {
+          "exclusiveMinimum": 0,
+          "maximum": 20000,
+          "title": "Width",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "mimeType",
+        "width",
+        "height"
+      ],
+      "title": "SignatureImagePayload",
+      "type": "object"
+    },
+    "StampEdit": {
+      "properties": {
+        "align": {
+          "default": "center",
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ],
+          "title": "Align",
+          "type": "string"
+        },
+        "border": {
+          "default": true,
+          "title": "Border",
+          "type": "boolean"
+        },
+        "borderColor": {
+          "anyOf": [
+            {
+              "pattern": "^#[0-9A-Fa-f]{6}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bordercolor"
+        },
+        "borderOpacity": {
+          "default": 1,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Borderopacity",
+          "type": "number"
+        },
+        "borderWidth": {
+          "default": 2,
+          "maximum": 12.0,
+          "minimum": 0.0,
+          "title": "Borderwidth",
+          "type": "number"
+        },
+        "color": {
+          "default": "#b91c1c",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "title": "Color",
+          "type": "string"
+        },
+        "createdAt": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Createdat"
+        },
+        "fillColor": {
+          "anyOf": [
+            {
+              "pattern": "^#[0-9A-Fa-f]{6}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fillcolor"
+        },
+        "fillOpacity": {
+          "default": 0,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Fillopacity",
+          "type": "number"
+        },
+        "fontFamily": {
+          "default": "Helvetica",
+          "enum": [
+            "Helvetica",
+            "Times",
+            "Courier"
+          ],
+          "title": "Fontfamily",
+          "type": "string"
+        },
+        "fontSize": {
+          "default": 20,
+          "maximum": 144.0,
+          "minimum": 6.0,
+          "title": "Fontsize",
+          "type": "number"
+        },
+        "fontSizeMode": {
+          "default": "manual",
+          "enum": [
+            "fit",
+            "manual"
+          ],
+          "title": "Fontsizemode",
+          "type": "string"
+        },
+        "groupId": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Groupid"
+        },
+        "id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "imageId": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Imageid"
+        },
+        "layoutVersion": {
+          "anyOf": [
+            {
+              "const": 2,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Layoutversion"
+        },
+        "linkedColors": {
+          "default": true,
+          "title": "Linkedcolors",
+          "type": "boolean"
+        },
+        "offsetX": {
+          "default": 0,
+          "maximum": 0.4,
+          "minimum": -0.4,
+          "title": "Offsetx",
+          "type": "number"
+        },
+        "offsetY": {
+          "default": 0,
+          "maximum": 0.4,
+          "minimum": -0.4,
+          "title": "Offsety",
+          "type": "number"
+        },
+        "opacity": {
+          "default": 1,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Opacity",
+          "type": "number"
+        },
+        "order": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Order",
+          "type": "integer"
+        },
+        "paddingRatio": {
+          "default": 0.1,
+          "maximum": 0.4,
+          "minimum": 0.0,
+          "title": "Paddingratio",
+          "type": "number"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "purpose": {
+          "anyOf": [
+            {
+              "const": "watermark",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Purpose"
+        },
+        "rect": {
+          "$ref": "#/$defs/PdfEditRect"
+        },
+        "rotation": {
+          "default": 0,
+          "maximum": 180.0,
+          "minimum": -180.0,
+          "title": "Rotation",
+          "type": "number"
+        },
+        "sourceDocumentId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sourcedocumentid"
+        },
+        "text": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Text",
+          "type": "string"
+        },
+        "textColor": {
+          "anyOf": [
+            {
+              "pattern": "^#[0-9A-Fa-f]{6}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Textcolor"
+        },
+        "textOpacity": {
+          "default": 1,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Textopacity",
+          "type": "number"
+        },
+        "tile": {
+          "$ref": "#/$defs/WatermarkTile"
+        },
+        "type": {
+          "const": "stamp",
+          "title": "Type",
+          "type": "string"
+        },
+        "watermarkMode": {
+          "default": "single",
+          "enum": [
+            "single",
+            "tiled"
+          ],
+          "title": "Watermarkmode",
+          "type": "string"
+        },
+        "watermarkScale": {
+          "default": 0.9,
+          "maximum": 1.0,
+          "minimum": 0.1,
+          "title": "Watermarkscale",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "page",
+        "rect"
+      ],
+      "title": "StampEdit",
+      "type": "object"
+    },
+    "TargetFormat": {
+      "enum": [
+        "docx",
+        "txt",
+        "html",
+        "png",
+        "jpeg"
+      ],
+      "title": "TargetFormat",
+      "type": "string"
+    },
+    "TextMarkupEdit": {
+      "properties": {
+        "color": {
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "title": "Color",
+          "type": "string"
+        },
+        "id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "highlight",
+            "underline",
+            "strikeout"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "order": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Order",
+          "type": "integer"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "rect": {
+          "$ref": "#/$defs/PdfEditRect"
+        },
+        "rects": {
+          "items": {
+            "$ref": "#/$defs/PdfEditRect"
+          },
+          "maxItems": 500,
+          "minItems": 1,
+          "title": "Rects",
+          "type": "array"
+        },
+        "sourceDocumentId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sourcedocumentid"
+        },
+        "type": {
+          "const": "text_markup",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "kind",
+        "page",
+        "rect",
+        "rects",
+        "color"
+      ],
+      "title": "TextMarkupEdit",
+      "type": "object"
+    },
+    "WatermarkTile": {
+      "properties": {
+        "horizontalGapPt": {
+          "default": 48,
+          "maximum": 720.0,
+          "minimum": 8.0,
+          "title": "Horizontalgappt",
+          "type": "number"
+        },
+        "offsetXPt": {
+          "default": 0,
+          "maximum": 720.0,
+          "minimum": -720.0,
+          "title": "Offsetxpt",
+          "type": "number"
+        },
+        "offsetYPt": {
+          "default": 0,
+          "maximum": 720.0,
+          "minimum": -720.0,
+          "title": "Offsetypt",
+          "type": "number"
+        },
+        "verticalGapPt": {
+          "default": 64,
+          "maximum": 720.0,
+          "minimum": 8.0,
+          "title": "Verticalgappt",
+          "type": "number"
+        }
+      },
+      "title": "WatermarkTile",
+      "type": "object"
+    },
+    "WebDestination": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "uri",
+          "title": "Kind",
+          "type": "string"
+        },
+        "url": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "url"
+      ],
+      "title": "WebDestination",
+      "type": "object"
+    }
+  },
+  "$id": "urn:pdf-studio-local:mig005:legacy:1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

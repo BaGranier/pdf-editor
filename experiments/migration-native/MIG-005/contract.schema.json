@@ -1,0 +1,2417 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:pdf-studio-local:mig005:contract:1",
+  "title": "PDF Studio Local · Draft migration contract",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/Ready"
+    },
+    {
+      "$ref": "#/$defs/Request"
+    },
+    {
+      "$ref": "#/$defs/Cancel"
+    },
+    {
+      "$ref": "#/$defs/Event"
+    }
+  ],
+  "x-operations": {
+    "A01": {
+      "method": "GET",
+      "legacyRoute": "/health",
+      "input": null,
+      "output": "Health",
+      "requiredCapability": "ready",
+      "legacyForm": []
+    },
+    "A02": {
+      "method": "POST",
+      "legacyRoute": "/pdf/unlock",
+      "input": "UnlockInput",
+      "output": "Artifact",
+      "requiredCapability": "unlock",
+      "legacyForm": [
+        {
+          "alias": "file",
+          "required": true
+        },
+        {
+          "alias": "password",
+          "required": false
+        }
+      ]
+    },
+    "A03": {
+      "method": "POST",
+      "legacyRoute": "/images/pdf",
+      "input": "ImagesInput",
+      "output": "Artifact",
+      "requiredCapability": "image-pdf",
+      "legacyForm": [
+        {
+          "alias": "files",
+          "required": true
+        },
+        {
+          "alias": "options",
+          "required": false
+        }
+      ]
+    },
+    "A04": {
+      "method": "POST",
+      "legacyRoute": "/pdf/native-text",
+      "input": "NativeTextInput",
+      "output": "NativeTextResult",
+      "requiredCapability": "native-text",
+      "legacyForm": [
+        {
+          "alias": "file",
+          "required": true
+        },
+        {
+          "alias": "pageIndex",
+          "required": true
+        }
+      ]
+    },
+    "A05": {
+      "method": "POST",
+      "legacyRoute": "/pdf/native-text/preview",
+      "input": "PreviewInput",
+      "output": "Artifact",
+      "requiredCapability": "native-text-preview",
+      "legacyForm": [
+        {
+          "alias": "file",
+          "required": true
+        },
+        {
+          "alias": "plan",
+          "required": true
+        }
+      ]
+    },
+    "A06": {
+      "method": "POST",
+      "legacyRoute": "/pdf/forms",
+      "input": "PageInput",
+      "output": "FormsResult",
+      "requiredCapability": "forms",
+      "legacyForm": [
+        {
+          "alias": "file",
+          "required": true
+        },
+        {
+          "alias": "pageIndex",
+          "required": true
+        }
+      ]
+    },
+    "A07": {
+      "method": "POST",
+      "legacyRoute": "/pdf/annotations",
+      "input": "AnnotationsInput",
+      "output": "AnnotationsResult",
+      "requiredCapability": "annotations",
+      "legacyForm": [
+        {
+          "alias": "file",
+          "required": true
+        }
+      ]
+    },
+    "A08": {
+      "method": "POST",
+      "legacyRoute": "/pdf/redaction/index",
+      "input": "IndexInput",
+      "output": "IndexResult",
+      "requiredCapability": "redaction-index",
+      "legacyForm": [
+        {
+          "alias": "file",
+          "required": true
+        },
+        {
+          "alias": "options",
+          "required": false
+        }
+      ]
+    },
+    "A09": {
+      "method": "POST",
+      "legacyRoute": "/pdf/redaction/resolve",
+      "input": "ResolveInput",
+      "output": "ResolveResult",
+      "requiredCapability": "redaction-resolve",
+      "legacyForm": [
+        {
+          "alias": "file",
+          "required": true
+        },
+        {
+          "alias": "selections",
+          "required": true
+        }
+      ]
+    },
+    "A10": {
+      "method": "POST",
+      "legacyRoute": "/pdf/export/organize",
+      "input": "ComposeInput",
+      "output": "ComposeResult",
+      "requiredCapability": "compose",
+      "legacyForm": [
+        {
+          "alias": "plan",
+          "required": true
+        },
+        {
+          "alias": "files",
+          "required": false
+        },
+        {
+          "alias": "documentIds",
+          "required": false
+        },
+        {
+          "alias": "file",
+          "required": false
+        },
+        {
+          "alias": "imageFiles",
+          "required": false
+        },
+        {
+          "alias": "imageIds",
+          "required": false
+        }
+      ]
+    },
+    "A11": {
+      "method": "POST",
+      "legacyRoute": "/ocr",
+      "input": "OcrInput",
+      "output": "Artifact",
+      "requiredCapability": "ocr",
+      "legacyForm": [
+        {
+          "alias": "file",
+          "required": true
+        },
+        {
+          "alias": "languages",
+          "required": false
+        },
+        {
+          "alias": "mode",
+          "required": false
+        },
+        {
+          "alias": "deskew",
+          "required": false
+        },
+        {
+          "alias": "rotation",
+          "required": false
+        }
+      ]
+    },
+    "A12": {
+      "method": "POST",
+      "legacyRoute": "/convert",
+      "input": "ConvertInput",
+      "output": "ConversionResult",
+      "requiredCapability": "convert",
+      "legacyForm": [
+        {
+          "alias": "file",
+          "required": true
+        },
+        {
+          "alias": "target_format",
+          "required": true
+        },
+        {
+          "alias": "languages",
+          "required": false
+        },
+        {
+          "alias": "ocr_mode",
+          "required": false
+        },
+        {
+          "alias": "pages",
+          "required": false
+        },
+        {
+          "alias": "image_dpi",
+          "required": false
+        },
+        {
+          "alias": "image_quality",
+          "required": false
+        },
+        {
+          "alias": "docx_mode",
+          "required": false
+        },
+        {
+          "alias": "output_filename",
+          "required": false
+        }
+      ]
+    },
+    "A13": {
+      "method": "POST",
+      "legacyRoute": "/pdf/native-text/font-validation",
+      "input": "ValidateFontInput",
+      "output": "Health",
+      "requiredCapability": "font-validation",
+      "legacyForm": [
+        {
+          "alias": "file",
+          "required": true
+        },
+        {
+          "alias": "plan",
+          "required": true
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "OpaqueId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+    },
+    "SafeInteger": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "PositiveInteger": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "Sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "IpcVersion": {
+      "type": "object",
+      "properties": {
+        "major": {
+          "const": 1
+        },
+        "minor": {
+          "$ref": "#/$defs/SafeInteger"
+        }
+      },
+      "required": [
+        "major",
+        "minor"
+      ],
+      "additionalProperties": false
+    },
+    "PlanVersion": {
+      "enum": [
+        1,
+        2
+      ]
+    },
+    "ExtractionVersion": {
+      "type": "object",
+      "properties": {
+        "major": {
+          "const": 1
+        },
+        "minor": {
+          "$ref": "#/$defs/SafeInteger"
+        }
+      },
+      "required": [
+        "major",
+        "minor"
+      ],
+      "additionalProperties": false
+    },
+    "OperationId": {
+      "enum": [
+        "A01",
+        "A02",
+        "A03",
+        "A04",
+        "A05",
+        "A06",
+        "A07",
+        "A08",
+        "A09",
+        "A10",
+        "A11",
+        "A12",
+        "A13"
+      ]
+    },
+    "Capability": {
+      "enum": [
+        "unlock",
+        "image-pdf",
+        "native-text",
+        "native-text-preview",
+        "forms",
+        "annotations",
+        "redaction-index",
+        "redaction-resolve",
+        "compose",
+        "ocr",
+        "convert",
+        "font-validation",
+        "imported-links",
+        "imported-widgets",
+        "imported-annotations",
+        "transparency",
+        "encrypted-input",
+        "irreversible-copy",
+        "secondary-publication"
+      ]
+    },
+    "Segment": {
+      "type": "object",
+      "properties": {
+        "segmentId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "length": {
+          "$ref": "#/$defs/SafeInteger"
+        },
+        "sha256": {
+          "$ref": "#/$defs/Sha256"
+        },
+        "contentType": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "segmentId",
+        "length",
+        "sha256",
+        "contentType"
+      ],
+      "additionalProperties": false
+    },
+    "Artifact": {
+      "type": "object",
+      "properties": {
+        "artifactId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "bytes": {
+          "$ref": "#/$defs/Segment"
+        },
+        "fileName": {
+          "$ref": "#/$defs/ProposedName"
+        }
+      },
+      "required": [
+        "artifactId",
+        "bytes",
+        "fileName"
+      ],
+      "additionalProperties": false
+    },
+    "SegmentFrame": {
+      "type": "object",
+      "properties": {
+        "sequence": {
+          "$ref": "#/$defs/SafeInteger"
+        },
+        "segments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Segment"
+          }
+        },
+        "declaredBytes": {
+          "$ref": "#/$defs/SafeInteger"
+        }
+      },
+      "required": [
+        "sequence",
+        "segments",
+        "declaredBytes"
+      ],
+      "additionalProperties": false
+    },
+    "Rect": {
+      "type": "object",
+      "properties": {
+        "x0": {
+          "type": "number"
+        },
+        "y0": {
+          "type": "number"
+        },
+        "x1": {
+          "type": "number"
+        },
+        "y1": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "x0",
+        "y0",
+        "x1",
+        "y1"
+      ],
+      "additionalProperties": false
+    },
+    "SourceIdentity": {
+      "type": "object",
+      "properties": {
+        "sourceId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "revision": {
+          "$ref": "#/$defs/SafeInteger"
+        },
+        "externalRevision": {
+          "$ref": "#/$defs/SafeInteger"
+        },
+        "sha256": {
+          "$ref": "#/$defs/Sha256"
+        },
+        "length": {
+          "$ref": "#/$defs/PositiveInteger"
+        }
+      },
+      "required": [
+        "sourceId",
+        "revision",
+        "externalRevision",
+        "sha256",
+        "length"
+      ],
+      "additionalProperties": false
+    },
+    "Occurrence": {
+      "type": "object",
+      "properties": {
+        "occurrenceId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "sourceId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "sourcePageIndex": {
+          "$ref": "#/$defs/SafeInteger"
+        },
+        "rotationDelta": {
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ]
+        },
+        "requiredCapabilities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Capability"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "occurrenceId",
+        "sourceId",
+        "sourcePageIndex",
+        "rotationDelta",
+        "requiredCapabilities"
+      ],
+      "additionalProperties": false
+    },
+    "SourceSnapshot": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "original"
+            },
+            "identity": {
+              "$ref": "#/$defs/SourceIdentity"
+            },
+            "requiredCapabilities": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Capability"
+              },
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "kind",
+            "identity",
+            "requiredCapabilities"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "composed"
+            },
+            "identity": {
+              "$ref": "#/$defs/SourceIdentity"
+            },
+            "derivedFrom": {
+              "$ref": "#/$defs/OpaqueId"
+            },
+            "planRevision": {
+              "$ref": "#/$defs/SafeInteger"
+            },
+            "requiredCapabilities": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Capability"
+              },
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "kind",
+            "identity",
+            "derivedFrom",
+            "planRevision",
+            "requiredCapabilities"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "reopened-redacted"
+            },
+            "identity": {
+              "$ref": "#/$defs/SourceIdentity"
+            },
+            "verifiedArtifact": {
+              "$ref": "#/$defs/OpaqueId"
+            },
+            "receiptId": {
+              "$ref": "#/$defs/OpaqueId"
+            },
+            "requiredCapabilities": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Capability"
+              },
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "kind",
+            "identity",
+            "verifiedArtifact",
+            "receiptId",
+            "requiredCapabilities"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "WindowAuthorization": {
+      "type": "object",
+      "properties": {
+        "windowId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "generation": {
+          "$ref": "#/$defs/SafeInteger"
+        },
+        "grantId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "scope": {
+          "enum": [
+            "read",
+            "produce",
+            "publish"
+          ]
+        }
+      },
+      "required": [
+        "windowId",
+        "generation",
+        "grantId",
+        "scope"
+      ],
+      "additionalProperties": false
+    },
+    "Handshake": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "workerId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "build": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "challengeId": {
+          "$ref": "#/$defs/OpaqueId"
+        }
+      },
+      "required": [
+        "sessionId",
+        "workerId",
+        "build",
+        "challengeId"
+      ],
+      "additionalProperties": false
+    },
+    "Health": {
+      "$ref": "urn:pdf-studio-local:mig005:legacy:1#/$defs/HealthResponse"
+    },
+    "Ready": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "ready"
+            },
+            "ipc": {
+              "$ref": "#/$defs/IpcVersion"
+            },
+            "generation": {
+              "$ref": "#/$defs/SafeInteger"
+            },
+            "engineBuild": {
+              "$ref": "#/$defs/OpaqueId"
+            },
+            "capabilities": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Capability"
+              },
+              "uniqueItems": true
+            },
+            "profile": {
+              "const": "legacy"
+            },
+            "serviceUrl": {
+              "type": "string",
+              "pattern": "^http://(127\\.0\\.0\\.1|localhost)(:[1-9][0-9]*)?$"
+            }
+          },
+          "required": [
+            "kind",
+            "ipc",
+            "generation",
+            "engineBuild",
+            "capabilities",
+            "profile",
+            "serviceUrl"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "ready"
+            },
+            "ipc": {
+              "$ref": "#/$defs/IpcVersion"
+            },
+            "generation": {
+              "$ref": "#/$defs/SafeInteger"
+            },
+            "engineBuild": {
+              "$ref": "#/$defs/OpaqueId"
+            },
+            "capabilities": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Capability"
+              },
+              "uniqueItems": true
+            },
+            "profile": {
+              "const": "native"
+            },
+            "handshake": {
+              "$ref": "#/$defs/Handshake"
+            }
+          },
+          "required": [
+            "kind",
+            "ipc",
+            "generation",
+            "engineBuild",
+            "capabilities",
+            "profile",
+            "handshake"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "ImageAsset": {
+      "type": "object",
+      "properties": {
+        "imageId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "binary": {
+          "$ref": "#/$defs/Segment"
+        }
+      },
+      "required": [
+        "imageId",
+        "binary"
+      ],
+      "additionalProperties": false
+    },
+    "FontAsset": {
+      "type": "object",
+      "properties": {
+        "fontId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "binary": {
+          "$ref": "#/$defs/Segment"
+        },
+        "format": {
+          "enum": [
+            "ttf",
+            "otf"
+          ]
+        }
+      },
+      "required": [
+        "fontId",
+        "binary",
+        "format"
+      ],
+      "additionalProperties": false
+    },
+    "LayoutAsset": {
+      "type": "object",
+      "properties": {
+        "binary": {
+          "$ref": "#/$defs/Segment"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "binary"
+      ],
+      "additionalProperties": false
+    },
+    "UnlockInput": {
+      "type": "object",
+      "properties": {
+        "sourceId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "secretSegment": {
+          "$ref": "#/$defs/Segment"
+        }
+      },
+      "required": [
+        "sourceId"
+      ],
+      "additionalProperties": false
+    },
+    "ImagesInput": {
+      "type": "object",
+      "properties": {
+        "images": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LayoutAsset"
+          },
+          "minItems": 1,
+          "maxItems": 250
+        },
+        "options": {
+          "$ref": "urn:pdf-studio-local:mig005:legacy:1#/$defs/ImageLayout"
+        }
+      },
+      "required": [
+        "images"
+      ],
+      "additionalProperties": false
+    },
+    "PageInput": {
+      "type": "object",
+      "properties": {
+        "sourceId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "pageIndex": {
+          "$ref": "#/$defs/SafeInteger"
+        }
+      },
+      "required": [
+        "sourceId",
+        "pageIndex"
+      ],
+      "additionalProperties": false
+    },
+    "PreviewInput": {
+      "type": "object",
+      "properties": {
+        "sourceId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "plan": {
+          "$ref": "urn:pdf-studio-local:mig005:legacy:1#/$defs/NativeTextPreviewPlan"
+        }
+      },
+      "required": [
+        "sourceId",
+        "plan"
+      ],
+      "additionalProperties": false
+    },
+    "AnnotationsInput": {
+      "type": "object",
+      "properties": {
+        "sourceId": {
+          "$ref": "#/$defs/OpaqueId"
+        }
+      },
+      "required": [
+        "sourceId"
+      ],
+      "additionalProperties": false
+    },
+    "IndexInput": {
+      "type": "object",
+      "properties": {
+        "sourceId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "extractionVersion": {
+          "$ref": "#/$defs/ExtractionVersion"
+        },
+        "options": {
+          "$ref": "urn:pdf-studio-local:mig005:legacy:1#/$defs/RedactionIndexRequest"
+        }
+      },
+      "required": [
+        "sourceId",
+        "extractionVersion"
+      ],
+      "additionalProperties": false
+    },
+    "ResolveInput": {
+      "type": "object",
+      "properties": {
+        "sourceId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "extractionVersion": {
+          "$ref": "#/$defs/ExtractionVersion"
+        },
+        "selections": {
+          "$ref": "urn:pdf-studio-local:mig005:legacy:1#/$defs/ResolveMatches"
+        }
+      },
+      "required": [
+        "sourceId",
+        "extractionVersion",
+        "selections"
+      ],
+      "additionalProperties": false
+    },
+    "ComposeInput": {
+      "type": "object",
+      "properties": {
+        "plan": {
+          "$ref": "urn:pdf-studio-local:mig005:legacy:1#/$defs/OrganizeExportPlan"
+        },
+        "planVersion": {
+          "$ref": "#/$defs/PlanVersion"
+        },
+        "planRevision": {
+          "$ref": "#/$defs/SafeInteger"
+        },
+        "occurrences": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Occurrence"
+          },
+          "minItems": 1
+        },
+        "imageAssets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ImageAsset"
+          },
+          "maxItems": 128
+        },
+        "fontAssets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FontAsset"
+          }
+        },
+        "openPasswordSegment": {
+          "$ref": "#/$defs/Segment"
+        },
+        "ownerPasswordSegment": {
+          "$ref": "#/$defs/Segment"
+        }
+      },
+      "required": [
+        "plan",
+        "planVersion",
+        "planRevision",
+        "occurrences"
+      ],
+      "additionalProperties": false
+    },
+    "OcrInput": {
+      "type": "object",
+      "properties": {
+        "sourceId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "languages": {
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "force-ocr",
+            "skip-text"
+          ]
+        },
+        "deskew": {
+          "type": "boolean"
+        },
+        "rotation": {
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ]
+        }
+      },
+      "required": [
+        "sourceId"
+      ],
+      "additionalProperties": false
+    },
+    "ConvertInput": {
+      "type": "object",
+      "properties": {
+        "sourceId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "options": {
+          "$ref": "urn:pdf-studio-local:mig005:legacy:1#/$defs/ConversionOptions"
+        },
+        "outputFilename": {
+          "$ref": "#/$defs/ProposedName"
+        }
+      },
+      "required": [
+        "sourceId",
+        "options"
+      ],
+      "additionalProperties": false
+    },
+    "ValidateFontInput": {
+      "type": "object",
+      "properties": {
+        "sourceId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "plan": {
+          "$ref": "urn:pdf-studio-local:mig005:legacy:1#/$defs/NativeTextFontValidationPlan"
+        }
+      },
+      "required": [
+        "sourceId",
+        "plan"
+      ],
+      "additionalProperties": false
+    },
+    "TextSpan": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "text": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "urn:pdf-studio-local:mig005:legacy:1#/$defs/NativeTextSource"
+        },
+        "bbox": {
+          "$ref": "#/$defs/Rect"
+        },
+        "pageIndex": {
+          "$ref": "#/$defs/SafeInteger"
+        },
+        "fontWeight": {
+          "enum": [
+            400,
+            700
+          ]
+        },
+        "fontStyle": {
+          "enum": [
+            "normal",
+            "italic"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "source",
+        "bbox",
+        "pageIndex",
+        "fontWeight",
+        "fontStyle"
+      ],
+      "additionalProperties": false
+    },
+    "NativeTextResult": {
+      "type": "object",
+      "properties": {
+        "spans": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TextSpan"
+          }
+        },
+        "extractionVersion": {
+          "$ref": "#/$defs/ExtractionVersion"
+        }
+      },
+      "required": [
+        "spans",
+        "extractionVersion"
+      ],
+      "additionalProperties": false
+    },
+    "FormsResult": {
+      "type": "object",
+      "properties": {
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "urn:pdf-studio-local:mig005:legacy:1#/$defs/PdfFormFieldResponse"
+          }
+        }
+      },
+      "required": [
+        "fields"
+      ],
+      "additionalProperties": false
+    },
+    "AnnotationsResult": {
+      "type": "object",
+      "properties": {
+        "annotations": {
+          "type": "array",
+          "items": {
+            "$ref": "urn:pdf-studio-local:mig005:legacy:1#/$defs/PdfAnnotationResponse"
+          }
+        }
+      },
+      "required": [
+        "annotations"
+      ],
+      "additionalProperties": false
+    },
+    "TextLine": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "rect": {
+            "$ref": "#/$defs/Rect"
+          }
+        },
+        "required": [
+          "text",
+          "rect"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "IndexPage": {
+      "type": "object",
+      "properties": {
+        "page": {
+          "$ref": "#/$defs/PositiveInteger"
+        },
+        "native": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TextLine"
+          }
+        },
+        "ocr": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TextLine"
+          }
+        },
+        "issue": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "page",
+        "native",
+        "ocr",
+        "issue"
+      ],
+      "additionalProperties": false
+    },
+    "IndexResult": {
+      "type": "object",
+      "properties": {
+        "pagesEmitted": {
+          "$ref": "#/$defs/SafeInteger"
+        }
+      },
+      "required": [
+        "pagesEmitted"
+      ],
+      "additionalProperties": false
+    },
+    "ResolvedMatch": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "page": {
+          "$ref": "#/$defs/PositiveInteger"
+        },
+        "rects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Rect"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "id",
+        "page",
+        "rects"
+      ],
+      "additionalProperties": false
+    },
+    "ResolveResult": {
+      "type": "object",
+      "properties": {
+        "matches": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ResolvedMatch"
+          }
+        }
+      },
+      "required": [
+        "matches"
+      ],
+      "additionalProperties": false
+    },
+    "ReceiptZone": {
+      "type": "object",
+      "properties": {
+        "occurrenceId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "page": {
+          "$ref": "#/$defs/PositiveInteger"
+        },
+        "rect": {
+          "$ref": "#/$defs/Rect"
+        }
+      },
+      "required": [
+        "occurrenceId",
+        "page",
+        "rect"
+      ],
+      "additionalProperties": false
+    },
+    "SecureReceipt": {
+      "type": "object",
+      "properties": {
+        "proofVersion": {
+          "const": 1
+        },
+        "receiptId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "generation": {
+          "$ref": "#/$defs/SafeInteger"
+        },
+        "windowId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "requestId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "planRevision": {
+          "$ref": "#/$defs/SafeInteger"
+        },
+        "artifact": {
+          "$ref": "#/$defs/Artifact"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceIdentity"
+          },
+          "minItems": 1
+        },
+        "assets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Segment"
+          }
+        },
+        "zones": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReceiptZone"
+          },
+          "minItems": 1
+        },
+        "method": {
+          "const": "raster-reconstruction"
+        },
+        "offlineVerification": {
+          "const": "verified"
+        },
+        "engineBuild": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "profile": {
+          "const": "native"
+        }
+      },
+      "required": [
+        "proofVersion",
+        "receiptId",
+        "generation",
+        "windowId",
+        "requestId",
+        "planRevision",
+        "artifact",
+        "sources",
+        "assets",
+        "zones",
+        "method",
+        "offlineVerification",
+        "engineBuild",
+        "profile"
+      ],
+      "additionalProperties": false
+    },
+    "HistoricalMarkers": {
+      "type": "object",
+      "properties": {
+        "x-pdf-secure-redaction": {
+          "const": "verified"
+        },
+        "x-pdf-redaction-mode": {
+          "const": "flattened"
+        }
+      },
+      "required": [
+        "x-pdf-secure-redaction",
+        "x-pdf-redaction-mode"
+      ],
+      "additionalProperties": false
+    },
+    "ComposeProof": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "standard"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "historical"
+            },
+            "markers": {
+              "$ref": "#/$defs/HistoricalMarkers"
+            }
+          },
+          "required": [
+            "kind",
+            "markers"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "native"
+            },
+            "receipt": {
+              "$ref": "#/$defs/SecureReceipt"
+            }
+          },
+          "required": [
+            "kind",
+            "receipt"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "ComposeResult": {
+      "type": "object",
+      "properties": {
+        "artifact": {
+          "$ref": "#/$defs/Artifact"
+        },
+        "proof": {
+          "$ref": "#/$defs/ComposeProof"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "$ref": "urn:pdf-studio-local:mig005:legacy:1#/$defs/ExportWarning"
+          }
+        }
+      },
+      "required": [
+        "artifact",
+        "proof",
+        "warnings"
+      ],
+      "additionalProperties": false
+    },
+    "ConversionResult": {
+      "type": "object",
+      "properties": {
+        "artifact": {
+          "$ref": "#/$defs/Artifact"
+        },
+        "format": {
+          "enum": [
+            "docx",
+            "txt",
+            "html",
+            "png",
+            "jpeg"
+          ]
+        },
+        "pages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PositiveInteger"
+          },
+          "minItems": 1
+        },
+        "ocrUsed": {
+          "type": "boolean"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "inputBytes": {
+          "$ref": "#/$defs/SafeInteger"
+        },
+        "outputBytes": {
+          "$ref": "#/$defs/SafeInteger"
+        },
+        "textLayer": {
+          "type": "string"
+        },
+        "docxMode": {
+          "enum": [
+            "editable",
+            "visual"
+          ]
+        }
+      },
+      "required": [
+        "artifact",
+        "format",
+        "pages",
+        "ocrUsed",
+        "warnings",
+        "inputBytes",
+        "outputBytes",
+        "textLayer",
+        "docxMode"
+      ],
+      "additionalProperties": false
+    },
+    "Work": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "const": "A02"
+            },
+            "input": {
+              "$ref": "#/$defs/UnlockInput"
+            }
+          },
+          "required": [
+            "operation",
+            "input"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "const": "A03"
+            },
+            "input": {
+              "$ref": "#/$defs/ImagesInput"
+            }
+          },
+          "required": [
+            "operation",
+            "input"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "const": "A04"
+            },
+            "input": {
+              "$ref": "#/$defs/NativeTextInput"
+            }
+          },
+          "required": [
+            "operation",
+            "input"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "const": "A05"
+            },
+            "input": {
+              "$ref": "#/$defs/PreviewInput"
+            }
+          },
+          "required": [
+            "operation",
+            "input"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "const": "A06"
+            },
+            "input": {
+              "$ref": "#/$defs/PageInput"
+            }
+          },
+          "required": [
+            "operation",
+            "input"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "const": "A07"
+            },
+            "input": {
+              "$ref": "#/$defs/AnnotationsInput"
+            }
+          },
+          "required": [
+            "operation",
+            "input"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "const": "A08"
+            },
+            "input": {
+              "$ref": "#/$defs/IndexInput"
+            }
+          },
+          "required": [
+            "operation",
+            "input"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "const": "A09"
+            },
+            "input": {
+              "$ref": "#/$defs/ResolveInput"
+            }
+          },
+          "required": [
+            "operation",
+            "input"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "const": "A10"
+            },
+            "input": {
+              "$ref": "#/$defs/ComposeInput"
+            }
+          },
+          "required": [
+            "operation",
+            "input"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "const": "A11"
+            },
+            "input": {
+              "$ref": "#/$defs/OcrInput"
+            }
+          },
+          "required": [
+            "operation",
+            "input"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "const": "A12"
+            },
+            "input": {
+              "$ref": "#/$defs/ConvertInput"
+            }
+          },
+          "required": [
+            "operation",
+            "input"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "const": "A13"
+            },
+            "input": {
+              "$ref": "#/$defs/ValidateFontInput"
+            }
+          },
+          "required": [
+            "operation",
+            "input"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "WorkResult": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "const": "A02"
+            },
+            "output": {
+              "$ref": "#/$defs/Artifact"
+            }
+          },
+          "required": [
+            "operation",
+            "output"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "const": "A03"
+            },
+            "output": {
+              "$ref": "#/$defs/Artifact"
+            }
+          },
+          "required": [
+            "operation",
+            "output"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "const": "A04"
+            },
+            "output": {
+              "$ref": "#/$defs/NativeTextResult"
+            }
+          },
+          "required": [
+            "operation",
+            "output"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "const": "A05"
+            },
+            "output": {
+              "$ref": "#/$defs/Artifact"
+            }
+          },
+          "required": [
+            "operation",
+            "output"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "const": "A06"
+            },
+            "output": {
+              "$ref": "#/$defs/FormsResult"
+            }
+          },
+          "required": [
+            "operation",
+            "output"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "const": "A07"
+            },
+            "output": {
+              "$ref": "#/$defs/AnnotationsResult"
+            }
+          },
+          "required": [
+            "operation",
+            "output"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "const": "A08"
+            },
+            "output": {
+              "$ref": "#/$defs/IndexResult"
+            }
+          },
+          "required": [
+            "operation",
+            "output"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "const": "A09"
+            },
+            "output": {
+              "$ref": "#/$defs/ResolveResult"
+            }
+          },
+          "required": [
+            "operation",
+            "output"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "const": "A10"
+            },
+            "output": {
+              "$ref": "#/$defs/ComposeResult"
+            }
+          },
+          "required": [
+            "operation",
+            "output"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "const": "A11"
+            },
+            "output": {
+              "$ref": "#/$defs/Artifact"
+            }
+          },
+          "required": [
+            "operation",
+            "output"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "const": "A12"
+            },
+            "output": {
+              "$ref": "#/$defs/ConversionResult"
+            }
+          },
+          "required": [
+            "operation",
+            "output"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "const": "A13"
+            },
+            "output": {
+              "$ref": "#/$defs/Health"
+            }
+          },
+          "required": [
+            "operation",
+            "output"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Request": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "request"
+        },
+        "ipc": {
+          "$ref": "#/$defs/IpcVersion"
+        },
+        "generation": {
+          "$ref": "#/$defs/SafeInteger"
+        },
+        "requestId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "windowId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "authorization": {
+          "$ref": "#/$defs/WindowAuthorization"
+        },
+        "work": {
+          "$ref": "#/$defs/Work"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceSnapshot"
+          }
+        },
+        "profile": {
+          "enum": [
+            "legacy",
+            "native"
+          ]
+        },
+        "engineBuild": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "deadlineMs": {
+          "$ref": "#/$defs/PositiveInteger"
+        },
+        "frame": {
+          "$ref": "#/$defs/SegmentFrame"
+        }
+      },
+      "required": [
+        "kind",
+        "ipc",
+        "generation",
+        "requestId",
+        "windowId",
+        "authorization",
+        "work",
+        "sources",
+        "profile",
+        "engineBuild",
+        "deadlineMs",
+        "frame"
+      ],
+      "additionalProperties": false
+    },
+    "Cancel": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "cancel"
+        },
+        "ipc": {
+          "$ref": "#/$defs/IpcVersion"
+        },
+        "generation": {
+          "$ref": "#/$defs/SafeInteger"
+        },
+        "requestId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "windowId": {
+          "$ref": "#/$defs/OpaqueId"
+        }
+      },
+      "required": [
+        "kind",
+        "ipc",
+        "generation",
+        "requestId",
+        "windowId"
+      ],
+      "additionalProperties": false
+    },
+    "WriteIntent": {
+      "type": "object",
+      "properties": {
+        "commitId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "destinationId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "revision": {
+          "$ref": "#/$defs/SafeInteger"
+        },
+        "expectedSha256": {
+          "$ref": "#/$defs/Sha256"
+        },
+        "expectedLength": {
+          "$ref": "#/$defs/SafeInteger"
+        }
+      },
+      "required": [
+        "commitId",
+        "destinationId",
+        "revision",
+        "expectedSha256",
+        "expectedLength"
+      ],
+      "additionalProperties": false
+    },
+    "Publication": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "const": "none"
+            }
+          },
+          "required": [
+            "state"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "const": "staged"
+            },
+            "intent": {
+              "$ref": "#/$defs/WriteIntent"
+            }
+          },
+          "required": [
+            "state",
+            "intent"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "const": "committed"
+            },
+            "intent": {
+              "$ref": "#/$defs/WriteIntent"
+            },
+            "observedSha256": {
+              "$ref": "#/$defs/Sha256"
+            },
+            "observedLength": {
+              "$ref": "#/$defs/SafeInteger"
+            }
+          },
+          "required": [
+            "state",
+            "intent",
+            "observedSha256",
+            "observedLength"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "const": "unknown"
+            },
+            "intent": {
+              "$ref": "#/$defs/WriteIntent"
+            },
+            "reason": {
+              "enum": [
+                "missing-ack",
+                "io",
+                "interrupted"
+              ]
+            }
+          },
+          "required": [
+            "state",
+            "intent",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Publications": {
+      "type": "object",
+      "properties": {
+        "primary": {
+          "$ref": "#/$defs/Publication"
+        },
+        "secondary": {
+          "$ref": "#/$defs/Publication"
+        }
+      },
+      "required": [
+        "primary",
+        "secondary"
+      ],
+      "additionalProperties": false
+    },
+    "Failure": {
+      "type": "object",
+      "properties": {
+        "stage": {
+          "enum": [
+            "admission",
+            "transfer",
+            "execution",
+            "verification",
+            "publish",
+            "reconcile"
+          ]
+        },
+        "code": {
+          "enum": [
+            "PasswordRequired",
+            "PasswordInvalid",
+            "PermissionDenied",
+            "InvalidPdf",
+            "Unsupported",
+            "Conflict",
+            "ResourceLimit",
+            "IntegrityFailed",
+            "Cancelled",
+            "Timeout",
+            "EngineUnavailable",
+            "Io",
+            "CommitUnknown",
+            "ProtocolError"
+          ]
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "effect": {
+          "enum": [
+            "none",
+            "staged",
+            "committed",
+            "unknown"
+          ]
+        }
+      },
+      "required": [
+        "stage",
+        "code",
+        "retryable",
+        "effect"
+      ],
+      "additionalProperties": false
+    },
+    "Event": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "queued"
+            },
+            "ipc": {
+              "$ref": "#/$defs/IpcVersion"
+            },
+            "generation": {
+              "$ref": "#/$defs/SafeInteger"
+            },
+            "requestId": {
+              "$ref": "#/$defs/OpaqueId"
+            },
+            "sequence": {
+              "$ref": "#/$defs/SafeInteger"
+            }
+          },
+          "required": [
+            "kind",
+            "ipc",
+            "generation",
+            "requestId",
+            "sequence"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "running"
+            },
+            "ipc": {
+              "$ref": "#/$defs/IpcVersion"
+            },
+            "generation": {
+              "$ref": "#/$defs/SafeInteger"
+            },
+            "requestId": {
+              "$ref": "#/$defs/OpaqueId"
+            },
+            "sequence": {
+              "$ref": "#/$defs/SafeInteger"
+            }
+          },
+          "required": [
+            "kind",
+            "ipc",
+            "generation",
+            "requestId",
+            "sequence"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "progress"
+            },
+            "ipc": {
+              "$ref": "#/$defs/IpcVersion"
+            },
+            "generation": {
+              "$ref": "#/$defs/SafeInteger"
+            },
+            "requestId": {
+              "$ref": "#/$defs/OpaqueId"
+            },
+            "sequence": {
+              "$ref": "#/$defs/SafeInteger"
+            },
+            "phase": {
+              "enum": [
+                "read",
+                "process",
+                "verify",
+                "transfer"
+              ]
+            },
+            "completed": {
+              "$ref": "#/$defs/SafeInteger"
+            },
+            "total": {
+              "$ref": "#/$defs/PositiveInteger"
+            }
+          },
+          "required": [
+            "kind",
+            "ipc",
+            "generation",
+            "requestId",
+            "sequence",
+            "phase"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "page"
+            },
+            "ipc": {
+              "$ref": "#/$defs/IpcVersion"
+            },
+            "generation": {
+              "$ref": "#/$defs/SafeInteger"
+            },
+            "requestId": {
+              "$ref": "#/$defs/OpaqueId"
+            },
+            "sequence": {
+              "$ref": "#/$defs/SafeInteger"
+            },
+            "data": {
+              "$ref": "#/$defs/IndexPage"
+            }
+          },
+          "required": [
+            "kind",
+            "ipc",
+            "generation",
+            "requestId",
+            "sequence",
+            "data"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "result"
+            },
+            "ipc": {
+              "$ref": "#/$defs/IpcVersion"
+            },
+            "generation": {
+              "$ref": "#/$defs/SafeInteger"
+            },
+            "requestId": {
+              "$ref": "#/$defs/OpaqueId"
+            },
+            "sequence": {
+              "$ref": "#/$defs/SafeInteger"
+            },
+            "result": {
+              "$ref": "#/$defs/WorkResult"
+            },
+            "publications": {
+              "$ref": "#/$defs/Publications"
+            }
+          },
+          "required": [
+            "kind",
+            "ipc",
+            "generation",
+            "requestId",
+            "sequence",
+            "result",
+            "publications"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "failed"
+            },
+            "ipc": {
+              "$ref": "#/$defs/IpcVersion"
+            },
+            "generation": {
+              "$ref": "#/$defs/SafeInteger"
+            },
+            "requestId": {
+              "$ref": "#/$defs/OpaqueId"
+            },
+            "sequence": {
+              "$ref": "#/$defs/SafeInteger"
+            },
+            "error": {
+              "$ref": "#/$defs/Failure"
+            },
+            "publications": {
+              "$ref": "#/$defs/Publications"
+            }
+          },
+          "required": [
+            "kind",
+            "ipc",
+            "generation",
+            "requestId",
+            "sequence",
+            "error",
+            "publications"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "cancelled"
+            },
+            "ipc": {
+              "$ref": "#/$defs/IpcVersion"
+            },
+            "generation": {
+              "$ref": "#/$defs/SafeInteger"
+            },
+            "requestId": {
+              "$ref": "#/$defs/OpaqueId"
+            },
+            "sequence": {
+              "$ref": "#/$defs/SafeInteger"
+            },
+            "publications": {
+              "$ref": "#/$defs/Publications"
+            }
+          },
+          "required": [
+            "kind",
+            "ipc",
+            "generation",
+            "requestId",
+            "sequence",
+            "publications"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "NativeTextInput": {
+      "type": "object",
+      "properties": {
+        "sourceId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "pageIndex": {
+          "$ref": "#/$defs/SafeInteger"
+        },
+        "extractionVersion": {
+          "$ref": "#/$defs/ExtractionVersion"
+        }
+      },
+      "required": [
+        "sourceId",
+        "pageIndex",
+        "extractionVersion"
+      ],
+      "additionalProperties": false
+    },
+    "ProposedName": {
+      "type": "string",
+      "pattern": "^(?!\\.{1,2}$)[^/\\\\\\u0000-\\u001f]+$"
+    }
+  }
+}

@@ -1,0 +1,741 @@
+{
+  "version": 1,
+  "ipc": {
+    "major": 1,
+    "minor": 0
+  },
+  "sourceIdentity": {
+    "sourceId": "s1",
+    "revision": 8,
+    "externalRevision": 2,
+    "sha256": "f76e3b5df9c51128c4e3380d786b323e94c4711d23c3055a1f222caa66664682",
+    "length": 100
+  },
+  "nativeReady": {
+    "kind": "ready",
+    "ipc": {
+      "major": 1,
+      "minor": 0
+    },
+    "generation": 3,
+    "engineBuild": "qa-build",
+    "capabilities": [
+      "compose"
+    ],
+    "profile": "native",
+    "handshake": {
+      "sessionId": "session-1",
+      "workerId": "worker-1",
+      "build": "qa-build",
+      "challengeId": "challenge-1"
+    }
+  },
+  "operations": {
+    "A01": {
+      "input": {
+        "kind": "ready",
+        "ipc": {
+          "major": 1,
+          "minor": 0
+        },
+        "generation": 3,
+        "engineBuild": "qa-build",
+        "capabilities": [
+          "compose"
+        ],
+        "profile": "legacy",
+        "serviceUrl": "http://127.0.0.1:8000"
+      },
+      "invalidInput": {
+        "kind": "ready",
+        "ipc": {
+          "major": 1,
+          "minor": 0
+        },
+        "generation": 3,
+        "engineBuild": "qa-build",
+        "capabilities": [
+          "compose"
+        ],
+        "profile": "native",
+        "handshake": {
+          "sessionId": "session-1",
+          "workerId": "worker-1",
+          "build": "qa-build",
+          "challengeId": "challenge-1"
+        },
+        "serviceUrl": "http://127.0.0.1:8000"
+      },
+      "output": {
+        "status": "ok"
+      },
+      "invalidOutput": {
+        "status": "starting"
+      }
+    },
+    "A02": {
+      "input": {
+        "sourceId": "s1"
+      },
+      "invalidInput": {
+        "sourceId": ""
+      },
+      "output": {
+        "artifactId": "artifact-1",
+        "fileName": "qa.pdf",
+        "bytes": {
+          "segmentId": "result-1",
+          "length": 24,
+          "sha256": "f76e3b5df9c51128c4e3380d786b323e94c4711d23c3055a1f222caa66664682",
+          "contentType": "application/pdf"
+        }
+      },
+      "invalidOutput": {
+        "fileName": "x"
+      }
+    },
+    "A03": {
+      "input": {
+        "images": [
+          {
+            "binary": {
+              "segmentId": "s-image",
+              "length": 16,
+              "sha256": "f76e3b5df9c51128c4e3380d786b323e94c4711d23c3055a1f222caa66664682",
+              "contentType": "image/png"
+            }
+          }
+        ],
+        "options": {}
+      },
+      "invalidInput": {
+        "images": []
+      },
+      "output": {
+        "artifactId": "artifact-1",
+        "fileName": "qa.pdf",
+        "bytes": {
+          "segmentId": "result-1",
+          "length": 24,
+          "sha256": "f76e3b5df9c51128c4e3380d786b323e94c4711d23c3055a1f222caa66664682",
+          "contentType": "application/pdf"
+        }
+      },
+      "invalidOutput": {
+        "artifactId": "",
+        "fileName": "qa.pdf",
+        "bytes": {
+          "segmentId": "result-1",
+          "length": 24,
+          "sha256": "f76e3b5df9c51128c4e3380d786b323e94c4711d23c3055a1f222caa66664682",
+          "contentType": "application/pdf"
+        }
+      }
+    },
+    "A04": {
+      "input": {
+        "sourceId": "s1",
+        "pageIndex": 0,
+        "extractionVersion": {
+          "major": 1,
+          "minor": 0
+        }
+      },
+      "invalidInput": {
+        "sourceId": "s1",
+        "pageIndex": -1,
+        "extractionVersion": {
+          "major": 1,
+          "minor": 0
+        }
+      },
+      "output": {
+        "extractionVersion": {
+          "major": 1,
+          "minor": 0
+        },
+        "spans": [
+          {
+            "id": "span-1",
+            "text": "QA",
+            "source": {
+              "sourceId": "p0-b0-l0-s0",
+              "sourceText": "QA",
+              "sourceBBox": {
+                "x0": 12,
+                "y0": 24,
+                "x1": 60,
+                "y1": 42
+              },
+              "sourceOrigin": {
+                "x": 12,
+                "y": 32
+              },
+              "sourceFontName": "Helvetica",
+              "sourceFontResourceId": null,
+              "sourceFontSize": 12,
+              "sourceColor": "#000000",
+              "sourceRotation": 0,
+              "sourceFingerprint": "f76e3b5df9c51128c4e3380d786b323e94c4711d23c3055a1f222caa66664682"
+            },
+            "bbox": {
+              "x0": 12,
+              "y0": 24,
+              "x1": 60,
+              "y1": 42
+            },
+            "pageIndex": 0,
+            "fontWeight": 400,
+            "fontStyle": "normal"
+          }
+        ]
+      },
+      "invalidOutput": {
+        "spans": []
+      }
+    },
+    "A05": {
+      "input": {
+        "sourceId": "s1",
+        "plan": {
+          "pageIndex": 0,
+          "rotation": 270,
+          "edits": [
+            {
+              "id": "edit-1",
+              "type": "native_text",
+              "page": 1,
+              "rect": {
+                "x0": 12,
+                "y0": 24,
+                "x1": 60,
+                "y1": 42
+              },
+              "source": {
+                "sourceId": "p0-b0-l0-s0",
+                "sourceText": "QA",
+                "sourceBBox": {
+                  "x0": 12,
+                  "y0": 24,
+                  "x1": 60,
+                  "y1": 42
+                },
+                "sourceOrigin": {
+                  "x": 12,
+                  "y": 32
+                },
+                "sourceFontName": "Helvetica",
+                "sourceFontResourceId": null,
+                "sourceFontSize": 12,
+                "sourceColor": "#000000",
+                "sourceRotation": 0,
+                "sourceFingerprint": "f76e3b5df9c51128c4e3380d786b323e94c4711d23c3055a1f222caa66664682"
+              },
+              "text": "QA retouché",
+              "style": {
+                "fontFamily": "Helvetica",
+                "fontSize": 12,
+                "color": "#000000"
+              }
+            }
+          ]
+        }
+      },
+      "invalidInput": {
+        "sourceId": "s1",
+        "plan": {
+          "pageIndex": 0,
+          "edits": []
+        }
+      },
+      "output": {
+        "artifactId": "artifact-1",
+        "fileName": "qa.pdf",
+        "bytes": {
+          "segmentId": "result-1",
+          "length": 24,
+          "sha256": "f76e3b5df9c51128c4e3380d786b323e94c4711d23c3055a1f222caa66664682",
+          "contentType": "image/png"
+        }
+      },
+      "invalidOutput": {
+        "artifactId": "artifact-1",
+        "fileName": "qa.pdf",
+        "bytes": {
+          "length": 1
+        }
+      }
+    },
+    "A06": {
+      "input": {
+        "sourceId": "s1",
+        "pageIndex": 0
+      },
+      "invalidInput": {
+        "sourceId": "s1",
+        "pageIndex": null
+      },
+      "output": {
+        "fields": [
+          {
+            "id": "widget-1",
+            "pageIndex": 0,
+            "name": "code",
+            "fieldType": "text",
+            "value": "QA",
+            "rect": {
+              "x0": 12,
+              "y0": 24,
+              "x1": 60,
+              "y1": 42
+            },
+            "readOnly": true
+          }
+        ]
+      },
+      "invalidOutput": {
+        "fields": [
+          {
+            "id": "widget-2",
+            "fieldType": "wrong"
+          }
+        ]
+      }
+    },
+    "A07": {
+      "input": {
+        "sourceId": "s1"
+      },
+      "invalidInput": {
+        "sourceId": 5
+      },
+      "output": {
+        "annotations": [
+          {
+            "id": "a1",
+            "pageIndex": 0,
+            "type": "comment",
+            "rect": {
+              "x0": 12,
+              "y0": 24,
+              "x1": 60,
+              "y1": 42
+            },
+            "content": "Annotation synthétique",
+            "author": null
+          }
+        ]
+      },
+      "invalidOutput": {
+        "annotations": null
+      }
+    },
+    "A08": {
+      "input": {
+        "sourceId": "s1",
+        "extractionVersion": {
+          "major": 1,
+          "minor": 0
+        },
+        "options": {
+          "editedOnly": true
+        }
+      },
+      "invalidInput": {
+        "sourceId": "s1",
+        "extractionVersion": {
+          "major": 42,
+          "minor": 0
+        }
+      },
+      "output": {
+        "pagesEmitted": 2
+      },
+      "invalidOutput": {
+        "pagesEmitted": -1
+      }
+    },
+    "A09": {
+      "input": {
+        "sourceId": "s1",
+        "extractionVersion": {
+          "major": 1,
+          "minor": 0
+        },
+        "selections": {
+          "matches": [
+            {
+              "id": "match-1",
+              "page": 1,
+              "proof": {
+                "digest": "f76e3b5df9c51128c4e3380d786b323e94c4711d23c3055a1f222caa66664682",
+                "start": 0,
+                "end": 2,
+                "text": "QA"
+              }
+            }
+          ]
+        }
+      },
+      "invalidInput": {
+        "sourceId": "s1",
+        "extractionVersion": {
+          "major": 1,
+          "minor": 0
+        },
+        "selections": {
+          "matches": []
+        }
+      },
+      "output": {
+        "matches": [
+          {
+            "id": "match-1",
+            "page": 1,
+            "rects": [
+              {
+                "x0": 12,
+                "y0": 24,
+                "x1": 60,
+                "y1": 42
+              }
+            ]
+          }
+        ]
+      },
+      "invalidOutput": {
+        "matches": [
+          {
+            "id": "match-1",
+            "page": 0,
+            "rects": [
+              {
+                "x0": 12,
+                "y0": 24,
+                "x1": 60,
+                "y1": 42
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "A10": {
+      "input": {
+        "plan": {
+          "schemaVersion": 2,
+          "exportOptions": null,
+          "pages": [
+            {
+              "sourceDocumentId": "s1",
+              "sourcePageIndex": 0,
+              "rotation": 90
+            }
+          ],
+          "signatureImages": [
+            {
+              "id": "image-1",
+              "mimeType": "image/png",
+              "width": 160,
+              "height": 80
+            }
+          ]
+        },
+        "planVersion": 2,
+        "planRevision": 4,
+        "occurrences": [
+          {
+            "occurrenceId": "p1",
+            "sourceId": "s1",
+            "sourcePageIndex": 0,
+            "rotationDelta": 90,
+            "requiredCapabilities": [
+              "imported-widgets"
+            ]
+          }
+        ],
+        "imageAssets": [
+          {
+            "imageId": "image-1",
+            "binary": {
+              "segmentId": "s-image",
+              "length": 16,
+              "sha256": "f76e3b5df9c51128c4e3380d786b323e94c4711d23c3055a1f222caa66664682",
+              "contentType": "image/png"
+            }
+          }
+        ]
+      },
+      "invalidInput": {
+        "plan": {
+          "schemaVersion": 2,
+          "exportOptions": null,
+          "pages": [
+            {
+              "sourceDocumentId": "s1",
+              "sourcePageIndex": 0,
+              "rotation": 90
+            }
+          ],
+          "signatureImages": [
+            {
+              "id": "image-1",
+              "mimeType": "image/png",
+              "width": 160,
+              "height": 80
+            }
+          ]
+        },
+        "planVersion": 3,
+        "planRevision": 4,
+        "occurrences": [
+          {
+            "occurrenceId": "p1",
+            "sourceId": "s1",
+            "sourcePageIndex": 0,
+            "rotationDelta": 90,
+            "requiredCapabilities": [
+              "imported-widgets"
+            ]
+          }
+        ],
+        "imageAssets": [
+          {
+            "imageId": "image-1",
+            "binary": {
+              "segmentId": "s-image",
+              "length": 16,
+              "sha256": "f76e3b5df9c51128c4e3380d786b323e94c4711d23c3055a1f222caa66664682",
+              "contentType": "image/png"
+            }
+          }
+        ]
+      },
+      "output": {
+        "artifact": {
+          "artifactId": "artifact-1",
+          "fileName": "qa.pdf",
+          "bytes": {
+            "segmentId": "result-1",
+            "length": 24,
+            "sha256": "f76e3b5df9c51128c4e3380d786b323e94c4711d23c3055a1f222caa66664682",
+            "contentType": "application/pdf"
+          }
+        },
+        "proof": {
+          "kind": "historical",
+          "markers": {
+            "x-pdf-secure-redaction": "verified",
+            "x-pdf-redaction-mode": "flattened"
+          }
+        },
+        "warnings": []
+      },
+      "invalidOutput": {
+        "artifact": {
+          "artifactId": "artifact-1",
+          "fileName": "qa.pdf",
+          "bytes": {
+            "segmentId": "result-1",
+            "length": 24,
+            "sha256": "f76e3b5df9c51128c4e3380d786b323e94c4711d23c3055a1f222caa66664682",
+            "contentType": "application/pdf"
+          }
+        },
+        "proof": {
+          "kind": "historical",
+          "markers": {
+            "x-pdf-secure-redaction": "verified"
+          }
+        },
+        "warnings": []
+      }
+    },
+    "A11": {
+      "input": {
+        "sourceId": "s1",
+        "mode": "skip-text",
+        "rotation": 90,
+        "deskew": false
+      },
+      "invalidInput": {
+        "sourceId": "s1",
+        "mode": "unknown"
+      },
+      "output": {
+        "artifactId": "artifact-1",
+        "fileName": "qa.pdf",
+        "bytes": {
+          "segmentId": "result-1",
+          "length": 24,
+          "sha256": "f76e3b5df9c51128c4e3380d786b323e94c4711d23c3055a1f222caa66664682",
+          "contentType": "application/pdf"
+        }
+      },
+      "invalidOutput": {
+        "artifactId": "artifact-1",
+        "fileName": "qa.pdf",
+        "bytes": null
+      }
+    },
+    "A12": {
+      "input": {
+        "sourceId": "s1",
+        "options": {
+          "target_format": "txt",
+          "pages": "1-2",
+          "ocr_mode": "auto"
+        }
+      },
+      "invalidInput": {
+        "sourceId": "s1",
+        "options": {
+          "target_format": "pdf"
+        }
+      },
+      "output": {
+        "artifact": {
+          "artifactId": "artifact-1",
+          "fileName": "qa.pdf",
+          "bytes": {
+            "segmentId": "result-1",
+            "length": 24,
+            "sha256": "f76e3b5df9c51128c4e3380d786b323e94c4711d23c3055a1f222caa66664682",
+            "contentType": "text/plain"
+          }
+        },
+        "format": "txt",
+        "pages": [
+          1,
+          2
+        ],
+        "ocrUsed": false,
+        "warnings": [],
+        "inputBytes": 100,
+        "outputBytes": 24,
+        "textLayer": "native",
+        "docxMode": "editable"
+      },
+      "invalidOutput": {
+        "format": "txt",
+        "pages": []
+      }
+    },
+    "A13": {
+      "input": {
+        "sourceId": "s1",
+        "plan": {
+          "pageIndex": 0,
+          "edit": {
+            "id": "edit-1",
+            "type": "native_text",
+            "page": 1,
+            "rect": {
+              "x0": 12,
+              "y0": 24,
+              "x1": 60,
+              "y1": 42
+            },
+            "source": {
+              "sourceId": "p0-b0-l0-s0",
+              "sourceText": "QA",
+              "sourceBBox": {
+                "x0": 12,
+                "y0": 24,
+                "x1": 60,
+                "y1": 42
+              },
+              "sourceOrigin": {
+                "x": 12,
+                "y": 32
+              },
+              "sourceFontName": "Helvetica",
+              "sourceFontResourceId": null,
+              "sourceFontSize": 12,
+              "sourceColor": "#000000",
+              "sourceRotation": 0,
+              "sourceFingerprint": "f76e3b5df9c51128c4e3380d786b323e94c4711d23c3055a1f222caa66664682"
+            },
+            "text": "QA retouché",
+            "style": {
+              "fontFamily": "Helvetica",
+              "fontSize": 12,
+              "color": "#000000"
+            }
+          }
+        }
+      },
+      "invalidInput": {
+        "sourceId": "s1",
+        "plan": {
+          "pageIndex": 0
+        }
+      },
+      "output": {
+        "status": "ok"
+      },
+      "invalidOutput": {
+        "status": "accepted"
+      }
+    }
+  },
+  "historicalExport": {
+    "v1": {
+      "pages": [
+        {
+          "sourcePageIndex": 0
+        },
+        {
+          "sourcePageIndex": 0
+        }
+      ]
+    },
+    "v2": {
+      "schemaVersion": 2,
+      "exportOptions": null,
+      "pages": [
+        {
+          "sourceDocumentId": "s1",
+          "sourcePageIndex": 0,
+          "rotation": 90
+        }
+      ],
+      "signatureImages": [
+        {
+          "id": "image-1",
+          "mimeType": "image/png",
+          "width": 160,
+          "height": 80
+        }
+      ]
+    },
+    "v2Multipart": {
+      "documentIds": [
+        "s1"
+      ],
+      "imageIds": [
+        "image-1"
+      ],
+      "fixture": "editor-image.png"
+    },
+    "unsafeLegacyResult": {
+      "artifact": {
+        "artifactId": "artifact-1",
+        "fileName": "qa.pdf",
+        "bytes": {
+          "segmentId": "result-1",
+          "length": 24,
+          "sha256": "f76e3b5df9c51128c4e3380d786b323e94c4711d23c3055a1f222caa66664682",
+          "contentType": "application/pdf"
+        }
+      },
+      "proof": {
+        "kind": "historical",
+        "markers": {
+          "x-pdf-secure-redaction": "verified"
+        }
+      },
+      "warnings": []
+    }
+  }
+}
