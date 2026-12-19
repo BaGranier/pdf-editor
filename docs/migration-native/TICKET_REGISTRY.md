@@ -15,7 +15,7 @@ READY indique qu’une réservation peut être instruite. Avant IN_PROGRESS, le 
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | [MIG-001](tickets/00-foundation/MIG-001-provenance-et-compatibilite-des-composants.md) Provenance et compatibilité des composants | 00 | P0 | L | critique | — | Astra 6.3 | High | droits des composants | — | BLOCKED | — | — | C1 et A1 · droits, sources, notices, cibles et visas non établis. [Preuves et reprise](MIG-001_REPRISE.md) |
 | [MIG-002](tickets/00-foundation/MIG-002-reference-desktop-et-budgets-reproductibles.md) Référence desktop et budgets reproductibles | 00 | P0 | L | critique | — | Sol | High | mesure desktop | — | READY | — | — | — |
-| [MIG-003](tickets/00-foundation/MIG-003-manifeste-du-corpus-et-oracles-synthetiques.md) Manifeste du corpus et oracles synthétiques | 00 | P0 | M | élevé | — | Sol | High | oracles PDF | — | READY | — | — | — |
+| [MIG-003](tickets/00-foundation/MIG-003-manifeste-du-corpus-et-oracles-synthetiques.md) Manifeste du corpus et oracles synthétiques | 00 | P0 | M | élevé | — | Sol | High | oracles PDF | Codex | IN_PROGRESS | agent/20261216T213020267043Z | — | — |
 | [MIG-004](tickets/00-foundation/MIG-004-reproduction-historique-en-presentation-et-a-lexport.md) Reproduction historique en présentation et à l’export | 00 | P0 | L | élevé | — | Sol | High | QA de présentation | — | READY | — | — | — |
 | [MIG-005](tickets/00-foundation/MIG-005-schema-commun-et-regles-de-compatibilite.md) Schéma commun et règles de compatibilité | 00 | P0 | L | critique | — | Astra 6.3 | Extra High | contrat UI, shell, moteur et QA | — | READY | — | — | — |
 | [MIG-006](tickets/00-foundation/MIG-006-ouverture-composition-et-ecriture-mupdf-rs.md) Ouverture, composition et écriture MuPDF-rs | 00 | P0 | L | critique | MIG-001, MIG-003 | Astra 6.3 | Extra High | greffe PDF et ABI | — | BACKLOG | — | — | Prérequis non intégrés |
@@ -97,3 +97,4 @@ Le coordinateur ajoute une ligne lors du passage à IN_PROGRESS, dans le même c
 
 | Ticket | SHA avant réservation | Agent | Relecteur indépendant | Hôte et profil | Créneau UTC | Ports | Chemins et verrous | Modèle et effort retenus |
 |---|---|---|---|---|---|---|---|---|
+| MIG-003 | 205811f37eef6c718aa2e0d5f90401cfd39404f1 | Codex | Mainteneur du projet (confirmé dans la session) | 394aa150bf76 · Linux x86_64 WSL2 headless · Python 3.12.16 | 2026-12-19T15:52:52Z/2026-12-19T22:00:00Z | aucun | Fiche MIG-003 et experiments/migration-native/MIG-003/ · corpus exclusif · sorties et outillage QA local isolés · aucun banc natif | Codex GPT-6 de la session · variante et effort non exposés |
