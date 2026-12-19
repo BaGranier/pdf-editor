@@ -114,3 +114,12 @@ Ajouter une entrée par tentative, sans effacer les précédentes.
 - Écarts, risques, régressions, corrections attendues et décision motivée —
 - Autorisation, résolution de conflits, anciens et nouveaux SHA, commit de rapport —
 - Contrôles après intégration, état du registre, statut final et porte de lot —
+
+### 19 décembre 2026 · verdict du mainteneur
+
+Le mainteneur du projet, relecteur indépendant désigné à la réservation, a confirmé avoir relu MIG-003 et a validé le ticket dans la session de coordination. Le verdict porte sur la réalisation `d0ded97ba2e443a9ce78622a0f931a85df0d492b` et le rapport `1271d8091b49a0bd450c8e421be009d6170988df`. Codex consigne ce verdict en tant que coordinateur.
+
+- **Preuves de revue.** Les résultats pour C1, C2, C3 et A1, les cinq tests ignorés et les limites sont consignés au §16. Le mainteneur a communiqué son verdict. Aucun rejeu indépendant supplémentaire n’a été communiqué.
+- **Contre-vérifications du coordinateur.** Continuité Git, ascendance du plan et du raccordement, contrôles DOC, 48 empreintes figées du manifeste et diff du périmètre au code 0 sur Linux x86_64 WSL2. `git rev-parse --verify --quiet refs/heads/main` retourne 1 dans ce clone.
+- **Décision de branche.** Le mainteneur demande de poursuivre sur la branche de migration, sans fusion sur `main`. Les preuves restent sur la branche de session `agent/20261216T213020267043Z`. La branche centrale du chantier est `migration/python-to-native`. Cette décision porte sur la destination des travaux.
+- **Statut.** `VALIDATED` dans le registre. La comparaison pré-intégration avec `main` reste à obtenir du dépôt de référence. L’intégration des commits de réalisation et de rapport, la vérification des SHA intégrés et le passage à `DONE` suivent ce contrôle. Aucun push.
