@@ -2412,6 +2412,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "pdf-core"
+version = "0.1.0"
+
+[[package]]
 name = "pdf-studio-local"
 version = "0.2.0"
 dependencies = [
