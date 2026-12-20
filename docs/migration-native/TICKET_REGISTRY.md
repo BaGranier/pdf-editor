@@ -127,6 +127,7 @@ Le coordinateur ajoute une ligne lors du passage à IN_PROGRESS, dans le même c
 | MIG-005 | 3bfea08bfe3ea5ef293f8f202680de93d97999d0 | Codex | Mainteneur du projet (confirmé dans la session) | 394aa150bf76 · Linux x86_64 WSL2 headless · Python 3.12.16, Node 22.22.0 | 2026-12-19T16:42:00Z/2026-12-20T00:42:00Z | aucun | Fiche MIG-005 et experiments/migration-native/MIG-005/ · schéma v1 exclusif · outils et sorties QA isolés · aucun banc moteur natif | Codex GPT-6 de la session · variante et effort non exposés |
 | MIG-MVP-001 | 611fcf9b95387ed01ee235398dd202d8c6b71c00 | Codex | Mainteneur (revue à effectuer) | ba101f8c304f Linux x86_64 Debian 12 | 2026-12-20T11:01:00Z/2026-12-20T23:59:59Z | aucun service natif | apps/web, apps/desktop, docs, README, QA expérimentale, .cache/mvp, data/output/MIG-MVP-001 | Codex GPT-6 de la session, effort non exposé |
 | MIG-MVP-002 | 01cb25c77f7cd854dc155de6f1b1350006119507 | Codex | Mainteneur (revue et recette Windows à effectuer) | 7eff5ec811b3 Debian 12 x86_64 WSL2 | 2026-12-20T12:14:47Z/2026-12-20T23:59:59Z | aucun service natif | apps/desktop, apps/web/src/native, docs, README, .gitattributes, scripts et expériences MIG-MVP-002, .cache/mvp002, data/output/MIG-MVP-002 | Codex GPT-6 de la session, variante et effort non exposés |
+| MIG-MVP-002 | 5e3efc65c74e2a14cb06cdab6a92e1527ba2782e | Codex | Mainteneur (recette Windows et revue) | 1b525cfbfaf6 Debian 12 x86_64 | 2026-12-20T23:22:32Z/2026-12-21T07:22:32Z | aucun | Reprise E0425 sur agent/20261220T232232228955Z · apps/desktop, profil et tests MIG-MVP-002, .gitattributes, scripts, docs, .cache/mvp002-msvc | Codex GPT-6 de la session, variante et effort non exposés |
 
 ## Mission transversale du 20 décembre 2026
 
@@ -135,4 +136,4 @@ Chaque mission correspond au mandat direct du mainteneur sur la branche de sa se
 | Mission | Agent | Statut | Branche |
 |---|---|---|---|
 | [MIG-MVP-001](tickets/MIG-MVP-001_NATIVE_BACKEND_MVP.md) | Codex | PARTIAL | agent/20261220T110103973465Z |
-| [MIG-MVP-002](tickets/MIG-MVP-002_MUPDF_NATIVE_BACKEND.md) | Codex | PARTIAL | agent/20261220T121447251668Z |
+| [MIG-MVP-002](tickets/MIG-MVP-002_MUPDF_NATIVE_BACKEND.md) | Codex | IN_PROGRESS | agent/20261220T232232228955Z |
