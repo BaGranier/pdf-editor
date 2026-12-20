@@ -1,0 +1,10 @@
+{
+  "identifier": "com.local.pdfstudio.native",
+  "build": { "frontendDist": "../../web/build/native", "devUrl": null },
+  "app": {
+    "security": {
+      "csp": "default-src 'self' customprotocol: asset:; connect-src ipc: http://ipc.localhost 'self'; img-src 'self' asset: blob: data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:"
+    }
+  },
+  "bundle": { "active": false }
+}

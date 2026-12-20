@@ -2420,14 +2420,17 @@ name = "pdf-studio-local"
 version = "0.2.0"
 dependencies = [
  "libc",
+ "pdf-core",
  "percent-encoding",
  "rfd",
  "serde",
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-build",
  "tauri-plugin-shell",
  "tauri-plugin-single-instance",
+ "tempfile",
  "windows-sys 0.61.2",
 ]
 

@@ -39,7 +39,10 @@ const { version } = JSON.parse(readFileSync(new URL("./package.json", import.met
 
 export default defineConfig({
   define: { "import.meta.env.VITE_APP_VERSION": JSON.stringify(version) },
-  plugins: [react(), pdfLinkWorker(), process.env.VITE_LINUX_DESKTOP === "1" && pdfJsAssets(), {
+  plugins: [react(), process.env.VITE_NATIVE_MVP === "1" && {
+    name: "native-entry",
+    transformIndexHtml: { order: "pre", handler: (html: string) => html.replace("/src/main.tsx", "/src/native/main.tsx") },
+  }, pdfLinkWorker(), process.env.VITE_LINUX_DESKTOP === "1" && pdfJsAssets(), {
     name: "font-attribution-notice",
     configureServer(server) {
       server.middlewares.use((request, response, next) => {

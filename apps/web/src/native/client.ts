@@ -1,0 +1,69 @@
+import { invoke } from "@tauri-apps/api/core";
+import { decodeNativeOpen } from "../desktop/files";
+import { loadPdfDocument } from "../pdf/documentLoading";
+import type { OrganizedPage } from "../organize/pagePlan";
+import type { ComposeInput, Failure, Publications, Ready } from "./contract";
+
+export function message(error: unknown): string {
+  const messages: Partial<Record<Failure["code"], string>> = {
+    InvalidPdf: "PDF invalide ou structure non prise en charge.",
+    PermissionDenied: "Document protégé ou signé, ou accès refusé.",
+    Unsupported: "PDF ou opération non pris en charge. Les annotations, formulaires, signatures et structures complexes sont refusés.",
+    ResourceLimit: "Limite du prototype atteinte (25 Mio, 500 pages, 10 000 objets).",
+    Conflict: "Destination existante ou document indisponible. Choisissez un nouveau nom.",
+    CommitUnknown: "Écriture incertaine. Vérifiez la destination avant toute reprise. Export bloqué pour cette session.",
+    IntegrityFailed: "Le contrôle de la copie a échoué.",
+    Io: "Erreur de lecture ou d’écriture. Choisissez un fichier local avec l’extension .pdf.",
+    Cancelled: "Opération annulée.",
+  };
+  return messages[error as Failure["code"]] ?? "Échec du moteur natif ou de la vérification PDF.js.";
+}
+
+export async function connect() {
+  const status = await invoke<Pick<Ready, "profile" | "ipc" | "engineBuild" | "capabilities">>("native_status");
+  if (status.profile !== "native" || status.ipc.major !== 1 || status.ipc.minor !== 0 ||
+      status.engineBuild !== "rust-flat-v1" || !status.capabilities.includes("compose")) throw new Error();
+}
+
+export function composeInput(pages: OrganizedPage[], revision: number): ComposeInput {
+  return {
+    planVersion: 2, planRevision: revision,
+    plan: { schemaVersion: 2, saveToOutputDir: false, exportOptions: null,
+      pages: pages.map(({sourceDocumentId, sourcePageIndex, rotation}) => ({sourceDocumentId, sourcePageIndex, rotation})) },
+    occurrences: pages.map(page => ({
+      occurrenceId: "p" + page.sourcePageIndex, sourceId: page.sourceDocumentId,
+      sourcePageIndex: page.sourcePageIndex, rotationDelta: page.rotation, requiredCapabilities: [],
+    })),
+  };
+}
+
+export async function save(pages: OrganizedPage[], revision: number) {
+  const {primary, secondary} = await invoke<Publications>("native_compose", {
+    ipc: [1, 0], input: JSON.stringify(composeInput(pages, revision)),
+  });
+  if (secondary.state !== "none" || primary.state !== "committed" ||
+      primary.intent.revision !== revision || primary.observedLength !== primary.intent.expectedLength ||
+      primary.observedSha256 !== primary.intent.expectedSha256) throw "CommitUnknown";
+}
+
+function release(id: string) {
+  return invoke("native_release", {id});
+}
+
+export async function open() {
+  const {files} = decodeNativeOpen(await invoke<ArrayBuffer>("native_open"));
+  const {documentId: id, file} = files[0];
+  const task = loadPdfDocument(new Uint8Array(await file.arrayBuffer()));
+  try {
+    const pdf = await task.promise;
+    const rotations = await invoke<number[]>("native_info", {id});
+    if (pdf.numPages !== rotations.length) throw "IntegrityFailed";
+    for (const [index, angle] of rotations.entries()) {
+      if ((await pdf.getPage(index + 1)).rotate !== angle) throw "IntegrityFailed";
+    }
+    return {id, pdf, name: file.name, size: file.size, dispose: () => Promise.all([release(id), task.destroy()])};
+  } catch (error) {
+    await Promise.allSettled([release(id), task.destroy()]);
+    throw error;
+  }
+}

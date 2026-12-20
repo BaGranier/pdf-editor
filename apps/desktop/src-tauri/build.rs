@@ -13,6 +13,7 @@ fn main() {
     };
     let sidecar = PathBuf::from("binaries").join(format!("pdf-engine-{target}{extension}"));
     if env::var("PROFILE").as_deref() == Ok("release")
+        && env::var_os("CARGO_FEATURE_NATIVE_MVP").is_none()
         && fs::metadata(&sidecar)
             .map(|metadata| metadata.len())
             .unwrap_or(0)

@@ -51,7 +51,7 @@ function desktopFileError(error: unknown): Error {
     : new Error(typeof error === "string" ? error : "L’opération fichier Desktop a échoué.");
 }
 
-function decodeNativeOpen(payload: NativeOpenPayload) {
+export function decodeNativeOpen(payload: NativeOpenPayload) {
   const invalid = () => new Error("Réponse d’ouverture Desktop invalide.");
   // Tauri may deliver raw bytes as a number array over its fallback transport.
   const bytes = Array.isArray(payload) ? Uint8Array.from(payload) : new Uint8Array(payload);
