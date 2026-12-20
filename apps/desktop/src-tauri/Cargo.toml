@@ -33,7 +33,13 @@ windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Secur
 
 [workspace]
 members = ["crates/pdf-core"]
+exclude = ["vendor/mupdf-0.8.0"]
 resolver = "2"
+
+# Backport only the MSVC max_align_t fix from messense/mupdf-rs@b6220a0.
+# Keep the released mupdf-sys and its audited native build unchanged.
+[patch.crates-io]
+mupdf = { path = "vendor/mupdf-0.8.0" }
 
 [features]
 native-mvp = ["dep:pdf-core", "dep:tempfile", "dep:sha2", "tauri/custom-protocol"]

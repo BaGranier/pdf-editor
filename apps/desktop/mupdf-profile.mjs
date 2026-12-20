@@ -1,23 +1,49 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { createHash } from "node:crypto";
+import { lstatSync, readFileSync, readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { join, relative, sep } from "node:path";
 import { spawnSync } from "node:child_process";
 
-const pinned = new Map([
-  ["mupdf", "185fb74927a40c569b7152c01c73f4c0206059b8b3d37c7eb007cc3f63453b64"],
-  ["mupdf-sys", "1c20755e9694e43da4ce8ee2e0211d63883cccd68d314ea4d518c031efee7d8e"],
-]);
+const wrapper = fileURLToPath(new URL("./src-tauri/vendor/mupdf-0.8.0/", import.meta.url));
+const wrapperHash = "70b34e6266f333ded1cb56aaedfb94059dfe49de5ebe8ebcbd31893a43175cf3";
+const sysChecksum = "1c20755e9694e43da4ce8ee2e0211d63883cccd68d314ea4d518c031efee7d8e";
+
+// Cargo omits checksums for path patches. Pin the complete source tree,
+// including the manifest and licence, independently of the checkout OS.
+function checkWrapper() {
+  const hash = createHash("sha256");
+  const names = readdirSync(wrapper, { recursive: true }).map(name => name.split(sep).join("/")).sort();
+  for (const name of names) {
+    const path = join(wrapper, name);
+    const stat = lstatSync(path);
+    if (stat.isDirectory()) continue;
+    if (!stat.isFile()) throw new Error("Entrée inattendue dans le patch MuPDF.");
+    hash.update(name + "\0").update(readFileSync(path)).update("\0");
+  }
+  if (hash.digest("hex") !== wrapperHash) throw new Error("Empreinte du patch MuPDF incorrecte.");
+}
 
 export function checkLock() {
   const lock = readFileSync(new URL("./src-tauri/Cargo.lock", import.meta.url), "utf8").replaceAll("\r\n", "\n");
-  for (const [name, hash] of pinned) {
-    const expected = `name = "${name}"\nversion = "0.8.0"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\nchecksum = "${hash}"`;
-    if (!lock.includes(expected)) throw new Error(`Provenance MuPDF inattendue pour ${name}.`);
+  const packages = lock.split("[[package]]\n");
+  for (const name of ["mupdf", "mupdf-sys"]) {
+    const matches = packages.filter(pkg => pkg.startsWith(`name = "${name}"\n`));
+    const origin = name === "mupdf" ? "dependencies = [" :
+      `source = "registry+https://github.com/rust-lang/crates.io-index"\nchecksum = "${sysChecksum}"`;
+    if (matches.length !== 1 || !matches[0].startsWith(`name = "${name}"\nversion = "0.8.0"\n${origin}`)) {
+      throw new Error(`Provenance MuPDF inattendue pour ${name}.`);
+    }
   }
+  checkWrapper();
 }
 
 // Check the archives that this exact Cargo invocation used before staging
 // or running a prototype. Stub functions may remain when features are off.
 export function checkArchives(messages) {
+  const artifact = messages.find(item => item.reason === "compiler-artifact" && item.target.name === "mupdf");
+  if (!artifact || relative(wrapper, artifact.manifest_path) !== "Cargo.toml") {
+    throw new Error("Le build Cargo n’a pas utilisé le patch MuPDF vérifié.");
+  }
   const sys = messages.find(item => item.reason === "build-script-executed" &&
     item.package_id.endsWith("#mupdf-sys@0.8.0"));
   if (!sys) throw new Error("Artefacts mupdf-sys introuvables dans le résultat Cargo.");
