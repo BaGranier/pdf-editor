@@ -1,5 +1,7 @@
 # Ordre, critères de passage et restauration
 
+**20 décembre 2026** · Le mainteneur remplace la séquence des 71 tickets par [MIG-MVP-001](tickets/MIG-MVP-001_NATIVE_BACKEND_MVP.md). Le graphe historique reste un référentiel de couverture. Les droits, les contraintes d’intégrité et les revues demeurent applicables.
+
 **PLAN_APPROVED** · [Décision du mainteneur du 15 décembre 2026](PLAN_APPROVAL.md) sur `be3a13f56ba0c72282a040cc21c2118e9974bf20`. Le [registre](TICKET_REGISTRY.md) fixe le statut de chaque ticket. Le [graphe](DEPENDENCIES.md) décrit les dépendances et conflits. Le lancement progressif est autorisé après réservation et satisfaction des conditions ci-dessous. Les visas particuliers restent requis. G00 doit intervenir avant les lots métier.
 
 ## Conditions d’entrée par phase

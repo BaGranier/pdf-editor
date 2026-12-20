@@ -125,3 +125,12 @@ Le coordinateur ajoute une ligne lors du passage à IN_PROGRESS, dans le même c
 |---|---|---|---|---|---|---|---|---|
 | MIG-003 | 205811f37eef6c718aa2e0d5f90401cfd39404f1 | Codex | Mainteneur du projet (confirmé dans la session) | 394aa150bf76 · Linux x86_64 WSL2 headless · Python 3.12.16 | 2026-12-19T15:52:52Z/2026-12-19T22:00:00Z | aucun | Fiche MIG-003 et experiments/migration-native/MIG-003/ · corpus exclusif · sorties et outillage QA local isolés · aucun banc natif | Codex GPT-6 de la session · variante et effort non exposés |
 | MIG-005 | 3bfea08bfe3ea5ef293f8f202680de93d97999d0 | Codex | Mainteneur du projet (confirmé dans la session) | 394aa150bf76 · Linux x86_64 WSL2 headless · Python 3.12.16, Node 22.22.0 | 2026-12-19T16:42:00Z/2026-12-20T00:42:00Z | aucun | Fiche MIG-005 et experiments/migration-native/MIG-005/ · schéma v1 exclusif · outils et sorties QA isolés · aucun banc moteur natif | Codex GPT-6 de la session · variante et effort non exposés |
+| MIG-MVP-001 | 611fcf9b95387ed01ee235398dd202d8c6b71c00 | Codex | Mainteneur (revue à effectuer) | ba101f8c304f Linux x86_64 Debian 12 | 2026-12-20T11:01:00Z/2026-12-20T23:59:59Z | aucun service natif | apps/web, apps/desktop, docs, README, QA expérimentale, .cache/mvp, data/output/MIG-MVP-001 | Codex GPT-6 de la session, effort non exposé |
+
+## Mission transversale du 20 décembre 2026
+
+Le mainteneur autorise une seule mission globale sur la branche fournie. Les 71 lignes historiques restent le backlog de couverture. Pas de levée de MIG-001, de visa ADR ou de substitution de moteur. Intégration par le mainteneur sur l’hôte.
+
+| Mission | Agent | Statut | Branche |
+|---|---|---|---|
+| [MIG-MVP-001](tickets/MIG-MVP-001_NATIVE_BACKEND_MVP.md) | Codex | IN_PROGRESS | agent/20261220T110103973465Z |

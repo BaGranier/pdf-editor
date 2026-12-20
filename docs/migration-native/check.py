@@ -110,12 +110,23 @@ def registry() -> dict[str, list[str]]:
         integrated(sha, "Approved plan")
     else:
         require(not decisions, "Decision conflicts with pending plan")
+    # The maintainer's cross-cutting mandate is registered outside the 71-node DAG.
+    mission = DOC / "tickets/MIG-MVP-001_NATIVE_BACKEND_MVP.md"
+    entries = re.findall(
+        r"^\| \[MIG-MVP-001\]\(tickets/MIG-MVP-001_NATIVE_BACKEND_MVP.md\) "
+        r"\| ([^|]+) \| (IN_PROGRESS|PARTIAL|BLOCKED|REVIEW) \| (agent/[\w-]+) \|$",
+        content, re.M,
+    )
+    require(len(entries) == 1 and read(mission).startswith("# MIG-MVP-001 — "), "MVP mandate")
+    owner, status, branch = entries[0]
+    require(owner.strip() not in {"", "—"} and gate == ["APPROVED"], "MVP reservation")
+    require(f"| MIG-MVP-001 | " in content, "Missing MVP reservation log")
     rows = {}
     branches = set()
     owners = set()
     peers = {}
     for line in content.splitlines():
-        if not line.startswith("| [MIG-"):
+        if not line.startswith("| [MIG-") or line.startswith("| [MIG-MVP-001]"):
             continue
         (
             label,
@@ -208,11 +219,11 @@ def registry() -> dict[str, list[str]]:
         require(len(parents) == len(set(parents)), f"{key} duplicate edge")
         rows[key] = (ticket, parents, state)
     require(
-        sum(state == "IN_PROGRESS" for _, _, state in rows.values()) <= 1,
+        sum(state == "IN_PROGRESS" for _, _, state in rows.values()) + (status == "IN_PROGRESS") <= 1,
         "Multiple tickets in progress",
     )
     require(
-        rows and {v[0] for v in rows.values()} == set((DOC / "tickets").rglob("*.md")),
+        rows and {mission, *(v[0] for v in rows.values())} == set((DOC / "tickets").rglob("*.md")),
         "Missing or unregistered tickets",
     )
     for key, (_, parents, state) in rows.items():
