@@ -38,3 +38,7 @@ resolver = "2"
 [features]
 native-mvp = ["dep:pdf-core", "dep:tempfile", "dep:sha2", "tauri/custom-protocol"]
 native-qa = ["native-mvp"]
+
+# Use the release C libraries even for a debug Rust build (including MSVC CRT).
+[profile.dev.package.mupdf-sys]
+opt-level = 2

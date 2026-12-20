@@ -1,0 +1,27 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- Applies to the pinned mupdf-sys solution. Cargo's FZ_ENABLE flags
+       alone do not control the upstream MSBuild project references. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'libmupdf' Or '$(MSBuildProjectName)' == 'libthirdparty'">
+    <!-- Keep the C objects inspectable by dumpbin. -->
+    <WholeProgramOptimization>false</WholeProgramOptimization>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'libmupdf'">
+    <ProjectReference Remove="libtesseract.vcxproj;libextract.vcxproj;libmubarcode.vcxproj;libharfbuzz.vcxproj;libresources.vcxproj;libpkcs7.vcxproj" />
+    <ClCompile Remove="..\..\source\html\**;..\..\source\svg\**;..\..\source\xps\**" />
+    <ClCompile Update="@(ClCompile)">
+      <WholeProgramOptimization>false</WholeProgramOptimization>
+      <UndefinePreprocessorDefinitions>HAVE_TESSERACT;HAVE_LEPTONICA;HAVE_ZXINGCPP;%(ClCompile.UndefinePreprocessorDefinitions)</UndefinePreprocessorDefinitions>
+      <PreprocessorDefinitions>FZ_ENABLE_HYPHEN=0;FZ_ENABLE_ICC=0;FZ_ENABLE_BARCODE=0;FZ_ENABLE_HTML_ENGINE=0;FZ_ENABLE_FB2=0;FZ_ENABLE_MOBI=0;FZ_ENABLE_OFFICE=0;FZ_ENABLE_TXT=0;%(ClCompile.PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'libthirdparty'">
+    <ClCompile Remove="..\..\thirdparty\brotli\**;..\..\thirdparty\gumbo-parser\**;..\..\thirdparty\mujs\**" />
+    <ClCompile Update="@(ClCompile)">
+      <WholeProgramOptimization>false</WholeProgramOptimization>
+    </ClCompile>
+  </ItemGroup>
+  <Target Name="RejectNonMvpMuPdfProjects" BeforeTargets="PrepareForBuild"
+          Condition="'$(MSBuildProjectName)' == 'libtesseract' Or '$(MSBuildProjectName)' == 'libextract' Or '$(MSBuildProjectName)' == 'libmubarcode' Or '$(MSBuildProjectName)' == 'libresources' Or '$(MSBuildProjectName)' == 'libharfbuzz' Or '$(MSBuildProjectName)' == 'libpkcs7'">
+    <Error Text="Unexpected project in the MuPDF prototype: $(MSBuildProjectName)" />
+  </Target>
+</Project>

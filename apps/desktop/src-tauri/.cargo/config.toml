@@ -1,0 +1,8 @@
+[env]
+# The native Core edits PDF objects. PDF.js renders pages.
+CFLAGS_x86_64_unknown_linux_gnu = { value = "-DFZ_ENABLE_HYPHEN=0 -DFZ_ENABLE_ICC=0", force = true }
+CFLAGS_aarch64_apple_darwin = { value = "-DFZ_ENABLE_HYPHEN=0 -DFZ_ENABLE_ICC=0", force = true }
+CFLAGS_x86_64_apple_darwin = { value = "-DFZ_ENABLE_HYPHEN=0 -DFZ_ENABLE_ICC=0", force = true }
+# MuPDF 1.27.2's Makefile still adds URW objects to its archive with TOFU_BASE14.
+MAKEFLAGS = { value = "FONT_BIN=", force = true }
+ForceImportAfterCppTargets = { value = "mupdf-mvp.targets", relative = true, force = true }
