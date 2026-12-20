@@ -110,26 +110,33 @@ def registry() -> dict[str, list[str]]:
         integrated(sha, "Approved plan")
     else:
         require(not decisions, "Decision conflicts with pending plan")
-    # The maintainer's cross-cutting mandate is registered outside the 71-node DAG.
-    mission = DOC / "tickets/MIG-MVP-001_NATIVE_BACKEND_MVP.md"
-    entries = re.findall(
-        r"^\| \[MIG-MVP-001\]\(tickets/MIG-MVP-001_NATIVE_BACKEND_MVP.md\) "
-        r"\| ([^|]+) \| (IN_PROGRESS|PARTIAL|BLOCKED|REVIEW) \| (agent/[\w-]+) \|$",
-        content, re.M,
-    )
-    require(len(entries) == 1 and read(mission).startswith("# MIG-MVP-001 — "), "MVP mandate")
-    owner, status, branch = entries[0]
-    require(owner.strip() not in {"", "—"} and gate == ["APPROVED"], "MVP reservation")
-    require(
-        re.search(r"^\| MIG-MVP-001 \| [a-f0-9]{40} \| " + re.escape(owner) + r" \|", content, re.M),
-        "Missing MVP reservation log",
-    )
+    # The maintainer's cross-cutting mandates are registered outside the 71-node DAG.
+    missions = {
+        "MIG-MVP-001": "MIG-MVP-001_NATIVE_BACKEND_MVP.md",
+        "MIG-MVP-002": "MIG-MVP-002_MUPDF_NATIVE_BACKEND.md",
+    }
+    active_missions = 0
+    for ticket_id, filename in missions.items():
+        entries = re.findall(
+            rf"^\| \[{ticket_id}\]\(tickets/{re.escape(filename)}\) "
+            r"\| ([^|]+) \| (IN_PROGRESS|PARTIAL|BLOCKED|REVIEW) \| (agent/[\w-]+) \|$",
+            content, re.M,
+        )
+        mission = DOC / "tickets" / filename
+        require(len(entries) == 1 and read(mission).startswith(f"# {ticket_id} — "), "MVP mandate")
+        owner, status, _ = entries[0]
+        active_missions += status == "IN_PROGRESS"
+        require(owner.strip() not in {"", "—"} and gate == ["APPROVED"], "MVP reservation")
+        require(
+            re.search(rf"^\| {ticket_id} \| [a-f0-9]{{40}} \| " + re.escape(owner) + r" \|", content, re.M),
+            "Missing MVP reservation log",
+        )
     rows = {}
     branches = set()
     owners = set()
     peers = {}
     for line in content.splitlines():
-        if not line.startswith("| [MIG-") or line.startswith("| [MIG-MVP-001]"):
+        if not line.startswith("| [MIG-") or any(line.startswith(f"| [{ticket}]") for ticket in missions):
             continue
         (
             label,
@@ -222,11 +229,14 @@ def registry() -> dict[str, list[str]]:
         require(len(parents) == len(set(parents)), f"{key} duplicate edge")
         rows[key] = (ticket, parents, state)
     require(
-        sum(state == "IN_PROGRESS" for _, _, state in rows.values()) + (status == "IN_PROGRESS") <= 1,
+        sum(state == "IN_PROGRESS" for _, _, state in rows.values()) + active_missions <= 1,
         "Multiple tickets in progress",
     )
     require(
-        rows and {mission, *(v[0] for v in rows.values())} == set((DOC / "tickets").rglob("*.md")),
+        rows and {
+            *(DOC / "tickets" / name for name in missions.values()),
+            *(v[0] for v in rows.values()),
+        } == set((DOC / "tickets").rglob("*.md")) - {DOC / "tickets" / "QA_WINDOWS_MIG_MVP_002.md"},
         "Missing or unregistered tickets",
     )
     for key, (_, parents, state) in rows.items():

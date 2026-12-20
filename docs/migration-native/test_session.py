@@ -30,9 +30,10 @@ class SessionTests(TestCase):
         # Do not depend on the status, owner or journal of any real ticket.
         rows = ["PLAN_APPROVED", f"PLAN_DECISION 2026-12-15 {BASE} synthetic"]
         for line in check.read(REGISTRY).splitlines():
-            if line.startswith("| [MIG-MVP-001]"):
+            if line.startswith("| [MIG-MVP-"):
+                ticket = line.split("[", 1)[1].split("]", 1)[0]
                 rows.append(line.split(" | ")[0] + " | Other | PARTIAL | agent/native |")
-                rows.append(f"| MIG-MVP-001 | {PRIOR} | Other |")
+                rows.append(f"| {ticket} | {PRIOR} | Other |")
             elif line.startswith("| [MIG-"):
                 fields = [cell.strip() for cell in line.strip("|").split("|")]
                 state = "READY" if fields[5] == "—" else "BACKLOG"
@@ -83,9 +84,12 @@ class SessionTests(TestCase):
             self.run_checks()
 
     def test_native_mandate_is_exclusive(self) -> None:
-        self.text = self.text.replace("| Other | PARTIAL |", "| Other | IN_PROGRESS |")
-        with self.assertRaisesRegex(ValueError, "Multiple tickets"):
-            self.run_checks()
+        for ticket in ("MIG-MVP-001", "MIG-MVP-002"):
+            row = next(s for s in self.text.splitlines() if s.startswith(f"| [{ticket}]"))
+            active = self.text.replace(row, row.replace("| PARTIAL |", "| IN_PROGRESS |"))
+            with self.subTest(ticket=ticket), patch.object(self, "text", active):
+                with self.assertRaisesRegex(ValueError, "Multiple tickets"):
+                    self.run_checks()
 
     def test_context_mismatch(self) -> None:
         for field, value, reason in [
