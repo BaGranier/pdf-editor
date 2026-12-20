@@ -3,6 +3,14 @@
   "build": { "frontendDist": "../../web/build/native", "devUrl": null },
   "app": {
     "security": {
+      "capabilities": [
+        "main-window",
+        {
+          "identifier": "native-close",
+          "windows": ["main"],
+          "permissions": ["core:window:allow-destroy"]
+        }
+      ],
       "csp": "default-src 'self' customprotocol: asset:; connect-src ipc: http://ipc.localhost 'self'; img-src 'self' asset: blob: data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:"
     }
   },

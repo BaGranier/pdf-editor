@@ -48,15 +48,24 @@ pub fn choose(save: bool) -> Option<PathBuf> {
 }
 
 #[tauri::command]
-pub fn native_qa_result(app: tauri::AppHandle, step: u32, success: bool) {
-    if success && OUTPUT.get().is_some_and(|p| p.is_file()) {
-        eprintln!(
-            "native-qa PASS step={step} output={}",
-            OUTPUT.get().unwrap().display()
-        );
-        app.exit(0);
-    } else {
-        eprintln!("native-qa FAIL step={step}");
-        app.exit(1);
+pub fn native_qa_result(
+    app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
+    step: u32,
+    success: bool,
+) {
+    if let Some(output) = OUTPUT.get().filter(|p| success && step == 9 && p.is_file()) {
+        // Exercise the same close request and WebView ACL as the title bar.
+        // The launcher requires both the Destroyed event and a clean exit.
+        window.on_window_event(move |event| {
+            if matches!(event, tauri::WindowEvent::Destroyed) {
+                eprintln!("native-qa PASS step={step} output={}", output.display());
+            }
+        });
+        if window.close().is_ok() {
+            return;
+        }
     }
+    eprintln!("native-qa FAIL step={step}");
+    app.exit(1);
 }
