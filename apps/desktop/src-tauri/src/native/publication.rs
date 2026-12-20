@@ -3,6 +3,12 @@ use sha2::{Digest, Sha256};
 use std::{io::Write, path::Path};
 
 pub(super) fn publish(path: &Path, bytes: &[u8], revision: u64, sequence: u64) -> Result<Value> {
+    publish_with(path, bytes, revision, sequence, |tmp, bytes| {
+        tmp.write_all(bytes)
+    })
+}
+
+fn checked_parent(path: &Path) -> Result<&Path> {
     if !path.is_absolute()
         || !path
             .extension()
@@ -11,11 +17,36 @@ pub(super) fn publish(path: &Path, bytes: &[u8], revision: u64, sequence: u64) -
         return Err("Io");
     }
     let parent = path.parent().ok_or("Io")?;
+    // Reject ambiguous components and symlinked ancestors. Do not compare
+    // canonical string prefixes (Windows adds a verbatim prefix).
+    for dir in parent.ancestors() {
+        let meta = dir.symlink_metadata().map_err(|_| "Io")?;
+        if !meta.is_dir() {
+            return Err("Conflict");
+        }
+    }
+    if path
+        .components()
+        .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
+        return Err("Io");
+    }
+    Ok(parent)
+}
+
+pub(super) fn publish_with(
+    path: &Path,
+    bytes: &[u8],
+    revision: u64,
+    sequence: u64,
+    write: impl FnOnce(&mut tempfile::NamedTempFile, &[u8]) -> std::io::Result<()>,
+) -> Result<Value> {
+    let parent = checked_parent(path)?;
     if path.symlink_metadata().is_ok() {
         return Err("Conflict");
     }
     let mut tmp = tempfile::NamedTempFile::new_in(parent).map_err(|_| "Io")?;
-    tmp.write_all(bytes)
+    write(&mut tmp, bytes)
         .and_then(|_| tmp.as_file().sync_all())
         .map_err(|_| "Io")?;
     if read_pdf(tmp.path())? != bytes {
@@ -23,6 +54,7 @@ pub(super) fn publish(path: &Path, bytes: &[u8], revision: u64, sequence: u64) -
     }
     let expected = format!("{:x}", Sha256::digest(bytes));
     // No overwrite, even if a link or another writer wins the dialog-to-commit race.
+    checked_parent(path)?;
     tmp.persist_noclobber(path).map_err(|e| {
         if e.error.kind() == std::io::ErrorKind::AlreadyExists {
             "Conflict"

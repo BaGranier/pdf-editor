@@ -21,6 +21,7 @@ function NativeApp() {
   const [source, setSource] = useState<Source>();
   const [state, setState] = useState(initial([]));
   const [busy, setBusy] = useState(true);
+  const [unavailable, setUnavailable] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [notice, setNotice] = useState("Connexion au moteur…");
   const [dark, setDark] = useState(() => systemTheme() === "dark");
@@ -29,10 +30,10 @@ function NativeApp() {
   const modified = dirty(state);
   const locked = useRef(false);
   const closeState = useRef({busy, modified});
-  closeState.current = {busy, modified};
+  closeState.current = {busy: busy && !unavailable, modified};
 
   useEffect(() => {
-    void connect().then(() => { setBusy(false); setNotice(""); }).catch(() => setNotice("Moteur natif indisponible."));
+    void connect().then(() => { setBusy(false); setNotice(""); }).catch(() => { setUnavailable(true); setNotice("Moteur natif indisponible."); });
     const listener = getCurrentWindow().onCloseRequested(event => {
       if (closeState.current.busy || (closeState.current.modified && !confirm("Quitter sans enregistrer les modifications ?"))) event.preventDefault();
     });

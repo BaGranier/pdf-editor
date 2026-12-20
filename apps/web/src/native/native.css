@@ -12,3 +12,12 @@
 .native-mvp .toolbar-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
 .native-mvp .toolbar-actions button { display: inline-flex; gap: .4rem; align-items: center; }
 .native-mvp .app-state-screen { min-height: 0; overflow: auto; }
+.native-mvp .toolbar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 1rem; }
+.native-mvp .toolbar > strong { color: var(--accent); font-size: .8rem; }
+.native-mvp .sidebar-page-list { flex: 0 0 auto; }
+@media (max-width: 860px) {
+  .native-mvp .toolbar { grid-template-columns: auto minmax(0, 1fr); gap: .4rem; }
+  .native-mvp .toolbar > strong { grid-column: 1 / -1; }
+  .native-mvp .content-area { grid-template-columns: 8rem minmax(0, 1fr); }
+  .native-mvp .document-sidebar { position: static; width: auto; transform: none; }
+}

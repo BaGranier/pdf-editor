@@ -1,14 +1,17 @@
 //! Experimental profile. No legacy commands, URL, shell plugin or child process.
 mod publication;
+#[cfg(feature = "native-qa")]
+mod qa;
 use crate::native_open_payload::OpenPayload;
 use pdf_core::{Document, Error, MAX_BYTES, MAX_PAGES};
+#[cfg(feature = "native-qa")]
+use qa::choose;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
     collections::HashMap,
     fs::File,
     io::Read,
-    path::PathBuf,
     sync::{Arc, Mutex},
 };
 use tauri::{ipc::Response, Manager, State, WebviewWindow};
@@ -69,7 +72,8 @@ fn read_pdf(path: &std::path::Path) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn choose(save: bool) -> Option<PathBuf> {
+#[cfg(not(feature = "native-qa"))]
+fn choose(save: bool) -> Option<std::path::PathBuf> {
     let dialog = rfd::FileDialog::new().add_filter("PDF", &["pdf", "PDF"]);
     if save {
         dialog
@@ -240,15 +244,31 @@ async fn native_compose(
 }
 
 pub fn run() {
-    tauri::Builder::default()
-        .manage(Store::default())
+    let builder = tauri::Builder::default().manage(Store::default());
+    #[cfg(feature = "native-qa")]
+    let builder = builder
+        .on_page_load(|view, payload| {
+            if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
+                view.eval(include_str!("qa.js")).expect("QA injection");
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             native_status,
             native_open,
             native_info,
             native_release,
-            native_compose
-        ])
+            native_compose,
+            qa::native_qa_result
+        ]);
+    #[cfg(not(feature = "native-qa"))]
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        native_status,
+        native_open,
+        native_info,
+        native_release,
+        native_compose
+    ]);
+    builder
         .setup(|app| {
             app.get_webview_window("main")
                 .ok_or("missing main window")?
@@ -257,4 +277,82 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("native desktop startup failed");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn input() -> Value {
+        json!({"planVersion":2,"planRevision":1,
+            "plan":{"schemaVersion":2,"pages":[{"sourceDocumentId":"s1","sourcePageIndex":0,"rotation":90}],
+            "exportOptions":null,"saveToOutputDir":false},
+            "occurrences":[{"occurrenceId":"p0","sourceId":"s1","sourcePageIndex":0,"rotationDelta":90,"requiredCapabilities":[]}]})
+    }
+    #[test]
+    fn rejects_extra_edits_and_mismatched_occurrences() {
+        assert!(ComposeInput::parse(&input().to_string()).is_ok());
+        for (pointer, value) in [
+            ("/occurrences/0/sourceId", json!("s2")),
+            ("/occurrences/0/rotationDelta", json!(0)),
+            (
+                "/occurrences/0/requiredCapabilities",
+                json!(["imported-widgets"]),
+            ),
+            ("/plan/saveToOutputDir", json!(true)),
+            ("/plan/exportOptions", json!({})),
+            ("/planVersion", json!(1)),
+        ] {
+            let mut body = input();
+            *body.pointer_mut(pointer).unwrap() = value;
+            assert!(ComposeInput::parse(&body.to_string()).is_err());
+        }
+        for field in [
+            "edits",
+            "redactions",
+            "signatures",
+            "formValues",
+            "links",
+            "watermarks",
+        ] {
+            let mut body = input();
+            body["plan"][field] = json!([{}]);
+            assert!(ComposeInput::parse(&body.to_string()).is_err());
+        }
+    }
+
+    #[test]
+    fn new_destinations_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("file.pdf");
+        let bytes = b"synthetic";
+        let result = publication::publish(&path, bytes, 4, 1).unwrap();
+        assert_eq!(result["primary"]["intent"]["revision"], 4);
+        assert_eq!(
+            result["primary"]["observedSha256"],
+            result["primary"]["intent"]["expectedSha256"]
+        );
+        assert_eq!(publication::publish(&path, b"other", 5, 2), Err("Conflict"));
+        assert_eq!(read_pdf(&path).unwrap(), bytes);
+        let link = dir.path().join("alias.pdf");
+        std::fs::hard_link(&path, &link).unwrap();
+        assert_eq!(publication::publish(&link, b"other", 5, 2), Err("Conflict"));
+        assert_eq!(read_pdf(&path).unwrap(), bytes);
+        assert_eq!(
+            publication::publish(&dir.path().join("absent/file.pdf"), bytes, 5, 3),
+            Err("Io")
+        );
+        assert_eq!(dir.path().read_dir().unwrap().count(), 2);
+    }
+    #[test]
+    fn aborted_stage_leaves_no_copy() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("file.pdf");
+        let failure = publication::publish_with(&path, b"fixture", 1, 1, |tmp, _| {
+            use std::io::Write;
+            tmp.write_all(b"partial")?;
+            Err(std::io::ErrorKind::Interrupted.into())
+        });
+        assert_eq!(failure, Err("Io"));
+        assert_eq!(dir.path().read_dir().unwrap().count(), 0);
+    }
 }

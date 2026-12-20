@@ -41,7 +41,9 @@ export async function save(pages: OrganizedPage[], revision: number) {
   const {primary, secondary} = await invoke<Publications>("native_compose", {
     ipc: [1, 0], input: JSON.stringify(composeInput(pages, revision)),
   });
-  if (secondary.state !== "none" || primary.state !== "committed" ||
+  if (secondary?.state !== "none" || primary?.state !== "committed" ||
+      !primary.intent || !Number.isSafeInteger(primary.observedLength) || primary.observedLength <= 0 ||
+      !/^[0-9a-f]{64}$/.test(primary.observedSha256) ||
       primary.intent.revision !== revision || primary.observedLength !== primary.intent.expectedLength ||
       primary.observedSha256 !== primary.intent.expectedSha256) throw "CommitUnknown";
 }
@@ -53,17 +55,18 @@ function release(id: string) {
 export async function open() {
   const {files} = decodeNativeOpen(await invoke<ArrayBuffer>("native_open"));
   const {documentId: id, file} = files[0];
-  const task = loadPdfDocument(new Uint8Array(await file.arrayBuffer()));
+  let task: ReturnType<typeof loadPdfDocument> | undefined;
   try {
+    task = loadPdfDocument(new Uint8Array(await file.arrayBuffer()));
     const pdf = await task.promise;
     const rotations = await invoke<number[]>("native_info", {id});
     if (pdf.numPages !== rotations.length) throw "IntegrityFailed";
     for (const [index, angle] of rotations.entries()) {
       if ((await pdf.getPage(index + 1)).rotate !== angle) throw "IntegrityFailed";
     }
-    return {id, pdf, name: file.name, size: file.size, dispose: () => Promise.all([release(id), task.destroy()])};
+    return {id, pdf, name: file.name, size: file.size, dispose: () => Promise.all([release(id), task?.destroy()])};
   } catch (error) {
-    await Promise.allSettled([release(id), task.destroy()]);
+    await Promise.allSettled([release(id), task?.destroy()]);
     throw error;
   }
 }
