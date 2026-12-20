@@ -23,6 +23,11 @@ fn crop_inheritance_and_delta_once() {
     let output = doc.compose(&[(1, 90), (0, 0), (3, 0)]).unwrap();
     assert_eq!(Document::open(&output).unwrap().rotations(), [180, 0, 270]);
     save_evidence("geometry.pdf", &output);
+    let wrapped = Document::open(&bytes)
+        .unwrap()
+        .compose(&[(3, 90), (1, 180), (0, 90)])
+        .unwrap();
+    assert_eq!(Document::open(&wrapped).unwrap().rotations(), [0, 270, 90]);
     assert_eq!(bytes, fixture("geometry.pdf"));
 }
 
@@ -42,6 +47,7 @@ fn read_only_is_enforced_by_core() {
     for name in [
         "gref-a.pdf",
         "gref-wrong-parent.pdf",
+        "exp-a.pdf",
         "pdf-acroform.pdf",
         "pdf-links-layout.pdf",
     ] {
@@ -56,6 +62,24 @@ fn read_only_is_enforced_by_core() {
         Document::open(&fixture("password-protected.pdf")),
         Err(Error::Protected)
     ));
+}
+
+#[test]
+fn repeated_open_failure_and_export_on_separate_threads() {
+    // Exercise initialization and teardown of the thread-local contexts.
+    // Each job owns its document, including the failing attempt.
+    for _ in 0..4 {
+        std::thread::spawn(|| {
+            let bytes = fixture("complex.pdf");
+            for _ in 0..8 {
+                assert!(Document::open(&bytes[..32]).is_err());
+                let copy = Document::open(&bytes).unwrap().compose(&[(1, 90)]).unwrap();
+                assert_eq!(Document::open(&copy).unwrap().rotations(), [90]);
+            }
+        })
+        .join()
+        .unwrap();
+    }
 }
 
 #[test]
