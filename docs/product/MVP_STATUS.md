@@ -6,6 +6,7 @@ Version cible : MVP Preview Windows x64 / Tauri
 ## MIG-MVP-002 — 20 décembre 2026
 
 - MuPDF 1.27.2 remplace le parseur provisoire dans le prototype Rust/Tauri.
+- Le correctif MSVC de `max_align_t` préserve la vérification d’alignement. Le build Windows complet reste à confirmer.
 - Linux GNU a passé le parcours WebView, les vrais dialogues GTK, la réouverture et la fermeture par la croix.
 - Les documents annotés ou avec formulaire restent en lecture seule. La suppression ne garantit aucune expurgation.
 - Statut PARTIAL en attente de la [recette Windows](../migration-native/tickets/QA_WINDOWS_MIG_MVP_002.md) et de la revue. Preview historique inchangée, diffusion du prototype suspendue.

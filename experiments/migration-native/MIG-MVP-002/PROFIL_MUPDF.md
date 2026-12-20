@@ -18,6 +18,12 @@ distribution. [Licence d’Artifex pour MuPDF 1.27.2](https://github.com/Artifex
 | IJG libjpeg | 9f, `jversion.h` et `README` IJG exact vérifié par le SHA de MIG-001. Le travail de l’Independent JPEG Group fait partie du logiciel. [Notice IJG exacte](https://raw.githubusercontent.com/ArtifexSoftware/thirdparty-libjpeg/7fe42a89507fac623fadf0c68fd1b10ebef66a23/README) |
 | jbig2dec, OpenJPEG, zlib, Little CMS MT | 0.20 AGPL v3 ou ultérieure selon `LICENSE` et `COPYING`, 2.5.3 BSD-2 selon `LICENSE`, 1.3.1 licence zlib selon `LICENSE`, LCMS2MT 2160-2000 MIT selon `LICENSE` Marti Maria Saguer. Textes et fichiers sous `mupdf/thirdparty` dans l’archive épinglée. Les modules LCMS2MT figurent dans l’archive C du build GNU, avec le traitement ICC et ses profils embarqués désactivés. [Versions et exceptions à rapprocher pour la distribution](../MIG-001/thirdparty.tsv) |
 
+Le [rétroportage MSVC du 20 décembre](../../../apps/desktop/src-tauri/vendor/README.md)
+remplace le wrapper crates.io par une copie locale 0.8.0 via `[patch.crates-io]`.
+Le bloc `max_align_t` vient du [commit b6220a0](https://github.com/messense/mupdf-rs/commit/b6220a0ec675f92068ca073fea4dab649151b39a).
+Le type local est compilé uniquement pour MSVC. Les autres cibles utilisent
+les définitions de bindgen. Le moteur C et son crate sys restent inchangés.
+
 Le build Rust verrouille le wrapper et sys, avec les fonctions optionnelles désactivées.
 Sur GNU, Make reçoit notamment `USE_TESSERACT=no`, `extract=no`, `html=no`
 et `FONT_BIN=`. Ce dernier paramètre retire les objets URW de l’archive, car le
@@ -35,8 +41,13 @@ La compilation utilise Rust, un compilateur C/C++ et libclang, et Make/binutils 
 les outils Visual C++. Le runtime utilise le shell et la WebView de l’OS. QPDF, pypdf,
 Python et l’affichage virtuel sont des outils de recette.
 
-`native.mjs` contrôle les deux versions et sommes dans Cargo.lock, puis inspecte les
-archives produites par le build invoqué. Il exige le symbole du writer PDF et rejette
+`native.mjs` contrôle les deux versions et le SHA-256 de mupdf-sys dans Cargo.lock.
+Cargo omet la somme des dépendances locales. Le contrôle vérifie donc le chemin du
+manifeste effectivement compilé et le SHA-256 de l’arborescence locale du wrapper,
+`70b34e6266f333ded1cb56aaedfb94059dfe49de5ebe8ebcbd31893a43175cf3`.
+Pour chaque chemin relatif trié avec séparateurs `/`, il concatène le chemin,
+un octet nul, les octets du fichier et un octet nul. Git maintient les fins de ligne LF.
+Le contrôle inspecte ensuite les archives produites par le build invoqué. Il exige le symbole du writer PDF et rejette
 les symboles ou objets des composants et ressources exclus reconnus. Une archive
 manquante, un outil d’inspection absent ou une dérive détectée bloque la mise en
 répertoire et le lancement. Ce contrôle ciblé est distinct du contrôle complet de
@@ -46,11 +57,12 @@ témoins négatifs et la matrice par plateforme figurent dans le [journal du tic
 
 ## Rapprochement Rust sous GNU
 
-L’[inventaire GNU](rust-gnu.tsv) couvre les 33 archives du graphe de `pdf-core`
-hors crate locale. Depuis `apps/desktop/src-tauri`, comparer les couples nom/version de
+L’[inventaire GNU](rust-gnu.tsv) décrit les 33 archives d’origine du graphe de `pdf-core`.
+Depuis le rétroportage, la ligne mupdf identifie l’archive source avant modification.
+Les 32 autres archives restent verrouillées par Cargo. Depuis `apps/desktop/src-tauri`, comparer les couples nom/version de
 `cargo tree --locked -p pdf-core --prefix none` avec ceux de la même commande suivie de
 `--edges normal`. La colonne `build` indique les dépendances absentes du second ensemble.
-Les macros procédurales du graphe normal s’exécutent à la compilation. Chaque SHA-256
+Les macros procédurales du graphe normal s’exécutent à la compilation. Lors de l’inventaire initial, chaque SHA-256
 a été recalculé sur le fichier `.crate` du cache Cargo et comparé à Cargo.lock.
 `same` indique la présence de l’empreinte dans le fichier inputs.tsv de MIG-001.
 `current-lock` identifie les versions distinctes du lock applicatif.

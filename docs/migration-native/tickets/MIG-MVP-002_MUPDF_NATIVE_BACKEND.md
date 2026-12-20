@@ -345,3 +345,105 @@ Après revue des commits et application locale autorisée sur l’hôte via `mak
 ## 14. Revue indépendante
 
 En attente. Le relecteur distinct de l’auteur consignera identité, date, SHA, contrôles relancés, observations sur les droits et l’intégrité, preuves Windows, risques résiduels et verdict. Aucun passage à REVIEW, VALIDATED ou DONE sur la seule base de ce journal.
+
+## 15. Reprise du 20 décembre 2026 — E0425 sur MSVC x64
+
+Le mainteneur a signalé un échec de compilation du wrapper `mupdf 0.8.0` avec
+LLVM 23.1.7, Rust 1.97.1 et MSVC 14.44.35207. Le constat Windows porte sur la
+compilation initiale. La nouvelle recette Windows reste à effectuer.
+
+### Diagnostic et correction
+
+L’[issue amont 284](https://github.com/messense/mupdf-rs/issues/284) décrit
+l’absence de `max_align_t` dans les bindings C générés avec MSVC. Dans le
+constructeur générique de `NativeDevice`, Rust doit résoudre le nom du type
+avant de pouvoir vérifier l’alignement. Le tag publié 0.8.0, commit
+`deaacc87c4cea6a2146e90e00e0d5658c911277b`, ne contient pas la définition locale.
+
+Le [commit amont b6220a0](https://github.com/messense/mupdf-rs/commit/b6220a0ec675f92068ca073fea4dab649151b39a)
+corrige ce cas et renomme aussi des API de lecture. Seul le bloc de neuf lignes
+de [src/device/native.rs](../../../apps/desktop/src-tauri/vendor/mupdf-0.8.0/src/device/native.rs)
+a été repris sur la version publiée. Sous `cfg(target_env = "msvc")`, le type local
+`#[repr(C, align(8))] struct max_align_t(f64);` prend le pas sur l’import générique,
+même si une version de bindgen émet à nouveau ce nom. Les autres cibles conservent
+le type C généré. L’assertion constante `align_of::<D>() <= align_of::<max_align_t>()`
+reste inchangée et rejette à la compilation un type trop aligné.
+
+Le [workspace Cargo](../../../apps/desktop/src-tauri/Cargo.toml) utilise
+`[patch.crates-io]` pour le wrapper seul. La [provenance de la copie](../../../apps/desktop/src-tauri/vendor/README.md)
+et le [profil local](../../../experiments/migration-native/MIG-MVP-002/PROFIL_MUPDF.md)
+décrivent les contrôles de contenu. Aucun fichier du registre Cargo modifié par
+le correctif. Aucune mise à niveau de mupdf-sys, bindgen ou MuPDF C, aucune
+modification du contrat IPC ou des fonctionnalités PDF. Le verrou conserve le
+SHA-256 de mupdf-sys. Cargo ne fournit pas de checksum de dépendance locale,
+donc le lanceur vérifie l’empreinte des 67 fichiers de la copie et le manifeste
+effectivement compilé avant de préparer le prototype.
+
+### Preuves de la reprise
+
+- Branche fournie `agent/20261220T232232228955Z`, base propre
+  `5e3efc65c74e2a14cb06cdab6a92e1527ba2782e`, identique à la référence locale
+  `migration/python-to-native`. Les sept commits de la livraison précédente sont
+  présents dans cette base sous les identifiants locaux `c667f5b`, `380d647`,
+  `66ea4c5`, `2730fef`, `afb7728`, `c197c06` et `5e3efc6`.
+- Debian 12 x86_64 GNU, Rust 1.97.1, GCC 12.2, libclang 14 et bindgen 0.72.1.
+  Toolchain, cible Rust MSVC et bibliothèques Linux préparées sous
+  `.cache/mvp002-msvc` dans cette session. Les premières compilations ont
+  identifié des dépendances de l’hôte absentes (libclang/ICU, zlib, protocoles
+  X11 et shared-mime-info). Elles ont été fournies localement.
+- PASS 0 pour `cargo metadata --locked --format-version 1 --features native-mvp --filter-platform x86_64-pc-windows-msvc`.
+  Un seul wrapper 0.8.0, résolu dans `vendor/mupdf-0.8.0`, et mupdf-sys 0.8.0
+  issu de crates.io. Le diff du verrou retire uniquement les champs source et
+  checksum du wrapper.
+- PASS ciblé de compilation croisée avec `rustc --target x86_64-pc-windows-msvc --edition=2021 --crate-type=lib --emit=obj`.
+  Le banc local a extrait l’import, la déclaration et le bloc constant des
+  sources avant/après, puis instancié des types alignés sur 8, 16 et 32 octets.
+  Sans définition générée, la version initiale reproduit E0425 dans les trois cas.
+  Avec le correctif, 8 compile en objet PE x86-64, 16 et 32 échouent par E0080
+  comme attendu. Même résultat avec une définition homonyme présente dans
+  l’import. Les 12 cas ont donné le résultat attendu (`cross.log`).
+  Ce banc isolé ne compile ni le C sous MSVC ni l’application Windows.
+- PASS 0 pour `cargo test --locked -p pdf-core` avant et après correction,
+  6/6 à chaque passage. PASS 0 pour `cargo fmt --all -- --check` et
+  `cargo clippy --locked --offline -p pdf-core --all-targets -- -D warnings`.
+  Commandes Cargo lancées depuis `apps/desktop/src-tauri`.
+- Contrôle du profil sur copies isolées, échec attendu si la somme de mupdf-sys,
+  un fichier du wrapper ou le chemin du manifeste Cargo est modifié. Un verrou
+  en CRLF est accepté. Comparaison avec l’archive vérifiée, un seul fichier Rust
+  différent et licence inchangée.
+- PASS 0 sous Linux pour `node experiments/migration-native/MIG-MVP-002/check-alignment.mjs`.
+  Le [test versionné](../../../experiments/migration-native/MIG-MVP-002/check-alignment.mjs)
+  instancie le véritable `Device::from_native` de la bibliothèque compilée. Le
+  `max_align_t` généré sur GNU x64 a un alignement de 16 octets. Les cas 8 et 16
+  compilent, le cas 32 échoue sur l’assertion avec E0080. Une compilation
+  limitée à `cargo check` ne suffirait pas pour ce test.
+- PASS 0 pour `npm --prefix apps/desktop run native:build` puis la variante
+  `-- --qa`. Le profil et les archives ont été vérifiés pour les deux builds.
+  PASS 0 pour `cargo test --workspace --locked --features native-mvp` avec
+  `TAURI_CONFIG` chargé depuis tauri.native.conf.json, 23 tests sur 23.
+- PASS 0 pour le binaire QA Linux `native-qa-oOx9QS/pdf-studio-local` sous
+  Xvfb et PRoot avec WebKitGTK 2.50.6 et les choix de fichiers instrumentés,
+  `native-qa PASS step=9` et sortie de l’application 0. Les deux enfants
+  WebKit terminés restent en état Z sous le PID 1 de ce conteneur comme au §12.
+  PASS 0 pour `python3 -B experiments/migration-native/MIG-MVP-002/verify.py --source complex data/output/MIG-MVP-002/desktop-5w9mSW/copy.pdf`
+  avec QPDF 11.3.0 et pypdf 6.14.2. SHA-256 de cette copie
+  `b393847b09c1ddff1aa888bf469dbbe14ffb891212d719a6f1af8bd76564e64b`.
+  Aucune nouvelle recette des dialogues système pour ce correctif de compilation.
+- PASS 0 pour `python3 -B docs/migration-native/check.py` et les 6 tests de
+  session lancés depuis la racine. Preuves locales ignorées dans
+  `.cache/mvp002-msvc`, notamment `baseline.log`, `core.jsonl`, `cross.log`,
+  `align-final.log`, `desktop-final.log`, `workspace.log` et `qa-run.log`.
+
+### Remise au mainteneur
+
+**PARTIAL maintenu.** Windows natif indisponible dans cette session. Rejouer
+[le contrôle ciblé E0425](QA_WINDOWS_MIG_MVP_002.md#rejeu-ciblé-de-lerreur-e0425)
+dans Developer PowerShell x64 avec la toolchain signalée. Le script Windows complet
+inclut ce test avant le build Tauri. Sous MSVC, le cas 8 doit compiler et les
+cas 16 et 32 doivent être rejetés par E0080. Ajouter le résultat de ce contrôle
+au retour du §13. Les autres preuves Windows et la revue restent ouvertes.
+MIG-001 et la suspension de redistribution restent inchangés.
+
+Commits locaux de reprise sur la branche fournie, sans push ni intégration.
+`517767d` enregistre la reprise, `b9d3c60` intègre le rétroportage et le contrôle
+de provenance, `11380af` ajoute le test de compilation et le rejeu Windows.
