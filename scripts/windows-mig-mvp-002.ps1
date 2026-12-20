@@ -39,6 +39,7 @@ try {
     Invoke-Checked python @('-B', 'experiments/migration-native/MIG-MVP-002/verify.py')
 
     $env:CARGO_TARGET_DIR = Join-Path $repo '.cache/mvp002/windows-msvc'
+    Invoke-Checked node @('experiments/migration-native/MIG-MVP-002/check-alignment.mjs')
     Invoke-Checked npm.cmd @('ci', '--prefix', 'apps/web')
     Invoke-Checked npm.cmd @('ci', '--prefix', 'apps/desktop')
     Invoke-Checked npm.cmd @('--prefix', 'apps/web', 'test', '--', '--run', 'src/native/native.test.ts')

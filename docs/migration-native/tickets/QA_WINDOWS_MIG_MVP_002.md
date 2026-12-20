@@ -7,7 +7,7 @@ ci-dessous pour les preuves partagées.
 ## Préparation
 
 Ouvrir **Developer PowerShell for VS 2022** en x64. Prévoir Rust x64 MSVC avec Cargo
-(1.94.0 utilisé sous Linux), MSVC v143 avec le SDK Windows et MSBuild, LLVM x64 avec
+(1.94.0 puis 1.97.1 utilisés sous Linux), MSVC v143 avec le SDK Windows et MSBuild, LLVM x64 avec
 `libclang.dll`, WebView2 Runtime, Node 22 et npm. Pour les contrôles QA uniquement,
 prévoir QPDF et Python 3.11 avec `pypdf==6.14.2`, accessibles depuis ce terminal.
 Aucune installation d’outil système par le script.
@@ -29,6 +29,29 @@ et vérifier dans la sortie de `dumpbin /dependents` l’absence de DLL Python. 
 script et la propagation des erreurs ont été testées avec PowerShell 7.4.19 sous Linux.
 Le build GNU, le pilote et les oracles ont été exécutés sous Linux. Le script complet,
 MSVC et les dialogues Windows restent à exécuter sur le poste hôte.
+
+### Rejeu ciblé de l’erreur E0425
+
+Le smoke test inclut ce contrôle. Pour le lancer seul avant le build Tauri, utiliser
+le même terminal x64 et la même variable `LIBCLANG_PATH`. Python et QPDF ne sont
+pas nécessaires pour ce contrôle isolé.
+
+```powershell
+$env:CARGO_TARGET_DIR = Join-Path (Get-Location) '.cache/mvp002/windows-msvc'
+rustc -vV
+$env:VCToolsVersion
+(Get-Item (Join-Path $env:LIBCLANG_PATH 'libclang.dll')).VersionInfo.FileVersion
+node experiments/migration-native/MIG-MVP-002/check-alignment.mjs
+$LASTEXITCODE
+```
+
+Le build doit sélectionner le wrapper local 0.8.0 et vérifier les archives MuPDF.
+Résultat attendu sous MSVC x64, trois lignes PASS pour `align(8): OK`,
+`align(16): E0080` et `align(32): E0080`, puis code 0. Le script provoque et vérifie
+les deux refus de compilation. Une E0425 ou une erreur de liaison fait échouer le test.
+Aucune édition du registre Cargo ni purge du cache n’est nécessaire.
+
+## Parcours manuel
 
 Lancer le **profil normal** depuis la racine dans le même terminal. Le terminal et le
 pied de fenêtre doivent indiquer `mupdf-1.27.2-rs-0.8.0`.
