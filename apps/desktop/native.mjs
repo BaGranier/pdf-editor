@@ -35,7 +35,8 @@ const folder = mkdtempSync(join(base, qa ? "native-qa-" : "native-mvp-"));
 const binary = join(folder, process.platform === "win32" ? "pdf-studio-local.exe" : "pdf-studio-local");
 copyFileSync(artifact.executable, binary);
 for (const name of ["LICENSE", "docs/architecture/NOTICE.md", "docs/architecture/THIRD_PARTY_NOTICES.md",
-  "experiments/migration-native/MIG-MVP-002/PROFIL_MUPDF.md"]) {
+  "experiments/migration-native/MIG-MVP-002/PROFIL_MUPDF.md",
+  "experiments/migration-native/MIG-MVP-002/rust-gnu.tsv"]) {
   copyFileSync(new URL("../../" + name, import.meta.url), join(folder, name.split("/").pop()));
 }
 console.log("Prototype local", folder);

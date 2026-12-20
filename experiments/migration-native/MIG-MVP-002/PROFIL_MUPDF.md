@@ -43,3 +43,26 @@ répertoire et le lancement. Ce contrôle ciblé est distinct du contrôle compl
 redistribution MIG-001. Les symboles de stub MuPDF peuvent subsister, les commandes
 OCR, DOCX et validation PKCS#7 ne sont pas exposées. Les preuves binaires, les
 témoins négatifs et la matrice par plateforme figurent dans le [journal du ticket](../../../docs/migration-native/tickets/MIG-MVP-002_MUPDF_NATIVE_BACKEND.md).
+
+## Rapprochement Rust sous GNU
+
+L’[inventaire GNU](rust-gnu.tsv) couvre les 33 archives du graphe de `pdf-core`
+hors crate locale. Depuis `apps/desktop/src-tauri`, comparer les couples nom/version de
+`cargo tree --locked -p pdf-core --prefix none` avec ceux de la même commande suivie de
+`--edges normal`. La colonne `build` indique les dépendances absentes du second ensemble.
+Les macros procédurales du graphe normal s’exécutent à la compilation. Chaque SHA-256
+a été recalculé sur le fichier `.crate` du cache Cargo et comparé à Cargo.lock.
+`same` indique la présence de l’empreinte dans le fichier inputs.tsv de MIG-001.
+`current-lock` identifie les versions distinctes du lock applicatif.
+
+Les textes de licence se trouvent à la racine des archives, avec l’exception documentée
+pour mupdf-sys. Les outils de génération incluent bindgen sous BSD-3, clang-sys sous
+Apache 2.0 et libloading sous ISC. Les autres dépendances hors MuPDF proposent la voie
+MIT, avec Unicode v3 en complément pour unicode-ident. Conserver les crédits, permissions,
+clauses et exclusions de garantie applicables. L’inventaire du Core exclut les autres
+branches du shell Tauri, le SDK et les outils externes. Il ne certifie pas la composition
+d’un installeur. Les archives MSVC et leur liaison restent à contrôler sur Windows.
+
+Les deux notices récupérées aux révisions ci-dessus ont donné les SHA-256
+`08c135755dd589039470f1fdbb400daaabaaa50d0b366d19cebff4d22986baa1` (FTL)
+et `7c25493a9f64fed34d01445467341bda77bc1cdbeccbe33558659ef173fb9ff2` (IJG).
