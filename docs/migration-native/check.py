@@ -120,7 +120,10 @@ def registry() -> dict[str, list[str]]:
     require(len(entries) == 1 and read(mission).startswith("# MIG-MVP-001 — "), "MVP mandate")
     owner, status, branch = entries[0]
     require(owner.strip() not in {"", "—"} and gate == ["APPROVED"], "MVP reservation")
-    require(f"| MIG-MVP-001 | " in content, "Missing MVP reservation log")
+    require(
+        re.search(r"^\| MIG-MVP-001 \| [a-f0-9]{40} \| " + re.escape(owner) + r" \|", content, re.M),
+        "Missing MVP reservation log",
+    )
     rows = {}
     branches = set()
     owners = set()

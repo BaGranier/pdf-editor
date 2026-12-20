@@ -30,7 +30,10 @@ class SessionTests(TestCase):
         # Do not depend on the status, owner or journal of any real ticket.
         rows = ["PLAN_APPROVED", f"PLAN_DECISION 2026-12-15 {BASE} synthetic"]
         for line in check.read(REGISTRY).splitlines():
-            if line.startswith("| [MIG-"):
+            if line.startswith("| [MIG-MVP-001]"):
+                rows.append(line.split(" | ")[0] + " | Other | PARTIAL | agent/native |")
+                rows.append(f"| MIG-MVP-001 | {PRIOR} | Other |")
+            elif line.startswith("| [MIG-"):
                 fields = [cell.strip() for cell in line.strip("|").split("|")]
                 state = "READY" if fields[5] == "—" else "BACKLOG"
                 fields[9:] = ["—", state, "—", "—", "—"]
@@ -76,6 +79,11 @@ class SessionTests(TestCase):
 
     def test_overlapping_sessions(self) -> None:
         self.text = assign(self.text, "MIG-005", "Other", "agent/session-005")
+        with self.assertRaisesRegex(ValueError, "Multiple tickets"):
+            self.run_checks()
+
+    def test_native_mandate_is_exclusive(self) -> None:
+        self.text = self.text.replace("| Other | PARTIAL |", "| Other | IN_PROGRESS |")
         with self.assertRaisesRegex(ValueError, "Multiple tickets"):
             self.run_checks()
 
