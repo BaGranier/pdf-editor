@@ -25,6 +25,7 @@ struct Object<'a> {
     raw: &'a [u8],
     fields: Dict<'a>,
     end: usize,
+    stream: bool,
 }
 impl<'a> Object<'a> {
     fn parse(raw: &'a [u8], id: usize) -> Result<Self> {
@@ -58,7 +59,12 @@ impl<'a> Object<'a> {
         if s.pos != raw.len() {
             return Err(Invalid);
         }
-        Ok(Self { raw, fields, end })
+        Ok(Self {
+            raw,
+            fields,
+            end,
+            stream: terminator == b"stream",
+        })
     }
     fn get(&self, key: &[u8]) -> Result<&'a [u8]> {
         Ok(&self.raw[self.fields.get(key).ok_or(Invalid)?.clone()])
@@ -72,6 +78,67 @@ impl<'a> Object<'a> {
         }
         Ok(())
     }
+    fn validate_geometry(&self, parent: &Self) -> Result<()> {
+        fn scalar(value: &[u8]) -> Result<f64> {
+            let value = std::str::from_utf8(value)
+                .map_err(|_| Invalid)?
+                .parse::<f64>()
+                .map_err(|_| Invalid)?;
+            if !value.is_finite() || value.abs() > 100_000.0 {
+                return Err(Limit);
+            }
+            Ok(value)
+        }
+        let unit = self.get(b"/UserUnit").map_or(Ok(1.0), scalar)?;
+        if !(1.0..=10.0).contains(&unit) {
+            return Err(Unsupported);
+        }
+        let inherited = |key: &[u8]| self.get(key).or_else(|_| parent.get(key));
+        let media = inherited(b"/MediaBox")?;
+        for rect in [media, inherited(b"/CropBox").unwrap_or(media)] {
+            let mut s = Scan::new(rect);
+            s.expect(b"[")?;
+            let mut points = [0.0; 4];
+            for v in &mut points {
+                *v = scalar(s.token()?)?;
+            }
+            s.expect(b"]")?;
+            for axis in 0..2 {
+                let length = (points[axis + 2] - points[axis]) * unit;
+                if !(1.0..=14_400.0).contains(&length) {
+                    return Err(Limit);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn validate_contents(&self, objects: &[Self]) -> Result<()> {
+        let Ok(value) = self.get(b"/Contents") else {
+            return Ok(());
+        };
+        let mut refs = Scan::new(value);
+        let array = value.starts_with(b"[");
+        if array {
+            refs.expect(b"[")?;
+        }
+        loop {
+            refs.space();
+            if array && refs.data.get(refs.pos) == Some(&b']') {
+                return Ok(());
+            }
+            let id = refs.reference()?;
+            let object = objects.get(id.wrapping_sub(1)).ok_or(Invalid)?;
+            if !object.stream {
+                return Err(Invalid);
+            }
+            object.allow(&[b"/Length", b"/Filter", b"/DecodeParms"])?;
+            if !array {
+                return Ok(());
+            }
+        }
+    }
+
     fn rotation(&self, inherited: usize) -> Result<usize> {
         if !self.fields.contains_key(&b"/Rotate"[..]) {
             return Ok(inherited);
@@ -113,7 +180,10 @@ impl<'a> Document<'a> {
         if bytes.len() > MAX_BYTES {
             return Err(Limit);
         }
-        if !bytes.starts_with(b"%PDF-1.") {
+        if !bytes.starts_with(b"%PDF-1.")
+            || !matches!(bytes.get(7), Some(b'0'..=b'7'))
+            || !matches!(bytes.get(8), Some(b'\n' | b'\r'))
+        {
             return Err(Invalid);
         }
         let start = bytes
@@ -170,10 +240,15 @@ impl<'a> Document<'a> {
         {
             return Err(Unsupported);
         }
+        let mut fields_left = 100_000usize;
         let objects = offsets
             .windows(2)
             .enumerate()
-            .map(|(i, w)| Object::parse(bytes.get(w[0]..w[1]).ok_or(Unsupported)?, i + 1))
+            .map(|(i, w)| {
+                let obj = Object::parse(bytes.get(w[0]..w[1]).ok_or(Unsupported)?, i + 1)?;
+                fields_left = fields_left.checked_sub(obj.fields.len()).ok_or(Limit)?;
+                Ok(obj)
+            })
             .collect::<Result<Vec<_>>>()?;
         let object = |id: usize| objects.get(id.wrapping_sub(1)).ok_or(Invalid);
         let catalog = object(root)?;
@@ -227,13 +302,8 @@ impl<'a> Document<'a> {
                 b"/Group",
                 b"/Metadata",
             ])?;
-            if page
-                .get(b"/MediaBox")
-                .or_else(|_| node.get(b"/MediaBox"))
-                .is_err()
-            {
-                return Err(Invalid);
-            }
+            page.validate_geometry(node)?;
+            page.validate_contents(&objects)?;
             pages.push((id, page.rotation(node.rotation(0)?)?));
         }
         kids.expect(b"]")?;

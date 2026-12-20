@@ -71,3 +71,24 @@ fn real_exports() {
         }
     }
 }
+
+#[test]
+fn reject_invalid_page_references_boxes_and_stream_lengths() {
+    for (from, to) in [
+        ("/Contents 8 0 R", "/Contents 9 0 R"),
+        ("/Contents 8 0 R", "/Contents 3 0 R"),
+        ("/UserUnit 2", "/UserUnit 0"),
+        ("220 165", "-40 165"),
+        ("/Length 74", "/Length 70"),
+        ("/Rotate 90", "/Rotate 91"),
+        ("/Count 4", "/Count 3"),
+    ] {
+        let mut bytes = fixture("geometry.pdf");
+        let pos = bytes
+            .windows(from.len())
+            .position(|w| w == from.as_bytes())
+            .unwrap();
+        bytes[pos..pos + from.len()].copy_from_slice(to.as_bytes());
+        assert!(Document::open(&bytes).is_err(), "{from}");
+    }
+}

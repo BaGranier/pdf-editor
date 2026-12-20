@@ -17,10 +17,15 @@ use std::{
 use tauri::{ipc::Response, Manager, State, WebviewWindow};
 
 type Result<T> = std::result::Result<T, &'static str>;
+struct Source {
+    bytes: Vec<u8>,
+    rotations: Vec<usize>,
+}
+
 #[derive(Default)]
 struct Session {
     next: u64,
-    sources: HashMap<String, Vec<u8>>,
+    sources: HashMap<String, Source>,
     uncertain: bool,
 }
 type Store = Arc<Mutex<Session>>;
@@ -98,7 +103,7 @@ async fn native_open(window: WebviewWindow, state: State<'_, Store>) -> Result<R
         }
         let path = choose(false).ok_or("Cancelled")?;
         let bytes = read_pdf(&path)?;
-        Document::open(&bytes).map_err(code)?;
+        let rotations = Document::open(&bytes).map_err(code)?.rotations();
         session.next += 1;
         let id = format!("source-{}", session.next);
         let mut payload = OpenPayload::default();
@@ -108,7 +113,7 @@ async fn native_open(window: WebviewWindow, state: State<'_, Store>) -> Result<R
             bytes.clone(),
         );
         let frame = payload.encode().map_err(|_| "ResourceLimit")?;
-        session.sources.insert(id, bytes);
+        session.sources.insert(id, Source { bytes, rotations });
         Ok(Response::new(frame))
     })
     .await
@@ -130,9 +135,12 @@ fn native_release(window: WebviewWindow, state: State<'_, Store>, id: String) ->
 fn native_info(window: WebviewWindow, state: State<'_, Store>, id: String) -> Result<Vec<usize>> {
     caller(&window)?;
     let session = state.try_lock().map_err(|_| "Conflict")?;
-    Ok(Document::open(session.sources.get(&id).ok_or("Conflict")?)
-        .map_err(code)?
-        .rotations())
+    Ok(session
+        .sources
+        .get(&id)
+        .ok_or("Conflict")?
+        .rotations
+        .clone())
 }
 
 // Strict subset of MIG-005 ComposeInput. Unrecognized edits, passwords, options,
@@ -229,7 +237,7 @@ async fn native_compose(
             .iter()
             .map(|p| (p.source_page_index, p.rotation))
             .collect();
-        let bytes = Document::open(source)
+        let bytes = Document::open(&source.bytes)
             .and_then(|d| d.compose(&plan))
             .map_err(code)?;
         let dest = choose(true).ok_or("Cancelled")?;
