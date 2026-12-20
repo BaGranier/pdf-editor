@@ -1,5 +1,37 @@
 # Développement et contrats locaux
 
+## Prototype desktop natif
+
+Node 22, npm, Rust 1.90 et les prérequis Tauri de [DESKTOP](../architecture/DESKTOP.md)
+sont nécessaires. Sous Linux, prévoir WebKitGTK 4.1, GTK 3, une session graphique et un
+portail de sélection de fichiers pour rfd. Depuis la racine du dépôt, sur un poste de développement équipé, exécuter
+
+```bash
+npm ci --prefix apps/web
+npm ci --prefix apps/desktop
+npm --prefix apps/desktop run native:dev
+```
+
+Le script construit et lance une copie locale du binaire debug avec les assets intégrés.
+`native:build` assemble seulement le répertoire neuf `apps/desktop/build/native-mvp-*`.
+Le nom exact s’affiche en fin de commande. Les bibliothèques système restent nécessaires.
+Ni Vite ni un serveur PDF ne sont lancés à l’exécution. Le profil usuel `desktop:dev`
+conserve le backend historique et son propre démarrage.
+
+Pour essayer le profil, ouvrir `experiments/migration-native/MIG-003/fixtures/geometry.pdf`,
+sélectionner la deuxième page, faire une rotation, déplacer avant, sélectionner la troisième
+et la supprimer. Enregistrer sous un **nouveau** nom en .pdf puis rouvrir cette copie.
+Les trois angles attendus sont 180°, 0° et 270°. Ctrl/Cmd+O, S, Z et Maj+Z sont disponibles.
+Les touches Page précédente/suivante naviguent sans modifier le plan. Les modifications
+sont en mémoire. La suppression de page ne garantit aucune confidentialité.
+
+`npm --prefix apps/desktop run native:qa` crée un binaire debug distinct, pilote les
+boutons de la WebView avec deux choix de fichiers déterministes et affiche le chemin
+de la copie synthétique. Le dossier est neuf à chaque essai. Pour le contrôle indépendant,
+utiliser le Python du lock historique avec QPDF et Poppler sur le PATH, puis exécuter
+`python -B experiments/migration-native/MIG-MVP-001/verify.py CHEMIN_DE_LA_COPIE`.
+Les tests et écarts de plateforme figurent dans le [journal](../migration-native/tickets/MIG-MVP-001_NATIVE_BACKEND_MVP.md#12-journal-du-20-décembre-2026).
+
 ## Environnement
 
 Le devcontainer utilise le service `dev` de `docker-compose.yml`, construit depuis

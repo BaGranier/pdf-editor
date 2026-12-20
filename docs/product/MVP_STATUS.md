@@ -3,6 +3,13 @@
 Dernière mise à jour : 2026-11-23
 Version cible : MVP Preview Windows x64 / Tauri
 
+## MIG-MVP-001 — 20 décembre 2026
+
+- Prototype Rust/Tauri isolé, statut PARTIAL, sans modification de la Preview Windows.
+- Parcours PDF.js → organisation → copie → réouverture exécuté sous Linux x86_64.
+- PDF classiques simples uniquement. Le retrait de pages ne purge pas leur contenu.
+- MuPDF, dialogues réels et qualification Windows encore ouverts. [Journal](../migration-native/tickets/MIG-MVP-001_NATIVE_BACKEND_MVP.md#12-journal-du-20-décembre-2026).
+
 ## Interface bilingue — 25 novembre 2026
 
 - La langue choisie s’applique aux menus, outils, dialogues et libellés d’accessibilité de l’éditeur.

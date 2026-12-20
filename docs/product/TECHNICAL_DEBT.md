@@ -1,5 +1,12 @@
 # Dette technique
 
+## MIG-MVP-001 · Prototype Rust du 20 décembre 2026
+
+- Restreindre l’usage aux PDF simples de confiance. La primitive classique ne valide pas toute la sémantique PDF ni le coût des données décompressées par la WebView. Qualifier les autres graphes après arbitrage des droits et du worker.
+- Le retrait logique conserve les objets orphelins. Garder biffage, annotations, formulaires, chiffrement et signatures hors du profil tant que leur intégrité reste ouverte.
+- Qualifier les dialogues réels, la concurrence sur les répertoires parents, la récupération après crash et les erreurs d’ACK. La détection d’incertitude est limitée à la session.
+- Rapprocher le profil React réduit de l’éditeur historique au fur et à mesure des capacités. Rejouer le [parcours et ses oracles](../migration-native/tickets/MIG-MVP-001_NATIVE_BACKEND_MVP.md#12-journal-du-20-décembre-2026) sur machines propres avant toute diffusion.
+
 Le gate Windows 006 reste **NOT READY**. La décision AGPL est approuvée ; les
 obligations de sources et notices transitives restent ouvertes. Les blockers
 P0 actifs sont centralisés dans [NEXT_STEPS.md](NEXT_STEPS.md), sans recopier

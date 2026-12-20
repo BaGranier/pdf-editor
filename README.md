@@ -4,8 +4,14 @@
 Installation et dossier de redistribution : [Windows Preview](docs/getting-started/WINDOWS_PREVIEW.md).
 
 Éditeur PDF local-first disponible dans un navigateur ou dans une application
-desktop Tauri. Les documents restent sur la machine : le frontend communique
-uniquement avec le moteur FastAPI local.
+desktop Tauri. Le mode historique utilise le moteur FastAPI local.
+
+**Prototype Rust sans serveur** · Après installation des [prérequis desktop](docs/getting-started/DEVELOPMENT.md#prototype-desktop-natif),
+lancer `npm run native:dev` dans `apps/desktop`. Le profil « Moteur natif expérimental »
+ouvre un PDF classique à la fois et enregistre une copie après rotation,
+déplacement ou suppression de pages. **Le contenu retiré reste récupérable.**
+Voir les [limites et preuves](docs/migration-native/tickets/MIG-MVP-001_NATIVE_BACKEND_MVP.md#12-journal-du-20-décembre-2026).
+Usage de développement local uniquement.
 
 La voie de distribution **AGPL-3.0** a été approuvée pour la campagne Windows
 006 ; le texte est dans [LICENSE](LICENSE). Les composants tiers conservent leurs
@@ -73,7 +79,7 @@ npm run dev -- --host 127.0.0.1
 
 Ouvrir `http://localhost:5173`. Le backend répond sur `/health`.
 Dans le devcontainer, remplacer les deux hôtes par `0.0.0.0` pour les mappings
-locaux de ports. Le serveur desktop reste exclusivement sur loopback.
+locaux de ports. Le serveur desktop historique reste exclusivement sur loopback.
 
 Pour Tauri, installer aussi les dépendances natives de [DESKTOP.md](docs/architecture/DESKTOP.md),
 puis lancer `npm ci` et `npm run desktop:dev` depuis `apps/desktop`.

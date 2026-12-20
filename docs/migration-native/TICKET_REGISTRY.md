@@ -133,4 +133,4 @@ Le mainteneur autorise une seule mission globale sur la branche fournie. Les 71 
 
 | Mission | Agent | Statut | Branche |
 |---|---|---|---|
-| [MIG-MVP-001](tickets/MIG-MVP-001_NATIVE_BACKEND_MVP.md) | Codex | IN_PROGRESS | agent/20261220T110103973465Z |
+| [MIG-MVP-001](tickets/MIG-MVP-001_NATIVE_BACKEND_MVP.md) | Codex | PARTIAL | agent/20261220T110103973465Z |

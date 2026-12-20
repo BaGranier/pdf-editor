@@ -1,5 +1,26 @@
 # DESKTOP-RELEASE-001 — shell Tauri et préparation de release
 
+## Profil expérimental MIG-MVP-001
+
+Le [prototype](../getting-started/DEVELOPMENT.md#prototype-desktop-natif) utilise
+`native.mjs`, `tauri.native.conf.json` et la feature Cargo `native-mvp`. L’identifiant
+`com.local.pdfstudio.native` isole la WebView. Le build exige le profil natif et embarque
+`apps/web/build/native`. La configuration historique et sa vérification du sidecar restent
+actives dans le profil historique. La variante `native-qa` est interdite en release.
+
+L’entrée React restreinte réutilise PDF.js, les plans, les miniatures, les thèmes, les icônes
+et les styles existants. L’IPC n’enregistre que cinq commandes natives. Le shell vérifie la
+fenêtre principale et son origine, conserve les octets immuables sous ID et ne reçoit aucun
+chemin de la vue. L’unique travail de lecture ou composition s’exécute hors du thread UI.
+Une seconde source peut exister pendant le contrôle PDF.js qui précède le remplacement.
+Le Core Rust privé traite uniquement un arbre plat, sans greffe, décodage de flux ni FFI.
+Le shell publie une nouvelle copie avec temporaire voisin, synchronisation, relecture et
+`persist_noclobber`. Toute issue incertaine après publication bloque les sauvegardes de la session.
+
+Les ADR restent proposés. La supervision d’un worker, la reprise après crash et l’intégration de
+MuPDF sont ouvertes. Le [rapport](../migration-native/tickets/MIG-MVP-001_NATIVE_BACKEND_MVP.md#12-journal-du-20-décembre-2026)
+précise les limites de ce profil de développement. Les sections suivantes décrivent la voie historique.
+
 État Preview Windows et limitations assumées : [MVP_STATUS.md](../product/MVP_STATUS.md).
 `desktop:check` / `desktop:check-source` utilisent uniquement la configuration
 source, sans sidecar ni notices générées. `desktop:build` prépare les vrais
