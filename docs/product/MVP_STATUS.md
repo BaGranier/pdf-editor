@@ -1,7 +1,15 @@
 # PDF Editor — MVP Status
 
-Dernière mise à jour : 2026-11-23
+Dernière mise à jour : 2026-12-20
 Version cible : MVP Preview Windows x64 / Tauri
+
+## MIG-MVP-002 — 20 décembre 2026
+
+- MuPDF 1.27.2 remplace le parseur provisoire dans le prototype Rust/Tauri.
+- Linux GNU a passé le parcours WebView, les vrais dialogues GTK, la réouverture et la fermeture par la croix.
+- Les documents annotés ou avec formulaire restent en lecture seule. La suppression ne garantit aucune expurgation.
+- Statut PARTIAL en attente de la [recette Windows](../migration-native/tickets/QA_WINDOWS_MIG_MVP_002.md) et de la revue. Preview historique inchangée, diffusion du prototype suspendue.
+- [Journal et limites du prototype](../migration-native/tickets/MIG-MVP-002_MUPDF_NATIVE_BACKEND.md#12-journal-du-20-décembre-2026).
 
 ## MIG-MVP-001 — 20 décembre 2026
 

@@ -226,3 +226,122 @@ Le rapport final doit tenir compte de la distinction entre **implémenté, réel
 8. Prochaine action précise du mainteneur : revue/intégration locale puis tests Windows ciblés si non exécutés ; pas de lancement automatique d'une migration suivante.
 
 **Instruction finale à l'agent : livrer de l'implémentation réelle et des preuves, pas un nouveau plan général. Si un blocage essentiel subsiste, préserver les avancées sûres et présenter une décision concrète, circonscrite et justifiée.**
+
+## 12. Journal du 20 décembre 2026
+
+**PARTIAL proposé.** Le prototype Linux ouvre et réorganise les deux PDF A/B/C/D, y compris le document à flux d’objets et arbre imbriqué. La copie a été rouverte dans la WebView et contrôlée indépendamment. La fermeture par la croix a révélé un défaut de permission Tauri, corrigé et retesté. Il reste à exécuter le [smoke test et les six parcours Windows](QA_WINDOWS_MIG_MVP_002.md), à rapprocher les artefacts MSVC des droits applicables et à obtenir une revue indépendante. Aucune diffusion du prototype.
+
+### Base et continuité
+
+- Checkout unique `/workspace`, branche fournie `agent/20261220T121447251668Z`, initialement propre à `01cb25c77f7cd854dc155de6f1b1350006119507`. Même tête locale pour `migration/python-to-native`. Aucune branche main dans ce clone. Contrôles par `git status --short --branch`, `git branch --show-current`, `git branch --list`, `git rev-parse HEAD`, `git log -10 --oneline` et `git worktree list --porcelain`.
+- [MIG-MVP-001](MIG-MVP-001_NATIVE_BACKEND_MVP.md) est présent de `4ad231b` à `0d9a529`, avec Core `e1c06eb`, IPC/UI `9af6d9e`, tests `2cf5c56`, build `c7d7832` et protections `120db61`. Les preuves MIG-003 (`52a7a3c`, `cd143e6`) et MIG-005 (`350d0f3`, `5bf1c3b`) sont ancêtres de la base, vérifiées par `git merge-base --is-ancestor`. MIG-009 reste READY, sans comparateur intégré.
+- **FAIL historique**, `python3 -B docs/migration-native/verify_history.py` retourne 1 après les six paires ARCH. Les objets originaux `42a3e05` et `e4ee75b` manquent. Les correspondances locales `b4e918d` et `d5dbdff` figurent dans [CONTINUITE_GIT](../CONTINUITE_GIT.md) et [MIG-001_REPRISE](../MIG-001_REPRISE.md). Rejouer avec l’archive de l’hôte. Aucun objet recréé.
+- Mandat direct du mainteneur, une seule mission active, hors graphe des 71 tickets. Le contrôle `--session` historique traite les identifiants MIG à trois chiffres. Le contrôle du registre couvre désormais les deux mandats transversaux et leur exclusivité. Écart de procédure, la réservation a été committée après le début du travail local, avant les commits applicatifs. Le SHA de départ reste celui du gestionnaire.
+
+### Moteur et périmètre réellement exercé
+
+React conserve la sélection, le plan, son historique et l’état modifié. PDF.js rend les miniatures et les pages. Le client vérifie le profil, IPC 1.0, la capacité `compose`, le moteur annoncé, le nombre de pages et chaque rotation. Tauri conserve ses cinq commandes, le sous-ensemble strict du plan v2 de MIG-005 et les sélecteurs natifs. `native_info` renvoie les rotations et le motif éventuel de lecture seule. La commande de composition contrôle à nouveau les droits. Le profil historique `desktop:dev` reste sélectionnable séparément.
+
+Le Core privé interdit le Rust unsafe dans son code et ne dépend ni de Tauri ni de React. Le parseur `syntax.rs` et son chemin de production ont été retirés. `mupdf` et `mupdf-sys` 0.8.0 appellent MuPDF C 1.27.2. Aucun shim maison ni repli Python. Le shell garde les octets immuables sous identifiant, avec une place provisoire pour valider un remplacement. Chaque ouverture ou composition utilise `spawn_blocking` et le verrou de session non bloquant. Aucun objet C ne traverse l’IPC ni ne reste dans la session.
+
+`PdfDocument::from_bytes` copie la source dans un buffer MuPDF. Les objets de page puis la racine sont relâchés avant le document propriétaire. La composition consomme son document privé, y compris sur erreur. Dans le wrapper épinglé, `src/context.rs` initialise un contexte de base sous mutex pour la durée du processus et clone un contexte par thread, relâché par son destructeur. Le shim `wrapper/context.c` installe les verrous et coupe les diagnostics C par défaut. Les wrappers d’exception amont et `ffi_try!` remontent les erreurs prises en charge. Le Core et le shell ne communiquent que des codes stables. Un crash C ou un épuisement mémoire peut encore arrêter Tauri. Aucun worker supervisé ni sandbox. Les 256 Mio de `FZ_STORE_DEFAULT` concernent le cache partagé, sans plafond global de mémoire.
+
+| Fonction | Résultat et limites sous Linux |
+|---|---|
+| Ouverture et consultation | PASS pour PDF classiques, xref et flux d’objets compressés, héritage, arbre à plusieurs niveaux, navigation, zoom, miniatures et thème. Un seul document actif comme dans le premier MVP. Réparations, parents incohérents, cycles, tailles ou géométries invalides refusés. |
+| Organisation | PASS pour D/A/B, B à 90°, annulation de la suppression vers D/A/B/C puis rétablissement. Les deltas s’ajoutent une seule fois à la rotation source. Copie confirmée = nouvelle référence de l’état modifié. Annulation du dialogue = état conservé. |
+| Intégrité | Les références des pages retenues sont réutilisées. Ressources, MediaBox et CropBox héritées sont matérialisées avant réécriture de Parent, Rotate, Kids et Count. Écriture MuPDF sans greffe ni rasterisation. Réouverture en mémoire et contrôle des identifiants et angles avant publication. **Les objets retirés peuvent rester récupérables.** |
+| Annotations et protection | PASS en lecture seule pour liens, annotations, widgets, AcroForm, XFA et structures non qualifiées. Le pilote ouvre `gref-a.pdf` et vérifie le blocage. Marqueurs Perms, SigFlags et champs Sig protégés, sans validation cryptographique. Mot de passe requis = refus. Aucun engagement de conservation de signature. |
+| Écriture | Copie neuve seulement, temporaire voisin, synchronisation, comparaison avant et après `persist_noclobber`, synchronisation du répertoire sous Unix. Refus de l’existant, des alias testés et de la sauvegarde après état incertain. Interruption injectée sans copie résiduelle. Flux NTFS refusés dans le code Windows, test conditionnel à exécuter. Courses adverses de remplacement d’ancêtres et panne électrique hors preuve. |
+| Bornes | 25 Mio en entrée et sortie, 500 pages, 10 000 entrées xref, profondeur 32, plan de 256 Kio. Les tailles de flux bruts de contenu non chiffrés sont contrôlées. La sortie peut être allouée avant le contrôle de sa taille. Le profil ne propose ni OCR, ni conversion, ni édition avancée, ni biffage. |
+
+### Porte locale et matrice des cibles
+
+Le [profil de provenance](../../../experiments/migration-native/MIG-MVP-002/PROFIL_MUPDF.md) rapproche les textes, les empreintes des archives, les notices IJG/FTL, les composants C et le [graphe Cargo GNU](../../../experiments/migration-native/MIG-MVP-002/rust-gnu.tsv). Le mandat couvre l’étude, la compilation et l’utilisation locales du profil identifié. MIG-001 reste **BLOCKED**. Les obligations de transmission, le Producer, la fourniture des sources, les redistribuables et la revue globale restent ouverts. Licence du projet et contrôles historiques inchangés.
+
+GNU Make incorporait encore les objets URW avec le seul réglage Base14. Le profil final vide `FONT_BIN` et désactive la césure et l’ICC intégré. `ar t` compte 206 membres dans libmupdf.a et 137 dans libmupdf-third.a. L’inventaire contient FreeType, IJG, jbig2dec, OpenJPEG, zlib et LCMS2MT. Le contrôle `ar`/`nm` retrouve le writer et ne retrouve aucun des marqueurs de ressources ou moteurs exclus recherchés. `nm` sur les deux exécutables retrouve `pdf_open_document_with_stream` et `pdf_write_document`. `ldd` retrouve GTK et WebKitGTK, sans libpython ni MuPDF dynamique. Deux copies altérées, checksum du wrapper et membre `unexpected.zip.o`, sont refusées séparément par le contrôle Node avec code 1. Journaux locaux `gate-lock-negative.log` et `gate-resource-negative.log`.
+
+Sous MSVC, le projet amont référence notamment Tesseract et Extract malgré les options Cargo. La surcharge de projet [mupdf-mvp.targets](../../../apps/desktop/src-tauri/mupdf-mvp.targets) retire les références et modules hors profil. L’inspection `dumpbin` du résultat doit réussir avant lancement. Toute dérive exige un nouvel examen. La lecture des sources MSBuild et la préparation de la commande ne qualifient ni les archives, ni les DLL, ni les termes des composants installés sur l’hôte.
+
+| Contrôle | Linux GNU x86_64 | Windows 11 x64 MSVC |
+|---|---|---|
+| Profil et droits du prototype | PASS sur le périmètre GNU ci-dessus | NOT_RUN pour les artefacts et prérequis locaux |
+| Compilation et tests | PASS, deux builds et 23 tests Rust | NOT_RUN, smoke PowerShell préparé |
+| Bureau et IPC réels | PASS, Tauri/WebKitGTK avec sélecteurs instrumentés puis profil normal | NOT_RUN, WebView2 |
+| Dialogues système | PASS, GTK via Zenity, ouverture, annulation et copie | NOT_RUN W1–W3 |
+| Intégrité et réouverture | PASS, WebView, QPDF, pypdf et Poppler | NOT_RUN W4–W5 |
+| Runtime sans Python | PASS, PATH limité au répertoire du binaire en QA, à Zenity en mode normal. Aucun serveur lancé. | NOT_RUN W1 et dépendances du binaire |
+| Fermeture et relance | PASS, croix, code 0, relance et nouvelle sortie 0 | NOT_RUN W6 |
+| Répertoire de développement | PASS, binaire debug avec assets intégrés et notices, WebView et bibliothèques système requises | NOT_RUN |
+| Paquet autonome sur poste vierge | NOT_RUN, bibliothèques et sélecteur système à qualifier | NOT_RUN, SDK, CRT, DLL, WebView2 et installation à qualifier |
+
+### Rejeu et résultats
+
+Hôte Debian 12 x86_64 GNU, noyau 6.6.87.2-microsoft-standard-WSL2, Rust 1.94.0, GCC 12.2, libclang 14, Node 22.22.0, npm 10.9.4, WebKitGTK 2.50.6 et GTK 3.24.38. Outils de recette Python 3.11.2, pypdf 6.14.2, QPDF 11.3.0 et Poppler 22.12.0. Les outils manquants ont été préparés localement sous `.cache/mvp002`. Les journaux, captures, copies et binaires sont des preuves locales ignorées par Git. Les PDF versionnés sont synthétiques et reproductibles.
+
+Sur un poste Linux équipé, suivre les [prérequis et commandes](../../getting-started/DEVELOPMENT.md#prototype-desktop-natif). Depuis la racine, `npm ci --prefix apps/web` puis `npm ci --prefix apps/desktop`. Lancer `npm --prefix apps/desktop run native:dev` pour les vrais dialogues ou `npm --prefix apps/desktop run native:qa` pour les choix instrumentés. Dans ce conteneur, compilation et exécution ont été séparées pour fournir à WebKit ses chemins système sous PRoot. Le test a utilisé Xvfb et Openbox avec rendu logiciel. Le script npm combiné de lancement reste à rejouer sur un poste équipé normalement.
+
+| Commande ou essai exécuté | Résultat et preuve |
+|---|---|
+| `npm ci` dans les deux applications, puis dans apps/web `npm run lint`, `npm run typecheck`, `npm run typecheck:e2e`, `npm run build` | PASS 0. Avertissement de taille des chunks Vite. |
+| Dans apps/web `npm test -- --run src/native` et `npm test -- --run --maxWorkers=2` | PASS 0, 4 tests ciblés puis suite complète de 459 tests sur 85 fichiers. Premier passage sans limitation de workers pendant la compilation, FAIL 1 avec 2 délais dépassés et 3 recherches de couche d’édition infructueuses. Rejeu sans changement des assertions. Voir `vitest.log` et `vitest2.log`. |
+| `npm --prefix apps/desktop run native:build` puis même commande avec `-- --qa` | PASS 0 pour les deux. Après ajout du relevé GNU, `cmp` confirme les mêmes exécutables que ceux lancés et les deux notices de profil conformes au dépôt. Voir `stage-normal.log` et `stage-qa.log`. |
+| Dans apps/desktop/src-tauri, `cargo fmt --all -- --check` et `env -u TAURI_CONFIG cargo check --locked` | PASS 0, format et shell historique. Un essai natif initial sans configuration embarquée a été rejeté par build.rs. Utiliser le build npm avant les contrôles natifs. |
+| Dans ce même dossier avec `export TAURI_CONFIG="$(cat tauri.native.conf.json)"`, `cargo test --workspace --locked --features native-mvp` | PASS 0, 6 Core + 12 bibliothèque + 5 binaire. Quatre threads successifs, huit cycles chacun, alternent échec d’ouverture, composition et réouverture. Couverture des erreurs de plan, des fichiers malformés et protégés, des alias et de l’écriture interrompue. Voir `final-suite.log`. |
+| `cargo clippy --workspace --locked --features native-mvp --all-targets -- -D warnings` et `cargo clippy --locked --features native-qa --bin pdf-studio-local -- -D warnings` | PASS 0. |
+| Dans experiments/migration-native/MIG-MVP-002, `python -B generate.py` puis `python -B verify.py` | PASS 0, régénération à l’identique et vérification des quatre SHA sources. Les originaux ont aussi été contrôlés après chaque série d’exports. |
+| `python -B verify.py --source NOM COPIE` sur pages, complex et geometry | PASS 0 pour les trois sorties Rust dans `data/output/MIG-MVP-002/core-final-Hfg2Ig` via `PDF_CORE_QA_DIR` pointant sur un répertoire neuf absolu. QPDF puis pypdf strict contrôlent la syntaxe, les références de pages, rotations, cinq boîtes, UserUnit, texte, flux vectoriels, images et métadonnées. Geometry donne 180°, 0°, 270°. |
+| Tauri instrumenté `native-qa-oEEGmi/pdf-studio-local` | PASS 0, `native-qa PASS step=9`. Ouverture de complex, édition, undo/redo, annulation puis copie, réouverture, zoom, thème et lecture seule de gref-a, puis destruction réelle de la fenêtre. Journal `replay-fixedqa.log`. |
+| Tauri normal `native-mvp-ZG4ieM/pdf-studio-local` piloté via xdotool | PASS 0 avec dialogues GTK de Zenity. Les premières saisies automatisées ont manqué le champ ou la sélection de page. Rejeu après attente de la fenêtre active. Captures opened, undo, redo, cancel, confirm et reopen dans `data/output/MIG-MVP-002/linux-final-RxWUVJ`. |
+| `python -B verify.py` pour pages et `--source complex` pour la QA desktop, `pdftotext`, `pdftoppm -cropbox -r 72 -png` sur sources et copies | PASS 0. D/A/B confirmé, B à 90°. Sur les deux parcours, D et A identiques au rendu source. Après rotation du rendu source de B, 77 pixels différents sur 50 784, soit 0,152 %. Les flux sont identiques. La comparaison visuelle ne garantit aucune fidélité universelle. |
+| PowerShell 7.4.19 GNU, analyse du script via `Parser.ParseFile` et exécution isolée de `Invoke-Checked` sur `/bin/true` et `/bin/false` | PASS 0 pour la syntaxe et la remontée d’un code non nul. Aucun MSVC ni WebView2 exécuté. |
+| `python3 -B docs/migration-native/check.py` et `python3 -B -m unittest discover -s docs/migration-native -p 'test_session.py'` depuis /workspace | PASS 0, 71 tickets, 104 arêtes, 34 niveaux et 6 tests. Le même test lancé depuis le sous-dossier refuse le mauvais checkout comme prévu. |
+| Pytest FastAPI, Playwright navigateur complet, macOS, installation vierge et tests de panne du processus C | NOT_RUN. Le moteur historique et les composants partagés sont inchangés. Le parcours visé passe par la WebView desktop. Aucune parité générale déduite. |
+
+**Fermeture.** Avant correction, la croix et Alt+F4 laissaient la fenêtre présente. Les deux instances bloquées ont été arrêtées explicitement (143). La fermeture validée par `onCloseRequested` appelle `destroy()`. Le profil natif autorise désormais exclusivement `main` à effectuer cette opération. La QA demande la fermeture et attend l’événement Destroyed et une sortie 0. Avec la copie rouverte, fermeture par la croix, puis relance et deuxième fermeture, codes 0 dans `replay-fixed.log` et `replay-fixed2.log`. Les deux enfants WebKit étaient terminés mais non récoltés par le PID 1 du conteneur (état Z). Lors du rejeu avec un parent de test utilisant `PR_SET_CHILD_SUBREAPER`, les deux enfants ont été récoltés par `wait` après la fermeture normale, aucune tâche restante, code 0 en QA et dans le profil normal. Aucun Ctrl+C utilisé pour conclure à un crash.
+
+**Empreintes des preuves locales** sous `apps/desktop/build` pour les exécutables et `data/output/MIG-MVP-002` pour les copies. Les empreintes des copies identifient ces essais précis. L’oracle porte sur le contenu et l’intégrité.
+
+| Artefact | SHA-256 |
+|---|---|
+| Profil normal, également `native-mvp-N16BYj` | `3ab3e2ae6c29cad5de273aabed4ea95e2e6b720e93fdf837ef262a59d744f599` |
+| Profil QA, également `native-qa-zdzRrG` | `5f10e7293d5a2f45c4199bb6bc19b7cfb8699bddad55ed152cbf9c14f89f37e8` |
+| `linux-final-RxWUVJ/copy.pdf` et `core-final-Hfg2Ig/pages.pdf` | `ecc1889066190429664da26c9aa337ba2507e5ce5464f50076d70a997794250b` |
+| `desktop-VfTG4z/copy.pdf` | `87bd62d35fbb1aaf9f2f184161d0a965de502f99884dca912b73ec1c793e8920` |
+| `core-final-Hfg2Ig/complex.pdf` | `76db32e15d897c0879041ef0fcd6cd899d1fe3ff7b807ea3215a4140f90c1fa4` |
+| `core-final-Hfg2Ig/geometry.pdf` | `b3eae0c097ba41ca8a9539c0847e091fd0cdc3c903c046a7a26090d1d8ade4c0` |
+
+### Couverture et remise Git
+
+- [ADR-001](../adr/ADR-001-core.md) et [ADR-002](../adr/ADR-002-processus.md), progrès pour MIG-006, MIG-008 et MIG-010. Restent la qualification de la greffe générale, l’audit de sûreté FFI et la décision mesurée sur le worker de MIG-007.
+- [ADR-003](../adr/ADR-003-contrats.md) et [ADR-004](../adr/ADR-004-integrite.md), progrès pour MIG-011, MIG-012 et MIG-014. Restent le contrat complet, la supervision, le comparateur de MIG-009 et les épreuves Windows. Aucun effacement sécurisé ni validation de signature.
+- [ADR-005](../adr/ADR-005-distribution.md), préparation du banc de MIG-020 et de l’assemblage de MIG-015. Restent les postes vierges, le relevé Windows, les visas et la distribution. Les cinq ADR conservent leur état PROPOSED.
+
+| Commit local | Périmètre |
+|---|---|
+| `db4bca6` | Registre, contrôle des deux mandats et tests de session |
+| `910a688` | Core MuPDF, Cargo, Make/MSBuild, corpus synthétique, provenance et oracles |
+| `0e45da1` | Contrôle d’archives, commandes Tauri, publication, React et pilote WebView |
+| `df79d38` | Permission de fermeture limitée au prototype et test de destruction |
+| `66fa1e4` | Cycles FFI, témoins supplémentaires, smoke PowerShell et guide W1–W6 |
+| `c04cb2938576c7bd74f9e6aafe1b59b5fa6c6c65` | HEAD de réalisation, relevé Cargo GNU et assemblage des notices |
+
+Le commit documentaire suivant contient ce journal, le registre PARTIAL, README, DEVELOPMENT, DESKTOP et MVP_STATUS. Pour relever sa tête exacte sans autoréférence, exécuter `git log -1 --format=%H -- docs/migration-native/tickets/MIG-MVP-002_MUPDF_NATIVE_BACKEND.md`. Contrôles de remise avec `git status --short --branch`, diff et index `--check` et `--stat`, `git worktree list --porcelain`, `git show --stat --oneline HEAD` et diff depuis `01cb25c`. À la remise, le contrôle de propreté exige une sortie vide de `git status --porcelain` après le commit documentaire. Branche initiale conservée, aucun push, changement de branche, tag, fusion ou lancement du ticket suivant.
+
+## 13. Preuves Windows à compléter par le mainteneur
+
+Après revue des commits et application locale autorisée sur l’hôte via `make agent-apply`, suivre le [guide Windows](QA_WINDOWS_MIG_MVP_002.md). Depuis la racine dans Developer PowerShell x64, exécuter [le script](../../../scripts/windows-mig-mvp-002.ps1) avec `.\scripts\windows-mig-mvp-002.ps1`, puis lancer le profil normal comme indiqué dans le guide. Prévoir un retour synthétique unique avec SHA appliqué, Windows, MSVC, WebView2, résultat du smoke, W1–W6 et les éventuels messages filtrés.
+
+| Preuve | État au 20 décembre 2026 | Résultat et preuve à joindre |
+|---|---|---|
+| Versions, profil, archives C, dépendances DLL, tests et WebView2 | NOT_RUN | Transcription filtrée, SHA et versions |
+| W1 · ouverture, moteur, absence de Python | NOT_RUN | |
+| W2 · rotation, ordre, suppression, historique | NOT_RUN | |
+| W3 · annulation et copie neuve | NOT_RUN | |
+| W4 · réouverture et contrôle indépendant | NOT_RUN | |
+| W5 · objet compressé et widget en lecture seule | NOT_RUN | |
+| W6 · fermeture par la croix et relance | NOT_RUN | |
+
+## 14. Revue indépendante
+
+En attente. Le relecteur distinct de l’auteur consignera identité, date, SHA, contrôles relancés, observations sur les droits et l’intégrité, preuves Windows, risques résiduels et verdict. Aucun passage à REVIEW, VALIDATED ou DONE sur la seule base de ce journal.

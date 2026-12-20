@@ -2,9 +2,14 @@
 
 ## Prototype desktop natif
 
-Node 22, npm, Rust 1.90 et les prérequis Tauri de [DESKTOP](../architecture/DESKTOP.md)
-sont nécessaires. Sous Linux, prévoir WebKitGTK 4.1, GTK 3, une session graphique et un
-portail de sélection de fichiers pour rfd. Depuis la racine du dépôt, sur un poste de développement équipé, exécuter
+Prévoir Node 22, npm, Rust (1.94.0 testé) et les prérequis Tauri. Sous Linux,
+le build MuPDF utilise un compilateur C/C++, Make, binutils et libclang. Le lancement
+utilise WebKitGTK 4.1, GTK 3 et une session graphique avec portail de sélection de
+fichiers ou Zenity. Sous Windows, utiliser un terminal développeur x64 avec MSVC
+v143, MSBuild, le SDK Windows, LLVM x64 et WebView2 Runtime.
+[Prérequis desktop](../architecture/DESKTOP.md) · [Recette Windows](../migration-native/tickets/QA_WINDOWS_MIG_MVP_002.md)
+
+Depuis la racine, sur un poste de développement équipé
 
 ```bash
 npm ci --prefix apps/web
@@ -18,19 +23,18 @@ Le nom exact s’affiche en fin de commande. Les bibliothèques système restent
 Ni Vite ni un serveur PDF ne sont lancés à l’exécution. Le profil usuel `desktop:dev`
 conserve le backend historique et son propre démarrage.
 
-Pour essayer le profil, ouvrir `experiments/migration-native/MIG-003/fixtures/geometry.pdf`,
-sélectionner la deuxième page, faire une rotation, déplacer avant, sélectionner la troisième
-et la supprimer. Enregistrer sous un **nouveau** nom en .pdf puis rouvrir cette copie.
-Les trois angles attendus sont 180°, 0° et 270°. Ctrl/Cmd+O, S, Z et Maj+Z sont disponibles.
+Pour essayer le profil, ouvrir `experiments/migration-native/MIG-MVP-002/fixtures/pages.pdf`,
+tourner B de 90°, déplacer D au début et supprimer C. Enregistrer sous un **nouveau**
+nom en .pdf puis rouvrir la copie. Le résultat attendu est D/A/B avec B à 90°.
+Ctrl/Cmd+O, S, Z et Maj+Z sont disponibles.
 Les touches Page précédente/suivante naviguent sans modifier le plan. Les modifications
 sont en mémoire. La suppression de page ne garantit aucune confidentialité.
 
-`npm --prefix apps/desktop run native:qa` crée un binaire debug distinct, pilote les
-boutons de la WebView avec deux choix de fichiers déterministes et affiche le chemin
-de la copie synthétique. Le dossier est neuf à chaque essai. Pour le contrôle indépendant,
-utiliser le Python du lock historique avec QPDF et Poppler sur le PATH, puis exécuter
-`python -B experiments/migration-native/MIG-MVP-001/verify.py CHEMIN_DE_LA_COPIE`.
-Les tests et écarts de plateforme figurent dans le [journal](../migration-native/tickets/MIG-MVP-001_NATIVE_BACKEND_MVP.md#12-journal-du-20-décembre-2026).
+`npm --prefix apps/desktop run native:qa` utilise le vrai IPC Tauri et des sélecteurs
+instrumentés. Il affiche le chemin de la copie synthétique dans un dossier neuf.
+Pour le contrôle indépendant, utiliser QPDF sur le PATH et Python avec pypdf 6.14.2,
+puis exécuter `python -B experiments/migration-native/MIG-MVP-002/verify.py --source complex CHEMIN_DE_LA_COPIE`.
+[Journal des tests et écarts de plateforme](../migration-native/tickets/MIG-MVP-002_MUPDF_NATIVE_BACKEND.md)
 
 ## Environnement
 
