@@ -39,6 +39,11 @@ describe("native single-document history", () => {
   it("refuses unknown engines and stale or partial confirmations", async () => {
     vi.mocked(invoke).mockResolvedValueOnce({profile: "legacy"});
     await expect(connect()).rejects.toThrow();
+    const status = {profile: "native", ipc: {major: 1, minor: 0}, capabilities: ["compose"]};
+    vi.mocked(invoke).mockResolvedValueOnce({...status, engineBuild: "rust-flat-v1"});
+    await expect(connect()).rejects.toThrow();
+    vi.mocked(invoke).mockResolvedValueOnce({...status, engineBuild: "mupdf-1.27.2-rs-0.8.0"});
+    await expect(connect()).resolves.toBe("mupdf-1.27.2-rs-0.8.0");
     vi.mocked(invoke).mockResolvedValueOnce({primary: {state: "committed", intent: {revision: 2}}, secondary: {state: "none"}});
     await expect(save(pages, 3)).rejects.toBe("CommitUnknown");
     expect(message("CommitUnknown")).toContain("incertaine");

@@ -8,7 +8,7 @@ export function message(error: unknown): string {
   const messages: Partial<Record<Failure["code"], string>> = {
     InvalidPdf: "PDF invalide ou structure non prise en charge.",
     PermissionDenied: "Document protégé ou signé, ou accès refusé.",
-    Unsupported: "PDF ou opération non pris en charge. Les annotations, formulaires, signatures et structures complexes sont refusés.",
+    Unsupported: "Organisation indisponible pour les annotations, formulaires, liens ou autres structures hors du périmètre d’export.",
     ResourceLimit: "Limite du prototype atteinte (25 Mio, 500 pages, 10 000 objets).",
     Conflict: "Destination existante ou document indisponible. Choisissez un nouveau nom.",
     CommitUnknown: "Écriture incertaine. Vérifiez la destination avant toute reprise. Export bloqué pour cette session.",
@@ -22,7 +22,8 @@ export function message(error: unknown): string {
 export async function connect() {
   const status = await invoke<Pick<Ready, "profile" | "ipc" | "engineBuild" | "capabilities">>("native_status");
   if (status.profile !== "native" || status.ipc.major !== 1 || status.ipc.minor !== 0 ||
-      status.engineBuild !== "rust-flat-v1" || !status.capabilities.includes("compose")) throw new Error();
+      status.engineBuild !== "mupdf-1.27.2-rs-0.8.0" || !status.capabilities.includes("compose")) throw new Error();
+  return status.engineBuild;
 }
 
 export function composeInput(pages: OrganizedPage[], revision: number): ComposeInput {
@@ -59,12 +60,15 @@ export async function open() {
   try {
     task = loadPdfDocument(new Uint8Array(await file.arrayBuffer()));
     const pdf = await task.promise;
-    const rotations = await invoke<number[]>("native_info", {id});
+    const {rotations, editError} = await invoke<{
+      rotations: number[];
+      editError: "Unsupported" | "PermissionDenied" | null;
+    }>("native_info", {id});
     if (pdf.numPages !== rotations.length) throw "IntegrityFailed";
     for (const [index, angle] of rotations.entries()) {
       if ((await pdf.getPage(index + 1)).rotate !== angle) throw "IntegrityFailed";
     }
-    return {id, pdf, name: file.name, size: file.size, dispose: () => Promise.all([release(id), task?.destroy()])};
+    return {id, pdf, editError, name: file.name, size: file.size, dispose: () => Promise.all([release(id), task?.destroy()])};
   } catch (error) {
     await Promise.allSettled([release(id), task?.destroy()]);
     throw error;

@@ -3,10 +3,10 @@ mod publication;
 #[cfg(feature = "native-qa")]
 mod qa;
 use crate::native_open_payload::OpenPayload;
-use pdf_core::{Document, Error, MAX_BYTES, MAX_PAGES};
+use pdf_core::{Access, Document, Error, ENGINE_BUILD, MAX_BYTES, MAX_PAGES};
 #[cfg(feature = "native-qa")]
 use qa::choose;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
     collections::HashMap,
@@ -19,7 +19,14 @@ use tauri::{ipc::Response, Manager, State, WebviewWindow};
 type Result<T> = std::result::Result<T, &'static str>;
 struct Source {
     bytes: Vec<u8>,
+    info: SourceInfo,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SourceInfo {
     rotations: Vec<usize>,
+    edit_error: Option<&'static str>,
 }
 
 #[derive(Default)]
@@ -47,7 +54,7 @@ fn caller(window: &WebviewWindow) -> Result<()> {
 fn native_status(window: WebviewWindow) -> Result<Value> {
     caller(&window)?;
     Ok(
-        json!({"ipc":{"major":1,"minor":0},"profile":"native","engineBuild":"rust-flat-v1","capabilities":["compose"]}),
+        json!({"ipc":{"major":1,"minor":0},"profile":"native","engineBuild":ENGINE_BUILD,"capabilities":["compose"]}),
     )
 }
 
@@ -86,7 +93,7 @@ fn choose(save: bool) -> Option<std::path::PathBuf> {
             .set_file_name("copie.pdf")
             .save_file()
     } else {
-        dialog.set_title("Ouvrir un PDF simple").pick_file()
+        dialog.set_title("Ouvrir un PDF").pick_file()
     }
 }
 
@@ -103,7 +110,16 @@ async fn native_open(window: WebviewWindow, state: State<'_, Store>) -> Result<R
         }
         let path = choose(false).ok_or("Cancelled")?;
         let bytes = read_pdf(&path)?;
-        let rotations = Document::open(&bytes).map_err(code)?.rotations();
+        let document = Document::open(&bytes).map_err(code)?;
+        let info = SourceInfo {
+            rotations: document.rotations(),
+            edit_error: match document.access() {
+                Access::Organize => None,
+                Access::Protected => Some("PermissionDenied"),
+                Access::ReadOnly => Some("Unsupported"),
+            },
+        };
+        drop(document);
         session.next += 1;
         let id = format!("source-{}", session.next);
         let mut payload = OpenPayload::default();
@@ -113,7 +129,7 @@ async fn native_open(window: WebviewWindow, state: State<'_, Store>) -> Result<R
             bytes.clone(),
         );
         let frame = payload.encode().map_err(|_| "ResourceLimit")?;
-        session.sources.insert(id, Source { bytes, rotations });
+        session.sources.insert(id, Source { bytes, info });
         Ok(Response::new(frame))
     })
     .await
@@ -132,15 +148,10 @@ fn native_release(window: WebviewWindow, state: State<'_, Store>, id: String) ->
 }
 
 #[tauri::command]
-fn native_info(window: WebviewWindow, state: State<'_, Store>, id: String) -> Result<Vec<usize>> {
+fn native_info(window: WebviewWindow, state: State<'_, Store>, id: String) -> Result<SourceInfo> {
     caller(&window)?;
     let session = state.try_lock().map_err(|_| "Conflict")?;
-    Ok(session
-        .sources
-        .get(&id)
-        .ok_or("Conflict")?
-        .rotations
-        .clone())
+    Ok(session.sources.get(&id).ok_or("Conflict")?.info.clone())
 }
 
 // Strict subset of MIG-005 ComposeInput. Unrecognized edits, passwords, options,
@@ -233,6 +244,9 @@ async fn native_compose(
             .sources
             .get(&pages[0].source_document_id)
             .ok_or("Conflict")?;
+        if let Some(error) = source.info.edit_error {
+            return Err(error);
+        }
         let plan: Vec<_> = pages
             .iter()
             .map(|p| (p.source_page_index, p.rotation))
@@ -252,6 +266,9 @@ async fn native_compose(
 }
 
 pub fn run() {
+    if cfg!(debug_assertions) {
+        eprintln!("native engine: {ENGINE_BUILD}");
+    }
     let builder = tauri::Builder::default().manage(Store::default());
     #[cfg(feature = "native-qa")]
     let builder = builder
@@ -344,6 +361,21 @@ mod tests {
         let link = dir.path().join("alias.pdf");
         std::fs::hard_link(&path, &link).unwrap();
         assert_eq!(publication::publish(&link, b"other", 5, 2), Err("Conflict"));
+        #[cfg(unix)]
+        {
+            let symlink = dir.path().join("symlink.pdf");
+            std::os::unix::fs::symlink(&path, &symlink).unwrap();
+            assert_eq!(
+                publication::publish(&symlink, b"other", 5, 3),
+                Err("Conflict")
+            );
+            std::fs::remove_file(symlink).unwrap();
+        }
+        #[cfg(windows)]
+        assert_eq!(
+            publication::publish(&dir.path().join("file.pdf:stream.pdf"), b"other", 5, 3),
+            Err("Io")
+        );
         assert_eq!(read_pdf(&path).unwrap(), bytes);
         assert_eq!(
             publication::publish(&dir.path().join("absent/file.pdf"), bytes, 5, 3),

@@ -31,6 +31,13 @@ fn checked_parent(path: &Path) -> Result<&Path> {
     {
         return Err("Io");
     }
+    // A named NTFS stream changes an existing file even when the stream is new.
+    #[cfg(windows)]
+    if path.components().any(|part| {
+        matches!(part, std::path::Component::Normal(name) if name.to_string_lossy().contains(':'))
+    }) {
+        return Err("Io");
+    }
     Ok(parent)
 }
 

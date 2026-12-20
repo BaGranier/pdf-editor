@@ -22,6 +22,7 @@
   try {
     step = 1;
     await until(() => button("Ouvrir") && !button("Ouvrir").disabled);
+    if (!one(".status-bar").textContent.includes("mupdf-1.27.2")) throw new Error();
     step = 2;
     await click(button("Ouvrir"));
     await until(() => rendered() && document.querySelectorAll(".sidebar-page").length === 4);
@@ -31,8 +32,9 @@
     if (one(".status-bar").textContent.includes("Modifié")) throw new Error();
     step = 4;
     await click(button("Rotation +90°"));
-    await click(button("Déplacer avant"));
-    await click(one('[aria-label="Page 3"].sidebar-page'));
+    await click(one('[aria-label="Page 4"].sidebar-page'));
+    for (let i = 0; i < 3; i++) await click(button("Déplacer avant"));
+    await click(one('[aria-label="Page 4"].sidebar-page'));
     await click(button("Supprimer"));
     if (!one(".status-bar").textContent.includes("Modifié")) throw new Error();
     step = 5;
@@ -41,6 +43,9 @@
     await click(button("Rétablir"));
     await until(() => rendered() && document.querySelectorAll(".sidebar-page").length === 3);
     step = 6;
+    await click(button("Enregistrer une copie"));
+    await until(() => one('[role="status"]').textContent.includes("annulée"));
+    if (!one(".status-bar").textContent.includes("Modifié")) throw new Error();
     await click(button("Enregistrer une copie"));
     await until(() => one('[role="status"]').textContent.includes("vérifiée"));
     if (one(".status-bar").textContent.includes("Modifié")) throw new Error();
@@ -57,6 +62,11 @@
     await click(button("Thème sombre") || button("Thème clair"));
     await click(button("Suivante"));
     await until(rendered);
+    step = 9;
+    await click(button("Ouvrir"));
+    await until(() => rendered() && one(".status-bar").textContent.includes("gref-a.pdf"));
+    if (!button("Rotation +90°").disabled || !button("Enregistrer une copie").disabled ||
+        !one(".native-feedback").textContent.includes("Lecture seule")) throw new Error();
     await report(true);
   } catch {
     await report(false);

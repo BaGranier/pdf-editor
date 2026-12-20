@@ -1,11 +1,19 @@
 //! Debug-only driver. Fixed synthetic input, unique output under ignored QA data.
 //! Never accept a path or a script from the WebView.
-use std::{path::PathBuf, sync::OnceLock};
+use std::{
+    path::PathBuf,
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        OnceLock,
+    },
+};
 
 #[cfg(not(debug_assertions))]
 compile_error!("native-qa is restricted to debug builds");
 
 static OUTPUT: OnceLock<PathBuf> = OnceLock::new();
+static OPENS: AtomicUsize = AtomicUsize::new(0);
+static SAVES: AtomicUsize = AtomicUsize::new(0);
 
 pub fn choose(save: bool) -> Option<PathBuf> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -13,7 +21,10 @@ pub fn choose(save: bool) -> Option<PathBuf> {
         .canonicalize()
         .ok()?;
     if save {
-        let dir = root.join("data/output/MIG-MVP-001");
+        if SAVES.fetch_add(1, Ordering::Relaxed) == 0 {
+            return None;
+        }
+        let dir = root.join("data/output/MIG-MVP-002");
         std::fs::create_dir_all(&dir).ok()?;
         if dir.canonicalize().ok()? != dir {
             return None;
@@ -27,9 +38,12 @@ pub fn choose(save: bool) -> Option<PathBuf> {
         OUTPUT.set(path.clone()).ok()?;
         Some(path)
     } else {
-        Some(OUTPUT.get().cloned().unwrap_or_else(|| {
-            root.join("experiments/migration-native/MIG-003/fixtures/geometry.pdf")
-        }))
+        match OPENS.fetch_add(1, Ordering::Relaxed) {
+            0 => Some(root.join("experiments/migration-native/MIG-MVP-002/fixtures/complex.pdf")),
+            1 => OUTPUT.get().cloned(),
+            2 => Some(root.join("experiments/migration-native/MIG-003/fixtures/gref-a.pdf")),
+            _ => None,
+        }
     }
 }
 

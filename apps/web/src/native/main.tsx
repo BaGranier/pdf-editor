@@ -22,18 +22,20 @@ function NativeApp() {
   const [state, setState] = useState(initial([]));
   const [busy, setBusy] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
+  const [engine, setEngine] = useState("");
   const [blocked, setBlocked] = useState(false);
   const [notice, setNotice] = useState("Connexion au moteur…");
   const [dark, setDark] = useState(() => systemTheme() === "dark");
   const [zoom, setZoom] = useState(1);
   const {pages, index, revision} = state;
   const modified = dirty(state);
+  const editable = !!source && !source.editError;
   const locked = useRef(false);
   const closeState = useRef({busy, modified});
   closeState.current = {busy: busy && !unavailable, modified};
 
   useEffect(() => {
-    void connect().then(() => { setBusy(false); setNotice(""); }).catch(() => { setUnavailable(true); setNotice("Moteur natif indisponible."); });
+    void connect().then(build => { setEngine(build); setBusy(false); setNotice(""); }).catch(() => { setUnavailable(true); setNotice("Moteur natif indisponible."); });
     const listener = getCurrentWindow().onCloseRequested(event => {
       if (closeState.current.busy || (closeState.current.modified && !confirm("Quitter sans enregistrer les modifications ?"))) event.preventDefault();
     });
@@ -43,12 +45,12 @@ function NativeApp() {
   useEffect(() => { document.querySelector(".sidebar-page.is-active")?.scrollIntoView({block: "nearest"}); }, [index, pages]);
 
   function act(action: Action) {
-    if (busy || locked.current) return;
+    if (busy || locked.current || (typeof action !== "number" && !editable)) return;
     if (typeof action !== "number") setNotice("");
     setState(current => change(current, action));
   }
   async function file(action: "open" | "save") {
-    if (busy || locked.current || (action === "save" && (!source || blocked))) return;
+    if (busy || locked.current || (action === "save" && (!editable || blocked))) return;
     if (action === "open" && modified && !confirm("Remplacer le document sans enregistrer les modifications ?")) return;
     locked.current = true;
     setBusy(true);
@@ -91,7 +93,7 @@ function NativeApp() {
       <div className="app-brand"><AppLogo size={24}/><h1>PDF Studio Local</h1></div>
       <div className="toolbar-actions">
         <button disabled={busy} onClick={() => void file("open")}><ToolbarIcon name="open"/> Ouvrir</button>
-        <button disabled={busy || !source || blocked} onClick={() => void file("save")}><ToolbarIcon name="save-as"/> Enregistrer une copie</button>
+        <button disabled={busy || !editable || blocked} onClick={() => void file("save")}><ToolbarIcon name="save-as"/> Enregistrer une copie</button>
         <button title="Annuler" disabled={busy || !state.past.length} onClick={() => act("undo")}><ToolbarIcon name="undo"/></button>
         <button title="Rétablir" disabled={busy || !state.future.length} onClick={() => act("redo")}><ToolbarIcon name="redo"/></button>
         <button onClick={() => setDark(!dark)}>{dark ? "Thème clair" : "Thème sombre"}</button>
@@ -112,21 +114,22 @@ function NativeApp() {
       </aside>
       <div className="native-stage">
         <div className="native-controls">
-          <button disabled={busy || !source} onClick={() => act("rotate")}>Rotation +90°</button>
-          <button disabled={busy || !index} onClick={() => act("earlier")}>Déplacer avant</button>
-          <button disabled={busy || index >= pages.length - 1} onClick={() => act("later")}>Déplacer après</button>
-          <button disabled={busy || pages.length < 2} onClick={() => act("delete")}>Supprimer</button>
+          <button disabled={busy || !editable} onClick={() => act("rotate")}>Rotation +90°</button>
+          <button disabled={busy || !editable || !index} onClick={() => act("earlier")}>Déplacer avant</button>
+          <button disabled={busy || !editable || index >= pages.length - 1} onClick={() => act("later")}>Déplacer après</button>
+          <button disabled={busy || !editable || pages.length < 2} onClick={() => act("delete")}>Supprimer</button>
           <button disabled={zoom <= 0.5} onClick={() => setZoom(zoom - 0.25)}>−</button>
           <button title="Zoom 100 %" onClick={() => setZoom(1)}>{zoom * 100} %</button>
           <button disabled={zoom >= 3} onClick={() => setZoom(zoom + 0.25)}>+</button>
         </div>
         {source ? <Page pdf={source.pdf} page={pages[index]} zoom={zoom}/> :
           <section className="app-state-screen"><AppLogo/><h2>Organiser un PDF local</h2>
-            <p>Ouvrez un PDF simple de 25 Mio et 500 pages maximum.</p>
+            <p>Ouvrez un PDF de 25 Mio et 500 pages maximum.</p>
             <p>Un document à la fois. Rotation, déplacement et suppression de pages.</p>
             <p>Édition, formulaires, annotations, biffage, OCR et conversion désactivés dans ce profil.</p>
           </section>}
         <div className="native-feedback"><strong role="status">{notice}</strong>
+          {source?.editError && <span>Lecture seule. {message(source.editError)}</span>}
           <span>La suppression retire la page de la vue. Son contenu reste récupérable dans la copie.</span></div>
       </div>
     </div>
@@ -137,7 +140,7 @@ function NativeApp() {
         {source ? (index + 1) + " / " + pages.length : "—"}
         <button disabled={index >= pages.length - 1} onClick={() => act(index + 1)}>Suivante</button>
       </div>
-      <span>Rust · PDF classique · sans OCR ni biffage</span>
+      <span>{engine || "MuPDF"} · sans OCR ni biffage</span>
     </footer>
   </main>;
 }

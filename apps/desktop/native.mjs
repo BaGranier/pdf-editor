@@ -2,7 +2,9 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { checkArchives, checkLock } from "./mupdf-profile.mjs";
 
+checkLock();
 const qa = process.argv.includes("--qa");
 const config = readFileSync(new URL("./src-tauri/tauri.native.conf.json", import.meta.url), "utf8");
 const env = { ...process.env, TAURI_CONFIG: config, VITE_NATIVE_MVP: "1", VITE_LINUX_DESKTOP: "1" };
@@ -19,21 +21,35 @@ run(process.execPath, [process.env.npm_execpath, "run", "build", "--", "--outDir
 const log = run("cargo", ["build", "--locked", "--features", qa ? "native-qa" : "native-mvp",
   "--bin", "pdf-studio-local", "--message-format=json-render-diagnostics"], "./src-tauri/",
   { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], maxBuffer: 32 * 1024 * 1024 });
-const artifact = log.trim().split("\n").map(line => JSON.parse(line))
-  .find(item => item.executable && item.target.name === "pdf-studio-local");
+const messages = log.trim().split("\n").map(line => JSON.parse(line));
+for (const item of messages) {
+  if (item.message?.rendered) process.stderr.write(item.message.rendered);
+}
+const artifact = messages.find(item => item.executable && item.target.name === "pdf-studio-local");
 if (!artifact) throw new Error("Binaire natif absent.");
+checkArchives(messages);
 
 const base = fileURLToPath(new URL("./build/", import.meta.url));
 mkdirSync(base, { recursive: true });
 const folder = mkdtempSync(join(base, qa ? "native-qa-" : "native-mvp-"));
 const binary = join(folder, process.platform === "win32" ? "pdf-studio-local.exe" : "pdf-studio-local");
 copyFileSync(artifact.executable, binary);
-for (const name of ["LICENSE", "docs/architecture/NOTICE.md", "docs/architecture/THIRD_PARTY_NOTICES.md"]) {
+for (const name of ["LICENSE", "docs/architecture/NOTICE.md", "docs/architecture/THIRD_PARTY_NOTICES.md",
+  "experiments/migration-native/MIG-MVP-002/PROFIL_MUPDF.md"]) {
   copyFileSync(new URL("../../" + name, import.meta.url), join(folder, name.split("/").pop()));
 }
 console.log("Prototype local", folder);
 if (process.argv.includes("--run")) {
   const runtime = { ...process.env };
   if (qa && process.platform === "linux") runtime.PATH = folder;
-  run(binary, [], "./", {env: runtime, timeout: qa ? 60000 : undefined});
+  if (qa) {
+    const result = spawnSync(binary, [], {env: runtime, timeout: 60000, encoding: "utf8"});
+    if (result.error) throw result.error;
+    process.stderr.write(result.stderr);
+    if (result.status !== 0 || !/^native-qa PASS step=9 output=.+$/m.test(result.stderr)) {
+      throw new Error("Parcours WebView incomplet.");
+    }
+  } else {
+    run(binary, [], "./", {env: runtime});
+  }
 }
