@@ -185,3 +185,187 @@ fn independent_copies_and_blank() {
     assert_eq!(Document::open(&out).unwrap().rotations(), [180, 90, 270]);
     save_evidence("copies.pdf", &out);
 }
+
+use pdf_core::{Edit, Mark};
+fn mark(kind: &str, x: f32, y: f32) -> Edit {
+    Edit::Mark(Mark {
+        kind: kind.into(),
+        rect: [x, y, x + 56., y + 18.],
+        color: [20, 80, 170],
+        opacity: 0.65,
+        size: if matches!(kind, "text" | "watermark") {
+            10.
+        } else {
+            2.
+        },
+        text: if matches!(kind, "comment" | "text" | "watermark") {
+            "QA (1)".into()
+        } else {
+            String::new()
+        },
+        points: if matches!(kind, "ink" | "signature") {
+            vec![[0., 0.], [0.2, 0.9], [1., 0.3]]
+        } else {
+            vec![]
+        },
+    })
+}
+fn field(name: &str, value: &str) -> Edit {
+    Edit::Field {
+        name: name.into(),
+        value: value.into(),
+    }
+}
+
+#[test]
+fn edit_then_reorder() {
+    let source = fixture("workspace.pdf");
+    let doc = Document::open(&source).unwrap();
+    let (fields, span) = doc.controls(1).unwrap();
+    assert_eq!(fields[0].value, "ALPHA");
+    assert_eq!(span.unwrap().text, "GREF A2");
+    let edits = vec![
+        field("code", "BRAVO"),
+        Edit::Replace {
+            original: "GREF A2".into(),
+            value: "EDIT 2".into(),
+        },
+        mark("comment", 160., 60.),
+        mark("highlight", 36., 130.),
+    ];
+    let marks = [
+        "underline",
+        "strikeout",
+        "ink",
+        "signature",
+        "rectangle",
+        "ellipse",
+        "text",
+        "watermark",
+        "line",
+    ]
+    .iter()
+    .enumerate()
+    .map(|(i, k)| mark(k, 10. + (i % 3) as f32 * 72., 12. + (i / 3) as f32 * 30.))
+    .collect();
+    let out = doc
+        .edit(&[(1, 90, false), (0, 0, false)], &[edits, marks])
+        .unwrap();
+    save_evidence("edits.pdf", &out);
+    assert_eq!(fixture("workspace.pdf"), source);
+}
+
+#[test]
+fn form_states() {
+    for (name, edits) in [
+        (
+            "pdf-acroform.pdf",
+            vec![
+                field("person.name", "Ada"),
+                field("options.newsletter", "Off"),
+                field("person.country", "Suisse"),
+                field("person.interests", "OCR"),
+            ],
+        ),
+        ("radio.pdf", vec![field("plan", "B")]),
+    ] {
+        let doc = Document::open(&fixture(name)).unwrap();
+        let out = doc.edit(&[(0, 0, false)], &[edits]).unwrap();
+        save_evidence(name, &out);
+    }
+}
+
+#[test]
+fn failed_changes_are_atomic() {
+    for edit in [
+        field("document.reference", "x"),
+        field("person.country", "unknown"),
+        field("person.notes", "x"),
+        field("options.newsletter", "forged"),
+        mark("text", -1., 10.),
+        mark("unknown", 10., 10.),
+    ] {
+        let doc = Document::open(&fixture("pdf-acroform.pdf")).unwrap();
+        assert!(doc
+            .edit(&[(0, 0, false)], &[vec![field("person.name", "Ada"), edit]])
+            .is_err());
+    }
+    for (src, replacement, error) in [
+        ("GREF A1", "EXCESSIVE", Error::Overflow),
+        ("stale", "OK", Error::InvalidPlan),
+        ("GREF A1", "x) Tj", Error::Unsupported),
+    ] {
+        let doc = Document::open(&fixture("workspace.pdf")).unwrap();
+        assert_eq!(
+            doc.edit(
+                &[(0, 0, false), (1, 0, false)],
+                &[
+                    vec![Edit::Replace {
+                        original: src.into(),
+                        value: replacement.into()
+                    }],
+                    vec![]
+                ]
+            ),
+            Err(error)
+        );
+    }
+    assert!(Document::open(&fixture("pdf-native-text.pdf"))
+        .unwrap()
+        .controls(0)
+        .unwrap()
+        .1
+        .is_none());
+}
+
+#[test]
+fn browser_preview_witnesses() {
+    // Pre-render the two accepted IPC responses used by the browser test.
+    let bytes = fixture("workspace.pdf");
+    for (name, edits) in [
+        ("ordered.pdf", vec![]),
+        (
+            "marked.pdf",
+            vec![Edit::Mark(Mark {
+                kind: "rectangle".into(),
+                rect: [58.5, 73., 178.5, 95.],
+                color: [32, 78, 160],
+                opacity: 1.,
+                size: 2.,
+                text: String::new(),
+                points: vec![],
+            })],
+        ),
+    ] {
+        let copy = Document::open(&bytes)
+            .unwrap()
+            .edit(
+                &[(1, 0, false), (0, 0, false), (2, 0, false)],
+                &[edits, vec![], vec![]],
+            )
+            .unwrap();
+        save_evidence(name, &copy);
+    }
+}
+
+#[test]
+fn rejects_active_and_ambiguous_relationships() {
+    for (from, to) in [
+        ("/S /URI", "/S /Bad"),
+        ("/F 4 /P 5 0 R", "/F 4 /P 4 0 R"),
+        ("/NM (note-A2)", "/AA (note-A2)"),
+        ("/Dest [4 0 R", "/Dest [3 0 R"),
+        ("/Popup 12 0 R", "/Popup 13 0 R"),
+        ("/Fields [9 0 R]", "/Fields [3 0 R]"),
+        ("/NeedAppearances false", "/NeedAppearances true "),
+    ] {
+        let mut bytes = fixture("workspace.pdf");
+        let Some(i) = bytes.windows(from.len()).position(|s| s == from.as_bytes()) else {
+            panic!("missing witness: {from}")
+        };
+        bytes[i..i + from.len()].copy_from_slice(to.as_bytes());
+        let doc = Document::open(&bytes).unwrap();
+        assert_eq!(doc.access(), Access::ReadOnly, "{from}");
+        assert_eq!(doc.compose(&[(1, 90), (0, 0)]), Err(Error::Unsupported));
+    }
+}

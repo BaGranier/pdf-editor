@@ -1,4 +1,5 @@
 //! Experimental profile. No legacy commands, URL, shell plugin or child process.
+mod edits;
 mod publication;
 #[cfg(feature = "native-qa")]
 mod qa;
@@ -43,10 +44,11 @@ impl Source {
             if copy.input != input {
                 return Err("Conflict");
             }
-        } else if request
-            .occurrences
-            .iter()
-            .any(|o| o.occurrence_id.contains('-'))
+        } else if !request.changes.is_empty()
+            || request
+                .occurrences
+                .iter()
+                .any(|o| o.occurrence_id.contains('-'))
             || request.plan.pages.len() != self.info.rotations.len()
             || request
                 .plan
@@ -66,6 +68,9 @@ impl Source {
         }
         if let Some(error) = self.info.edit_error {
             return Err(error);
+        }
+        for change in &request.changes {
+            change.authorize(&request.occurrences, &self.info.controls)?;
         }
         let bytes = request.compose(&self.bytes)?;
         self.pending = Some(Preview {
@@ -90,6 +95,7 @@ impl Source {
 struct SourceInfo {
     rotations: Vec<usize>,
     can_delete: Vec<bool>,
+    controls: Vec<Value>,
     can_duplicate: bool,
     edit_error: Option<&'static str>,
 }
@@ -119,7 +125,7 @@ fn caller(window: &WebviewWindow) -> Result<()> {
 fn native_status(window: WebviewWindow) -> Result<Value> {
     caller(&window)?;
     Ok(
-        json!({"ipc":{"major":1,"minor":0},"profile":"native","engineBuild":ENGINE_BUILD,"capabilities":["compose"]}),
+        json!({"ipc":{"major":1,"minor":1},"profile":"native","engineBuild":ENGINE_BUILD,"capabilities":["compose","annotations","forms","native-text"]}),
     )
 }
 
@@ -130,6 +136,7 @@ fn code(error: Error) -> &'static str {
         Error::Unsupported | Error::InvalidPlan => "Unsupported",
         Error::Limit => "ResourceLimit",
         Error::Integrity => "IntegrityFailed",
+        Error::Overflow => "TextOverflow",
     }
 }
 
@@ -193,8 +200,25 @@ async fn native_open(window: WebviewWindow, state: State<'_, Store>) -> Result<R
             return Err("ResourceLimit");
         }
         let document = Document::open(&bytes).map_err(code)?;
+        let rotations = document.rotations();
+        let mut budget = 256 * 1024usize;
         let info = SourceInfo {
-            rotations: document.rotations(),
+            controls: (0..rotations.len())
+                .map(|i| {
+                    if budget == 0 {
+                        return Value::Null;
+                    }
+                    let controls = edits::controls(&document, i);
+                    if let Some(left) = budget.checked_sub(controls.to_string().len()) {
+                        budget = left;
+                        controls
+                    } else {
+                        budget = 0;
+                        Value::Null
+                    }
+                })
+                .collect(),
+            rotations,
             can_delete: document.can_delete(),
             can_duplicate: document.can_duplicate(),
             edit_error: match document.access() {
@@ -258,6 +282,8 @@ struct ComposeInput {
     plan_version: u8,
     plan_revision: u64,
     occurrences: Vec<Occurrence>,
+    #[serde(default)]
+    changes: Vec<edits::Change>,
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -303,8 +329,9 @@ impl ComposeInput {
                 )
             })
             .collect();
+        let changes = edits::group(&self.occurrences, &self.changes)?;
         Document::open(bytes)
-            .and_then(|d| d.organize(&plan))
+            .and_then(|d| d.edit(&plan, &changes))
             .map_err(code)
     }
 
@@ -394,7 +421,7 @@ async fn native_compose(
     input: String,
 ) -> Result<Value> {
     caller(&window)?;
-    if ipc != [1, 0] {
+    if ipc != [1, 1] {
         return Err("ProtocolError");
     }
     let request = ComposeInput::parse(&input)?;
@@ -516,6 +543,7 @@ mod tests {
             info: SourceInfo {
                 rotations: vec![0; 4],
                 can_delete: vec![true; 4],
+                controls: vec![],
                 can_duplicate: true,
                 edit_error: None,
             },
@@ -535,6 +563,40 @@ mod tests {
         assert_eq!(source.check(&request, "other"), Err("Conflict"));
         assert_eq!(source.prepare(&request, raw.clone()), Err("Conflict"));
         assert_eq!(source.accept(&raw), Err("Conflict"));
+    }
+
+    #[test]
+    fn rejects_foreign_occurrences_and_ambiguous_edits() {
+        let mut body = input();
+        body["changes"] =
+            json!([{"occurrenceId":"p1","edit":{"type":"field","name":"code","value":"QA"}}]);
+        let request = ComposeInput::parse(&body.to_string()).unwrap();
+        assert_eq!(
+            request.changes[0].authorize(&request.occurrences, &[Value::Null]),
+            Err("Conflict")
+        );
+        body["changes"][0]["occurrenceId"] = json!("p0");
+        let request = ComposeInput::parse(&body.to_string()).unwrap();
+        assert_eq!(
+            request.changes[0].authorize(&request.occurrences, &[Value::Null]),
+            Err("Unsupported")
+        );
+        body["changes"][0]["edit"]["action"] = json!("Launch");
+        assert!(ComposeInput::parse(&body.to_string()).is_err());
+        let mut body = input();
+        body["plan"]["pages"] = json!([body["plan"]["pages"][0], body["plan"]["pages"][0]]);
+        body["occurrences"] = json!([body["occurrences"][0], body["occurrences"][0]]);
+        assert!(ComposeInput::parse(&body.to_string()).is_err());
+    }
+
+    #[test]
+    fn concurrent_job_fails_fast() {
+        let store = Store::default();
+        let other = store.clone();
+        let _held = store.try_lock().unwrap();
+        assert!(std::thread::spawn(move || other.try_lock().is_err())
+            .join()
+            .unwrap());
     }
 
     #[test]

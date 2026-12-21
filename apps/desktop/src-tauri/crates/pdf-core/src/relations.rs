@@ -22,22 +22,53 @@ fn reference(obj: &PdfObject) -> Result<i32> {
 }
 
 fn passive(obj: &PdfObject) -> Result<()> {
-    for key in [
-        "AA",
-        "JS",
-        "Next",
-        "RichMediaContent",
-        "IRT",
-        "RichMediaSettings",
-        "FS",
-        "OC",
-        "StructParent",
-        "XFA",
-        "ByteRange",
-        "Lock",
-        "SV",
-    ] {
-        if has(obj, key)? {
+    for entry in obj.dict_iter()? {
+        let (key, _) = entry?;
+        if !matches!(
+            key.as_name()?.as_slice(),
+            b"Type"
+                | b"Subtype"
+                | b"Rect"
+                | b"P"
+                | b"F"
+                | b"AP"
+                | b"AS"
+                | b"BS"
+                | b"NM"
+                | b"M"
+                | b"Contents"
+                | b"T"
+                | b"Subj"
+                | b"CreationDate"
+                | b"Open"
+                | b"Popup"
+                | b"Parent"
+                | b"CA"
+                | b"C"
+                | b"IC"
+                | b"Border"
+                | b"QuadPoints"
+                | b"L"
+                | b"InkList"
+                | b"Name"
+                | b"Dest"
+                | b"A"
+                | b"H"
+                | b"FT"
+                | b"Ff"
+                | b"Kids"
+                | b"V"
+                | b"DV"
+                | b"DA"
+                | b"Opt"
+                | b"I"
+                | b"Q"
+                | b"TU"
+                | b"TM"
+                | b"MaxLen"
+                | b"TI"
+                | b"MK"
+        ) {
             return Err(Error::Unsupported);
         }
     }
@@ -46,13 +77,24 @@ fn passive(obj: &PdfObject) -> Result<()> {
 
 fn destination(link: &PdfObject) -> Result<Option<i32>> {
     let dest = if let Some(action) = link.get_dict("A")? {
-        passive(&action)?;
+        for entry in action.dict_iter()? {
+            if !matches!(
+                entry?.0.as_name()?.as_slice(),
+                b"Type" | b"S" | b"URI" | b"D"
+            ) {
+                return Err(Error::Unsupported);
+            }
+        }
         if has(link, "Dest")? {
             return Err(Error::Unsupported);
         }
         match get(&action, "S")?.as_name()?.as_slice() {
             b"URI" => {
-                let uri = get(&action, "URI")?.as_bytes()?;
+                let value = get(&action, "URI")?;
+                if !value.is_string()? || has(&action, "D")? {
+                    return Err(Error::Unsupported);
+                }
+                let uri = value.as_bytes()?;
                 if uri.starts_with(b"https://") || uri.starts_with(b"http://") {
                     return Ok(None);
                 }
@@ -122,6 +164,13 @@ pub(super) fn inspect(catalog: &PdfObject, pages: &[Page]) -> Result<Relations> 
             passive(&a)?;
             relations.annotated = true;
             let subtype = get(&a, "Subtype")?.as_name()?;
+            if (subtype != b"Widget" && subtype != b"Popup" && has(&a, "Parent")?)
+                || has(&a, "Kids")?
+                || !get(&a, "Rect")?.is_array()?
+                || get(&a, "Rect")?.len()? != 4
+            {
+                return Err(Error::Unsupported);
+            }
             if a.get_dict("P")?
                 .as_ref()
                 .map(reference)
@@ -134,6 +183,9 @@ pub(super) fn inspect(catalog: &PdfObject, pages: &[Page]) -> Result<Relations> 
             }
             match subtype.as_slice() {
                 b"Link" => {
+                    if has(&a, "Popup")? {
+                        return Err(Error::Unsupported);
+                    }
                     if let Some(target) = destination(&a)? {
                         if !pages.iter().any(|p| p.id == target) {
                             return Err(Error::Unsupported);
@@ -142,6 +194,9 @@ pub(super) fn inspect(catalog: &PdfObject, pages: &[Page]) -> Result<Relations> 
                     }
                 }
                 b"Widget" => {
+                    if has(&a, "Popup")? {
+                        return Err(Error::Unsupported);
+                    }
                     let parent = a.get_dict("Parent")?.as_ref().map(reference).transpose()?;
                     widgets.insert(reference(&a)?, (parent, page.id));
                     relations.required.insert(page.id);
@@ -154,7 +209,8 @@ pub(super) fn inspect(catalog: &PdfObject, pages: &[Page]) -> Result<Relations> 
                         ("Popup", "Parent")
                     };
                     if let Some(other) = a.get_dict(key)? {
-                        if !local.contains(&reference(&other)?)
+                        if (get(&other, "Subtype")?.as_name()? == b"Popup") != (subtype != b"Popup")
+                            || !local.contains(&reference(&other)?)
                             || reference(&get(&other, back)?)? != reference(&a)?
                         {
                             return Err(Error::Unsupported);
@@ -187,10 +243,12 @@ pub(super) fn inspect(catalog: &PdfObject, pages: &[Page]) -> Result<Relations> 
             passive(&field)?;
             let id = reference(&field)?;
             let kind = get(&field, "FT")?.as_name()?;
-            if !matches!(kind.as_slice(), b"Tx" | b"Btn" | b"Ch")
+            let name = get(&field, "T")?;
+            if !name.is_string()?
+                || !matches!(kind.as_slice(), b"Tx" | b"Btn" | b"Ch")
                 || has(&field, "A")?
                 || has(&field, "Parent")?
-                || !names.insert(get(&field, "T")?.as_bytes()?)
+                || !names.insert(name.as_bytes()?)
             {
                 return Err(Error::Unsupported);
             }

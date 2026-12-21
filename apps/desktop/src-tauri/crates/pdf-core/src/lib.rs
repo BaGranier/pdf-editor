@@ -2,9 +2,15 @@
 //! The caller owns publication and the source bytes are never written.
 #![forbid(unsafe_code)]
 
+mod editing;
+mod forms;
 mod relations;
-use mupdf::pdf::{PdfDocument, PdfObject, PdfWriteOptions};
+mod text;
+pub use editing::{Edit, Mark};
+pub use forms::Field;
+use mupdf::pdf::{PdfDocument, PdfObject, PdfWriteOptions, Permission};
 use std::collections::BTreeSet;
+pub use text::Span;
 
 pub const MAX_BYTES: usize = 25 * 1024 * 1024;
 pub const MAX_PAGES: usize = 500;
@@ -20,6 +26,7 @@ pub enum Error {
     Limit,
     InvalidPlan,
     Integrity,
+    Overflow,
 }
 
 impl From<mupdf::Error> for Error {
@@ -79,7 +86,15 @@ impl Document {
         let encrypted = has(&document.trailer()?, "Encrypt")?;
         validate_contents(&pages, encrypted, bytes.len())?;
         let mut relations = relations::Relations::default();
+        // Do not rely on the wrapper's permissive fallback for unknown masks.
+        // Encryption, including an empty user password, always blocks writing.
+        let rights = Permission::ASSEMBLE
+            | Permission::ANNOTATE
+            | Permission::MODIFY
+            | Permission::FORM
+            | Permission::COPY;
         let access = if encrypted
+            || !document.permissions().contains(rights)
             || has(&catalog, "Perms")?
             || has(&catalog, "AcroForm")? && has_signed_fields(&catalog)?
         {
@@ -116,8 +131,6 @@ impl Document {
         self.pages.iter().map(|page| page.rotation).collect()
     }
 
-    /// Zero-based source index and clockwise delta, in output order.
-    /// The private document is consumed even if the operation fails halfway.
     pub fn can_delete(&self) -> Vec<bool> {
         self.pages
             .iter()
@@ -136,13 +149,29 @@ impl Document {
     }
     /// Each occurrence has its own page dictionary. Blank pages inherit the
     /// model page's boxes and rotation but no content or annotations.
-    pub fn organize(mut self, plan: &[(usize, usize, bool)]) -> Result<Vec<u8>> {
+    pub fn organize(self, plan: &[(usize, usize, bool)]) -> Result<Vec<u8>> {
+        self.edit(plan, &vec![Vec::new(); plan.len().min(MAX_PAGES)])
+    }
+    pub fn controls(&self, index: usize) -> Result<(Vec<Field>, Option<Span>)> {
+        if self.access != Access::Organize {
+            return Err(Error::Unsupported);
+        }
+        let page = &self.pages.get(index).ok_or(Error::InvalidPlan)?.object;
+        Ok((forms::fields(page)?, text::span(page).ok()))
+    }
+    /// Each tuple is a source index, clockwise delta and blank-page flag.
+    /// The private transaction is consumed even if one of the edits fails.
+    pub fn edit(mut self, plan: &[(usize, usize, bool)], changes: &[Vec<Edit>]) -> Result<Vec<u8>> {
         match self.access {
             Access::Organize => {}
             Access::Protected => return Err(Error::Protected),
             Access::ReadOnly => return Err(Error::Unsupported),
         }
-        if plan.is_empty() || plan.len() > MAX_PAGES {
+        if plan.is_empty()
+            || plan.len() > MAX_PAGES
+            || plan.len() != changes.len()
+            || changes.iter().map(Vec::len).sum::<usize>() > 256
+        {
             return Err(Error::InvalidPlan);
         }
         let mut seen = BTreeSet::new();
@@ -185,6 +214,12 @@ impl Document {
         if !self.relations.required.is_subset(&seen) {
             return Err(Error::Unsupported);
         }
+        for (i, edits) in changes.iter().enumerate() {
+            if !edits.is_empty() {
+                let mut page = kids.get_array(i as i32)?.ok_or(Error::Integrity)?;
+                editing::apply(&mut self.document, &mut page, edits)?;
+            }
+        }
         self.root.dict_put("Kids", kids)?;
         self.root
             .dict_put("Count", self.document.new_int(plan.len() as i32)?)?;
@@ -211,6 +246,9 @@ impl Document {
                 .eq(selection)
         {
             return Err(Error::Integrity);
+        }
+        for (page, edits) in output.pages.iter().zip(changes) {
+            editing::verify(&page.object, edits)?;
         }
         Ok(bytes)
     }
