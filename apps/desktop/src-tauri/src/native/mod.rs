@@ -18,8 +18,67 @@ use tauri::{ipc::Response, Manager, State, WebviewWindow};
 
 type Result<T> = std::result::Result<T, &'static str>;
 struct Source {
+    path: std::path::PathBuf,
     bytes: Vec<u8>,
+    revision: u64,
+    accepted: Option<Preview>,
+    pending: Option<Preview>,
     info: SourceInfo,
+}
+
+struct Preview {
+    input: String,
+    bytes: Vec<u8>,
+}
+
+impl Source {
+    fn check(&self, request: &ComposeInput, input: &str) -> Result<()> {
+        if let Some(error) = self.info.edit_error {
+            return Err(error);
+        }
+        if self.revision != request.plan_revision {
+            return Err("Conflict");
+        }
+        if let Some(copy) = &self.accepted {
+            if copy.input != input {
+                return Err("Conflict");
+            }
+        } else if request.plan.pages.len() != self.info.rotations.len()
+            || request
+                .plan
+                .pages
+                .iter()
+                .enumerate()
+                .any(|(i, p)| p.source_page_index != i || p.rotation != 0)
+        {
+            return Err("Conflict");
+        }
+        Ok(())
+    }
+
+    fn prepare(&mut self, request: &ComposeInput, input: String) -> Result<Vec<u8>> {
+        if request.plan_revision != self.revision + 1 {
+            return Err("Conflict");
+        }
+        if let Some(error) = self.info.edit_error {
+            return Err(error);
+        }
+        let bytes = request.compose(&self.bytes)?;
+        self.pending = Some(Preview {
+            input,
+            bytes: bytes.clone(),
+        });
+        Ok(bytes)
+    }
+
+    fn accept(&mut self, input: &str) -> Result<()> {
+        if !self.pending.as_ref().is_some_and(|p| p.input == input) {
+            return Err("Conflict");
+        }
+        self.accepted = self.pending.take();
+        self.revision += 1;
+        Ok(())
+    }
 }
 
 #[derive(Clone, Serialize)]
@@ -97,19 +156,36 @@ fn choose(save: bool) -> Option<std::path::PathBuf> {
     }
 }
 
-// One job and at most one incoming replacement. Never drop the displayed source
-// before PDF.js validates the new document.
+// A repeated choice reactivates the existing immutable snapshot. The path
+// never leaves Rust. Distinct directories may contain the same basename.
 #[tauri::command]
 async fn native_open(window: WebviewWindow, state: State<'_, Store>) -> Result<Response> {
     caller(&window)?;
     let store = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let mut session = store.try_lock().map_err(|_| "Conflict")?;
-        if session.sources.len() >= 2 {
+        let path = choose(false).ok_or("Cancelled")?;
+        if !path.symlink_metadata().is_ok_and(|m| m.is_file()) {
+            return Err("Io");
+        }
+        let path = path.canonicalize().map_err(|_| "Io")?;
+        if let Some((id, _)) = session.sources.iter().find(|(_, s)| s.path == path) {
+            return Ok(Response::new(json!({"existing":id}).to_string()));
+        }
+        if session.sources.len() >= 6 {
             return Err("ResourceLimit");
         }
-        let path = choose(false).ok_or("Cancelled")?;
         let bytes = read_pdf(&path)?;
+        if session
+            .sources
+            .values()
+            .map(|s| s.bytes.len())
+            .sum::<usize>()
+            + bytes.len()
+            > MAX_BYTES * 2
+        {
+            return Err("ResourceLimit");
+        }
         let document = Document::open(&bytes).map_err(code)?;
         let info = SourceInfo {
             rotations: document.rotations(),
@@ -129,7 +205,17 @@ async fn native_open(window: WebviewWindow, state: State<'_, Store>) -> Result<R
             bytes.clone(),
         );
         let frame = payload.encode().map_err(|_| "ResourceLimit")?;
-        session.sources.insert(id, Source { bytes, info });
+        session.sources.insert(
+            id,
+            Source {
+                path,
+                bytes,
+                info,
+                revision: 0,
+                accepted: None,
+                pending: None,
+            },
+        );
         Ok(Response::new(frame))
     })
     .await
@@ -143,7 +229,8 @@ fn native_release(window: WebviewWindow, state: State<'_, Store>, id: String) ->
         .try_lock()
         .map_err(|_| "Conflict")?
         .sources
-        .remove(&id);
+        .remove(&id)
+        .ok_or("Conflict")?;
     Ok(())
 }
 
@@ -190,6 +277,22 @@ struct Occurrence {
 }
 
 impl ComposeInput {
+    fn id(&self) -> &str {
+        &self.plan.pages[0].source_document_id
+    }
+
+    fn compose(&self, bytes: &[u8]) -> Result<Vec<u8>> {
+        let plan: Vec<_> = self
+            .plan
+            .pages
+            .iter()
+            .map(|p| (p.source_page_index, p.rotation))
+            .collect();
+        Document::open(bytes)
+            .and_then(|d| d.compose(&plan))
+            .map_err(code)
+    }
+
     fn parse(raw: &str) -> Result<Self> {
         if raw.len() > 256 * 1024 {
             return Err("ResourceLimit");
@@ -221,6 +324,38 @@ impl ComposeInput {
     }
 }
 
+// Two phases: a failed PDF.js load must never advance the export revision.
+#[tauri::command]
+async fn native_preview(
+    window: WebviewWindow,
+    state: State<'_, Store>,
+    input: String,
+) -> Result<Response> {
+    caller(&window)?;
+    let request = ComposeInput::parse(&input)?;
+    let store = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut session = store.try_lock().map_err(|_| "Conflict")?;
+        let source = session.sources.get_mut(request.id()).ok_or("Conflict")?;
+        source.prepare(&request, input).map(Response::new)
+    })
+    .await
+    .map_err(|_| "EngineUnavailable")?
+}
+
+#[tauri::command]
+fn native_accept(window: WebviewWindow, state: State<'_, Store>, input: String) -> Result<()> {
+    caller(&window)?;
+    let request = ComposeInput::parse(&input)?;
+    state
+        .try_lock()
+        .map_err(|_| "Conflict")?
+        .sources
+        .get_mut(request.id())
+        .ok_or("Conflict")?
+        .accept(&input)
+}
+
 #[tauri::command]
 async fn native_compose(
     window: WebviewWindow,
@@ -239,25 +374,15 @@ async fn native_compose(
         if session.uncertain {
             return Err("CommitUnknown");
         }
-        let pages = &request.plan.pages;
-        let source = session
-            .sources
-            .get(&pages[0].source_document_id)
-            .ok_or("Conflict")?;
-        if let Some(error) = source.info.edit_error {
-            return Err(error);
-        }
-        let plan: Vec<_> = pages
-            .iter()
-            .map(|p| (p.source_page_index, p.rotation))
-            .collect();
-        let bytes = Document::open(&source.bytes)
-            .and_then(|d| d.compose(&plan))
-            .map_err(code)?;
+        let source = session.sources.get(request.id()).ok_or("Conflict")?;
+        source.check(&request, &input)?;
         let dest = choose(true).ok_or("Cancelled")?;
         session.next += 1;
         session.uncertain = true;
-        let result = publication::publish(&dest, &bytes, request.plan_revision, session.next);
+        let source = session.sources.get(request.id()).ok_or("Conflict")?;
+        // Publish exactly the verified bytes shown by PDF.js.
+        let bytes = source.accepted.as_ref().map_or(&source.bytes, |p| &p.bytes);
+        let result = publication::publish(&dest, bytes, request.plan_revision, session.next);
         session.uncertain = matches!(result, Err("CommitUnknown"));
         result
     })
@@ -282,6 +407,8 @@ pub fn run() {
             native_open,
             native_info,
             native_release,
+            native_preview,
+            native_accept,
             native_compose,
             qa::native_qa_result
         ]);
@@ -291,6 +418,8 @@ pub fn run() {
         native_open,
         native_info,
         native_release,
+        native_preview,
+        native_accept,
         native_compose
     ]);
     builder
@@ -343,6 +472,37 @@ mod tests {
             body["plan"][field] = json!([{}]);
             assert!(ComposeInput::parse(&body.to_string()).is_err());
         }
+    }
+
+    #[test]
+    fn revisions_are_exclusive_and_bound_to_the_prepared_plan() {
+        let bytes = include_bytes!(
+            "../../../../../experiments/migration-native/MIG-MVP-002/fixtures/pages.pdf"
+        )
+        .to_vec();
+        let mut source = Source {
+            bytes,
+            path: "a.pdf".into(),
+            info: SourceInfo {
+                rotations: vec![0; 4],
+                edit_error: None,
+            },
+            revision: 0,
+            accepted: None,
+            pending: None,
+        };
+        let raw = input().to_string();
+        let request = ComposeInput::parse(&raw).unwrap();
+        assert_eq!(source.check(&request, &raw), Err("Conflict"));
+        let preview = source.prepare(&request, raw.clone()).unwrap();
+        assert_eq!(source.accept("other"), Err("Conflict"));
+        assert_eq!(source.revision, 0);
+        source.accept(&raw).unwrap();
+        source.check(&request, &raw).unwrap();
+        assert_eq!(source.accepted.as_ref().unwrap().bytes, preview);
+        assert_eq!(source.check(&request, "other"), Err("Conflict"));
+        assert_eq!(source.prepare(&request, raw.clone()), Err("Conflict"));
+        assert_eq!(source.accept(&raw), Err("Conflict"));
     }
 
     #[test]

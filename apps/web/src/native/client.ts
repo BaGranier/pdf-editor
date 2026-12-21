@@ -49,12 +49,14 @@ export async function save(pages: OrganizedPage[], revision: number) {
       primary.observedSha256 !== primary.intent.expectedSha256) throw "CommitUnknown";
 }
 
-function release(id: string) {
+export function release(id: string) {
   return invoke("native_release", {id});
 }
 
 export async function open() {
-  const {files} = decodeNativeOpen(await invoke<ArrayBuffer>("native_open"));
+  const frame = await invoke<ArrayBuffer | number[] | {existing: string}>("native_open");
+  if ("existing" in frame) return frame;
+  const {files} = decodeNativeOpen(frame);
   const {documentId: id, file} = files[0];
   let task: ReturnType<typeof loadPdfDocument> | undefined;
   try {
@@ -68,9 +70,35 @@ export async function open() {
     for (const [index, angle] of rotations.entries()) {
       if ((await pdf.getPage(index + 1)).rotate !== angle) throw "IntegrityFailed";
     }
-    return {id, pdf, editError, name: file.name, size: file.size, dispose: () => Promise.all([release(id), task?.destroy()])};
+    return {id, task, pdf, rotations, editError, name: file.name, size: file.size};
   } catch (error) {
     await Promise.allSettled([release(id), task?.destroy()]);
     throw error;
   }
+}
+
+export type Source = Exclude<Awaited<ReturnType<typeof open>>, {existing: string}>;
+
+export async function preview(source: Source, pages: OrganizedPage[], revision: number) {
+  const input = JSON.stringify(composeInput(pages, revision));
+  const frame = await invoke<ArrayBuffer | number[]>("native_preview", {input});
+  const task = loadPdfDocument(new Uint8Array(frame));
+  try {
+    const pdf = await task.promise;
+    if (pdf.numPages !== pages.length) throw "IntegrityFailed";
+    for (const [i, page] of pages.entries()) {
+      if ((await pdf.getPage(i + 1)).rotate !== (source.rotations[page.sourcePageIndex] + page.rotation) % 360)
+        throw "IntegrityFailed";
+    }
+    await invoke("native_accept", {input});
+    return {pdf, task};
+  } catch (error) {
+    await task.destroy();
+    throw error;
+  }
+}
+
+// The preview already contains the plan order and rotations.
+export function displayed(page: OrganizedPage): OrganizedPage {
+  return {...page, sourcePageIndex: page.displayPageNumber - 1, rotation: 0};
 }

@@ -6,79 +6,126 @@ import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.mjs?url";
 import { AppLogo } from "../components/AppLogo";
 import { ToolbarIcon } from "../components/ToolbarIcon";
 import { OrganizePageThumbnail } from "../components/OrganizePageThumbnail";
-import { createInitialPagePlan } from "../organize/pagePlan";
+import { canClose, newTab, update, type Tab } from "./workspace";
 import { systemTheme } from "../viewer/themes";
 import { change, dirty, initial, type Action } from "./history";
-import { connect, open, save, message } from "./client";
+import { connect, open, save, message, release, preview, displayed } from "./client";
 import { Page } from "./Page";
 import "../App.css";
 import "./native.css";
 
 GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
-type Source = Awaited<ReturnType<typeof open>>;
+
 
 function NativeApp() {
-  const [source, setSource] = useState<Source>();
-  const [state, setState] = useState(initial([]));
+  const [tabs, setTabs] = useState<Tab[]>([]);
+  const [active, select] = useState("");
+  const tab = tabs.find(t => t.source.id === active);
+  const source = tab?.source;
+  const state = tab?.state ?? initial([]);
+  const zoom = tab?.zoom ?? 1;
   const [busy, setBusy] = useState(true);
-  const [unavailable, setUnavailable] = useState(false);
   const [engine, setEngine] = useState("");
   const [blocked, setBlocked] = useState(false);
   const [notice, setNotice] = useState("Connexion au moteur…");
   const [dark, setDark] = useState(() => systemTheme() === "dark");
-  const [zoom, setZoom] = useState(1);
   const {pages, index, revision} = state;
   const modified = dirty(state);
   const editable = !!source && !source.editError;
   const locked = useRef(false);
-  const closeState = useRef({busy, modified});
-  closeState.current = {busy: busy && !unavailable, modified};
+  const current = useRef(tabs);
+  current.current = tabs;
 
   useEffect(() => {
-    void connect().then(build => { setEngine(build); setBusy(false); setNotice(""); }).catch(() => { setUnavailable(true); setNotice("Moteur natif indisponible."); });
+    void connect().then(build => { setEngine(build); setBusy(false); setNotice(""); }).catch(() => setNotice("Moteur natif indisponible."));
     const listener = getCurrentWindow().onCloseRequested(event => {
-      if (closeState.current.busy || (closeState.current.modified && !confirm("Quitter sans enregistrer les modifications ?"))) event.preventDefault();
+      if (locked.current || !canClose(current.current, confirm)) event.preventDefault();
     });
     return () => { void listener.then(stop => stop()); };
   }, []);
   useEffect(() => { document.documentElement.dataset.theme = dark ? "dark" : "light"; }, [dark]);
-  useEffect(() => { document.querySelector(".sidebar-page.is-active")?.scrollIntoView({block: "nearest"}); }, [index, pages]);
+  useEffect(() => {
+    document.querySelector(".sidebar-page.is-active")?.scrollIntoView({block: "nearest"});
+    document.querySelector(".document-tab.is-active")?.scrollIntoView({block: "nearest", inline: "nearest"});
+  }, [index, pages, active]);
 
-  function act(action: Action) {
-    if (busy || locked.current || (typeof action !== "number" && !editable)) return;
-    if (typeof action !== "number") setNotice("");
-    setState(current => change(current, action));
+  function patch(changeTab: (t: Tab) => Tab, id = active) {
+    setTabs(all => update(all, id, changeTab));
   }
-  async function file(action: "open" | "save") {
-    if (busy || locked.current || (action === "save" && (!editable || blocked))) return;
-    if (action === "open" && modified && !confirm("Remplacer le document sans enregistrer les modifications ?")) return;
+  function setZoom(value: number) { patch(t => ({...t, zoom: value})); }
+
+  async function run(label: string, job: () => Promise<void>, owner = active) {
+    if (busy || locked.current) return;
     locked.current = true;
     setBusy(true);
-    setNotice(action === "open" ? "Ouverture…" : "Export en cours…");
+    setNotice(label);
     try {
-      if (action === "open") {
-        const next = await open();
-        setState(initial(createInitialPagePlan(next.id, next.name, next.pdf.numPages).pages));
-        setSource(next);
-        setNotice("");
-        await source?.dispose();
-      } else {
-        await save(pages, revision);
-        setState(current => change(current, "saved"));
-        setNotice("Copie enregistrée et vérifiée.");
-      }
+      await job();
+      setNotice("");
     } catch (error) {
       if (error === "CommitUnknown") setBlocked(true);
-      setNotice(message(error));
+      if (owner) patch(t => ({...t, notice: message(error)}), owner);
+      setNotice(owner ? "" : message(error));
     } finally { locked.current = false; setBusy(false); }
+  }
+  function act(action: Action) {
+    if (!source || busy || locked.current || (typeof action !== "number" && !editable)) return;
+    const next = change(state, action);
+    if (next === state) return;
+    if (typeof action === "number") {
+      patch(t => ({...t, state: next}));
+      return;
+    }
+    void run("Vérification de la modification…", async () => {
+      const view = await preview(source, next.pages, next.revision);
+      patch(t => ({...t, state: next, source: {...source, ...view}, notice: ""}));
+      void source.task.destroy();
+    });
+  }
+  function file(action: "open" | "save") {
+    if (action === "open") return run("Ouverture…", async () => {
+      const next = await open();
+      if ("existing" in next) {
+        if (!tabs.some(t => t.source.id === next.existing)) throw "Conflict";
+        select(next.existing);
+      } else {
+        setTabs(all => [...all, newTab(next)]);
+        select(next.id);
+      }
+    }, "");
+    if (editable && !blocked) return run("Export en cours…", async () => {
+      await save(pages, revision);
+      patch(t => ({...t, state: change(t.state, "saved"), notice: "Copie enregistrée et vérifiée."}));
+    });
+  }
+  function close(target: Tab) {
+    if (busy || !canClose([target], confirm)) return;
+    const {id, task} = target.source;
+    void run("Fermeture…", async () => {
+      await release(id);
+      setTabs(all => all.filter(t => t.source.id !== id));
+      select(selected => selected === id ? (tabs[tabs.indexOf(target) + 1] ?? tabs[tabs.indexOf(target) - 1])?.source.id ?? "" : selected);
+      void task.destroy();
+    }, id);
+  }
+  function cycle(step: number) {
+    if (!tab) return;
+    const id = tabs[(tabs.indexOf(tab) + step + tabs.length) % tabs.length].source.id;
+    select(id);
+    document.querySelector<HTMLButtonElement>(`[data-document-id="${id}"]`)?.focus();
   }
   useEffect(() => {
     function key(event: KeyboardEvent) {
+      if (event.target instanceof HTMLElement && event.target.closest("input,textarea,select,[contenteditable=true]")) return;
       const k = event.key.toLowerCase();
       if (event.ctrlKey || event.metaKey) {
-        if (k === "o" || k === "s") void file(k === "o" ? "open" : "save");
+        if (k === "tab") cycle(event.shiftKey ? -1 : 1);
+        else if (k === "w" && tab) close(tab);
+        else if (k === "o" || k === "s") void file(k === "o" ? "open" : "save");
         else if (k === "z" || k === "y") act(k === "y" || event.shiftKey ? "redo" : "undo");
         else return;
+      } else if (event.target instanceof HTMLElement && event.target.closest(".document-tabs") && ["arrowleft","arrowright"].includes(k)) {
+        cycle(k === "arrowleft" ? -1 : 1);
       } else if (k === "arrowleft" || k === "pageup") act(index - 1);
       else if (k === "arrowright" || k === "pagedown") act(index + 1);
       else return;
@@ -94,11 +141,24 @@ function NativeApp() {
       <div className="toolbar-actions">
         <button disabled={busy} onClick={() => void file("open")}><ToolbarIcon name="open"/> Ouvrir</button>
         <button disabled={busy || !editable || blocked} onClick={() => void file("save")}><ToolbarIcon name="save-as"/> Enregistrer une copie</button>
-        <button title="Annuler" disabled={busy || !state.past.length} onClick={() => act("undo")}><ToolbarIcon name="undo"/></button>
-        <button title="Rétablir" disabled={busy || !state.future.length} onClick={() => act("redo")}><ToolbarIcon name="redo"/></button>
+        <button aria-label="Annuler" title="Annuler" disabled={busy || !state.past.length} onClick={() => act("undo")}><ToolbarIcon name="undo"/></button>
+        <button aria-label="Rétablir" title="Rétablir" disabled={busy || !state.future.length} onClick={() => act("redo")}><ToolbarIcon name="redo"/></button>
         <button onClick={() => setDark(!dark)}>{dark ? "Thème clair" : "Thème sombre"}</button>
       </div>
       <strong>Moteur natif expérimental</strong>
+      {!!tabs.length && <nav className="document-tabs" aria-label="Documents ouverts">
+        <div className="document-tabs__scroll">{tabs.map((t, i) => {
+          const {id, name} = t.source;
+          const label = tabs.filter(other => other.source.name === name).length > 1 ? name + " · " + (i + 1) : name;
+          return <div key={id} className={"document-tab" + (active === id ? " is-active" : "")}>
+            <button className="document-select" data-document-id={id} aria-current={active === id} title={label}
+              onClick={() => select(id)}><span className="document-title">{label}</span>
+              {dirty(t.state) && <span className="document-tab__dirty" aria-label="Modifié">●</span>}
+            </button>
+            <button className="document-close" disabled={busy} onClick={() => close(t)} aria-label={"Fermer " + label}>×</button>
+          </div>;
+        })}</div>
+      </nav>}
     </header>
     <div className="content-area">
       <aside className="document-sidebar">
@@ -107,7 +167,7 @@ function NativeApp() {
           {source && pages.map((page, i) => <li key={page.id}>
             <button className={"sidebar-page" + (index === i ? " is-active" : "")}
               aria-current={index === i ? "page" : undefined} aria-label={"Page " + (i + 1)} onClick={() => act(i)}>
-              <OrganizePageThumbnail intrinsic pdfDocument={source.pdf} page={page}/>{i + 1}
+              <OrganizePageThumbnail intrinsic pdfDocument={source.pdf} page={displayed(page)}/>{i + 1}
             </button>
           </li>)}
         </ol>
@@ -118,17 +178,17 @@ function NativeApp() {
           <button disabled={busy || !editable || !index} onClick={() => act("earlier")}>Déplacer avant</button>
           <button disabled={busy || !editable || index >= pages.length - 1} onClick={() => act("later")}>Déplacer après</button>
           <button disabled={busy || !editable || pages.length < 2} onClick={() => act("delete")}>Supprimer</button>
-          <button disabled={zoom <= 0.5} onClick={() => setZoom(zoom - 0.25)}>−</button>
+          <button aria-label="Réduire le zoom" disabled={zoom <= 0.5} onClick={() => setZoom(zoom - 0.25)}>−</button>
           <button title="Zoom 100 %" onClick={() => setZoom(1)}>{zoom * 100} %</button>
-          <button disabled={zoom >= 3} onClick={() => setZoom(zoom + 0.25)}>+</button>
+          <button aria-label="Agrandir le zoom" disabled={zoom >= 3} onClick={() => setZoom(zoom + 0.25)}>+</button>
         </div>
-        {source ? <Page pdf={source.pdf} page={pages[index]} zoom={zoom}/> :
+        {source ? <Page key={active} pdf={source.pdf} page={displayed(pages[index])} zoom={zoom}/> :
           <section className="app-state-screen"><AppLogo/><h2>Organiser un PDF local</h2>
             <p>Ouvrez un PDF de 25 Mio et 500 pages maximum.</p>
-            <p>Un document à la fois. Rotation, déplacement et suppression de pages.</p>
+            <p>Six onglets au maximum, 50 Mio au total. Rotation, déplacement et suppression de pages.</p>
             <p>Édition, formulaires, annotations, biffage, OCR et conversion désactivés dans ce profil.</p>
           </section>}
-        <div className="native-feedback"><strong role="status">{notice}</strong>
+        <div className="native-feedback"><strong role="status">{notice || tab?.notice}</strong>
           {source?.editError && <span>Lecture seule. {message(source.editError)}</span>}
           <span>La suppression retire la page de la vue. Son contenu reste récupérable dans la copie.</span></div>
       </div>

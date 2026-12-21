@@ -17,6 +17,7 @@
     if (!target || target.disabled) throw new Error();
     target.click();
     await sleep(120);
+    await until(() => one("main")?.getAttribute("aria-busy") === "false");
   };
   const report = success => window.__TAURI_INTERNALS__.invoke("native_qa_result", {step, success});
   try {

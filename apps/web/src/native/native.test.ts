@@ -51,3 +51,34 @@ describe("native single-document history", () => {
     expect(message("Cancelled")).toContain("annulée");
   });
 });
+
+import { canClose, newTab, update } from "./workspace";
+import { displayed, type Source } from "./client";
+
+describe("workspace", () => {
+  const tabs = ["a","b","c"].map(id => newTab({id, name: "same.pdf", pdf: {numPages: 3}} as Source));
+  it("isolates equal names, navigation, zoom and pending export acknowledgements", async () => {
+    let all = update(tabs, "a", t => ({...t, zoom: 1.5, state: change(t.state, "rotate")}));
+    const owner = all[0].source.id;
+    const pending = Promise.resolve().then(() => {
+      all = update(all, owner, t => ({...t, state: change(t.state, "saved")}));
+    });
+    all = update(all, "b", t => ({...t, state: change(change(t.state, 1), "delete")}));
+    expect(all.map(t => dirty(t.state))).toEqual([true,true,false]);
+    const ask = vi.fn(() => false);
+    expect(canClose(all, ask)).toBe(false);
+    expect(ask).toHaveBeenCalledWith(expect.stringContaining("2 document"));
+    await pending;
+    expect(all.map(t => dirty(t.state))).toEqual([false,true,false]);
+    expect(all.map(t => t.zoom)).toEqual([1.5,1,1]);
+    expect(all[1].state.index).toBe(1);
+    expect(change(all[0].state,"undo").pages[0].rotation).toBe(0);
+    expect(canClose([all[0]], ask)).toBe(true);
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(update(all.slice(1),owner,()=>{throw new Error();})).toEqual(all.slice(1));
+  });
+  it("renders the accepted copy once in output order", () => {
+    const moved = change(change(initial(pages),"rotate"),"later");
+    expect(displayed(moved.pages[1])).toMatchObject({sourcePageIndex:1, rotation:0, id:pages[0].id});
+  });
+});
