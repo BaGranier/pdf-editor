@@ -21,8 +21,15 @@ pub fn choose(save: bool) -> Option<PathBuf> {
         .canonicalize()
         .ok()?;
     if save {
-        if SAVES.fetch_add(1, Ordering::Relaxed) == 0 {
-            return None;
+        match SAVES.fetch_add(1, Ordering::Relaxed) {
+            0 => return None,
+            1 => (),
+            2 => {
+                let folder = OUTPUT.get()?.parent()?.join("edited");
+                std::fs::create_dir(&folder).ok()?;
+                return Some(folder.join("copy.pdf"));
+            }
+            _ => return None,
         }
         let dir = root.join("data/output/MIG-MVP-002");
         std::fs::create_dir_all(&dir).ok()?;
@@ -42,6 +49,13 @@ pub fn choose(save: bool) -> Option<PathBuf> {
             0 => Some(root.join("experiments/migration-native/MIG-MVP-002/fixtures/complex.pdf")),
             1 => OUTPUT.get().cloned(),
             2 => Some(root.join("experiments/migration-native/MIG-003/fixtures/gref-a.pdf")),
+            3 => OUTPUT.get().cloned(),
+            4 => Some(OUTPUT.get()?.parent()?.join("edited/copy.pdf")),
+            5 => {
+                Some(root.join(
+                    "experiments/migration-native/MIG-003/fixtures/signature-placeholder.pdf",
+                ))
+            }
             _ => None,
         }
     }
@@ -53,8 +67,15 @@ pub fn native_qa_result(
     window: tauri::WebviewWindow,
     step: u32,
     success: bool,
+    timings: Vec<(u32, u32)>,
 ) {
-    if let Some(output) = OUTPUT.get().filter(|p| success && step == 9 && p.is_file()) {
+    if let Some(output) = OUTPUT.get().filter(|p| {
+        success
+            && step == 15
+            && p.is_file()
+            && p.with_file_name("edited").join("copy.pdf").is_file()
+    }) {
+        eprintln!("native-qa dialog steps (step, ms) {timings:?}");
         // Exercise the same close request and WebView ACL as the title bar.
         // The launcher requires both the Destroyed event and a clean exit.
         window.on_window_event(move |event| {

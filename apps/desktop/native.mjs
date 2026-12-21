@@ -47,7 +47,7 @@ if (process.argv.includes("--run")) {
     const result = spawnSync(binary, [], {env: runtime, timeout: 60000, encoding: "utf8"});
     if (result.error) throw result.error;
     process.stderr.write(result.stderr);
-    if (result.status !== 0 || !/^native-qa PASS step=9 output=.+$/m.test(result.stderr)) {
+    if (result.status !== 0 || !/^native-qa PASS step=15 output=.+$/m.test(result.stderr)) {
       throw new Error("Parcours WebView incomplet.");
     }
   } else {

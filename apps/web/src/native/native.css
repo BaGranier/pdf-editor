@@ -152,6 +152,12 @@
   border: 1px solid var(--border);
   border-radius: 4px;
 }
+.native-inspector input:not([type="range"]),
+.native-inspector select {
+  min-height: 2.25rem;
+  font: inherit;
+  line-height: 1.35;
+}
 .native-style {
   display: flex;
   align-items: center;

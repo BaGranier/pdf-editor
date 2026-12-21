@@ -1,10 +1,11 @@
-param()
+param([switch]$Mvp003)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
 $repo = Split-Path -Parent $PSScriptRoot
 $stamp = [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ')
-$proof = Join-Path $repo "data/output/MIG-MVP-002/windows-$stamp"
+$mission = if ($Mvp003) { 'MIG-MVP-003' } else { 'MIG-MVP-002' }
+$proof = Join-Path $repo "data/output/$mission/windows-$stamp"
 New-Item -ItemType Directory -Path $proof | Out-Null
 Start-Transcript -Path (Join-Path $proof 'smoke.txt') | Out-Null
 
@@ -38,7 +39,13 @@ try {
     Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber
     Invoke-Checked python @('-B', 'experiments/migration-native/MIG-MVP-002/verify.py')
 
-    $env:CARGO_TARGET_DIR = Join-Path $repo '.cache/mvp002/windows-msvc'
+    if ($Mvp003) {
+        Invoke-Checked git @('rev-parse', 'HEAD')
+        Invoke-Checked python @('-B', 'experiments/migration-native/MIG-MVP-003/verify.py')
+        $env:CARGO_TARGET_DIR = Join-Path $repo '.cache/mvp003/windows-msvc'
+    } else {
+        $env:CARGO_TARGET_DIR = Join-Path $repo '.cache/mvp002/windows-msvc'
+    }
     Invoke-Checked node @('experiments/migration-native/MIG-MVP-002/check-alignment.mjs')
     Invoke-Checked npm.cmd @('ci', '--prefix', 'apps/web')
     Invoke-Checked npm.cmd @('ci', '--prefix', 'apps/desktop')
@@ -62,6 +69,10 @@ try {
     foreach ($source in @('pages', 'complex', 'geometry')) {
         Invoke-Checked python @('-B', 'experiments/migration-native/MIG-MVP-002/verify.py', '--source', $source, (Join-Path $proof "$source.pdf"))
     }
+    if ($Mvp003) {
+        Invoke-Checked python @('-B', 'experiments/migration-native/MIG-MVP-003/verify.py', $proof)
+        Invoke-Checked npm.cmd @('--prefix', 'apps/web', 'run', 'typecheck:e2e')
+    }
     $priorRuns = @(Get-ChildItem 'data/output/MIG-MVP-002' -Directory -Filter 'desktop-*' -Name)
     Invoke-Checked npm.cmd @('--prefix', 'apps/desktop', 'run', 'native:qa')
     $newRuns = @(Get-ChildItem 'data/output/MIG-MVP-002' -Directory -Filter 'desktop-*' |
@@ -69,6 +80,12 @@ try {
     if ($newRuns.Count -ne 1) { throw 'Expected one new copy from WebView QA.' }
     $qaRun = $newRuns[0]
     Invoke-Checked python @('-B', 'experiments/migration-native/MIG-MVP-002/verify.py', '--source', 'complex', (Join-Path $qaRun.FullName 'copy.pdf'))
+    if ($Mvp003) {
+        $edited = Join-Path $qaRun.FullName 'edited/copy.pdf'
+        Invoke-Checked python @('-B', 'experiments/migration-native/MIG-MVP-003/verify.py', '--desktop', $edited)
+        Get-FileHash $edited -Algorithm SHA256 | Format-List
+        Write-Host "MIG-MVP-003 WebView2 copies: $($qaRun.FullName)"
+    }
     Write-Host "PASS build x64 MSVC, archives MuPDF, suites Rust/TS, WebView2 et oracles. Preuves $proof"
 } catch {
     Write-Host "FAIL. Preuves $proof"

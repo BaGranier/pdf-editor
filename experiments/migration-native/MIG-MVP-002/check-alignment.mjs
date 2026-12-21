@@ -22,6 +22,11 @@ const wrapper = messages.find(item => item.reason === "compiler-artifact" && ite
 const rlib = wrapper.filenames.find(path => path.endsWith(".rlib"));
 assert.ok(rlib, "Missing compiled MuPDF wrapper");
 
+// Cargo may put each dependency in its own artifact directory. Resolve
+// only the dependencies reported by this locked build, never a cache glob.
+const directories = new Set(messages.filter(item => item.reason === "compiler-artifact")
+  .flatMap(item => item.filenames).filter(path => /\.(rlib|so|dll|dylib)$/.test(path)).map(dirname));
+const search = [...directories].flatMap(dir => ["-L", "dependency=" + dir]);
 const base = fileURLToPath(new URL("../../../data/output/MIG-MVP-002/", import.meta.url));
 mkdirSync(base, { recursive: true });
 const out = mkdtempSync(join(base, "alignment-"));
@@ -35,7 +40,7 @@ try {
       pub fn probe() { let _ = Device::from_native(Probe); }
     `;
     const result = spawnSync("rustc", ["--edition=2021", "--crate-type=lib", "--emit=obj",
-      "--extern", `mupdf=${rlib}`, "-L", `dependency=${dirname(rlib)}`, "--out-dir", out, "-"],
+      "--extern", `mupdf=${rlib}`, ...search, "--out-dir", out, "-"],
       { cwd, input, encoding: "utf8" });
     if (result.error) throw result.error;
     if (alignment <= limit) {
