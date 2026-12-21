@@ -1,5 +1,39 @@
 # Faisabilité Rust et C au 15 décembre 2026
 
+## Contrat effectivement utilisé par MIG-MVP-003 au 21 décembre 2026
+
+Le reste du document conserve l’étude de faisabilité initiale. La réalisation locale est dans
+`apps/desktop/src-tauri/crates/pdf-core`, `src/native` du shell et `apps/web/src/native`.
+Le [profil MuPDF](../../experiments/migration-native/MIG-MVP-002/PROFIL_MUPDF.md) et le correctif MSVC versionné du wrapper 0.8.0 restent ceux de MVP002. Le Core interdit `unsafe`. Les commandes sont réservées à la fenêtre principale locale.
+
+| Commande | Contrat du profil expérimental |
+|---|---|
+| `native_status` | IPC 1.1, profil native, moteur mupdf-1.27.2-rs-0.8.0, compose, annotations, forms et native-text. Le client exige ce couple de versions. |
+| `native_open`, `native_info(id)` | Le dialogue renvoie une trame binaire avec nom et identifiant opaque, ou `{existing}` pour le même chemin canonique. Info renvoie rotations, canDelete par page, canDuplicate, editError et controls par page source. Un contrôle absent n’autorise aucune écriture de champ ou de texte source. |
+| `native_preview(input)` | Prépare la révision suivante en mémoire depuis les octets immuables. Retour binaire après réouverture Core. En cas d'échec côté PDF.js, la révision acceptée reste intacte. |
+| `native_accept(input)` | Après vérification du nombre et de la rotation des pages par PDF.js, accepte uniquement le même JSON préparé. Le prochain aperçu peut remplacer une préparation abandonnée. |
+| `native_compose(ipc,input)` | Exige [1,1], le propriétaire et la révision acceptée, puis publie les octets vérifiés avec le protocole de copie MVP002. À la révision zéro, seule l’identité sans changement est admise. Une publication incertaine bloque les exports de la session. |
+| `native_release(id)` | Supprime la source et les préparations du registre. Identité inconnue, révision obsolète ou verrou occupé entraînent un refus. |
+
+Le JSON reprend le sous-ensemble mono-source du plan v2 de MIG-005 avec `planRevision`,
+`occurrences` et une extension locale `changes: [{occurrenceId, edit}]`. Les identifiants
+`pN`, `pN-copyR`, `pN-blankR` suivent l’occurrence pendant les déplacements. N est l’index source
+à partir de zéro, R la révision de création choisie par le client. Le shell vérifie unicité,
+index, identité source et rotation. Les variantes strictes sont `mark` (kind, rect, color, opacity,
+size, text, points), `field` (name, value) et `replace` (original, value).
+Les rectangles sont en coordonnées PDF absolues avant rotation, les points de tracé normalisés
+dans le rectangle. Aucune commande ne reçoit de chemin, d’opérateur PDF ou de script à exécuter.
+
+Le verrou du registre sérialise les travaux, y compris les dialogues. Les onglets restent
+sélectionnables. Limites de six sources et 50 Mio d’originaux cumulés, 25 Mio par PDF, 500 pages,
+10 000 entrées xref, profondeur 32, 256 Kio par plan et par enveloppe de contrôles source,
+256 changements par plan et 64 champs exposés au plus par page. Les allocations de rendu
+et les aperçus s’ajoutent aux sources. Les refus comprennent `Unsupported`, `PermissionDenied`,
+`ResourceLimit`, `Conflict`, `IntegrityFailed` et l’erreur locale `TextOverflow`.
+[Restrictions détaillées](../product/TECHNICAL_DEBT.md#prototype-mig-mvp-003).
+
+## Étude initiale du 15 décembre
+
 **PROPOSED, revue de sources uniquement.** Aucun crate ajouté ni bibliothèque compilée. `command -v cargo rustc clang` ne trouve pas ces exécutables ici. La lecture des sources tranche plusieurs questions de couverture, pas les performances ni la sûreté effective. Avant tout choix, MIG-001, MIG-006 à MIG-008, MIG-017, MIG-018 et MIG-020 conditionnent le choix avant MIG-010. Les [mesures](BENCHMARKS.md) portent sur l’existant.
 
 ## Échantillon verrouillable et provenance

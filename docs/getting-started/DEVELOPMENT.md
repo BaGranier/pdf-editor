@@ -26,15 +26,54 @@ conserve le backend historique et son propre démarrage.
 Pour essayer le profil, ouvrir `experiments/migration-native/MIG-MVP-002/fixtures/pages.pdf`,
 tourner B de 90°, déplacer D au début et supprimer C. Enregistrer sous un **nouveau**
 nom en .pdf puis rouvrir la copie. Le résultat attendu est D/A/B avec B à 90°.
-Ctrl/Cmd+O, S, Z et Maj+Z sont disponibles.
-Les touches Page précédente/suivante naviguent sans modifier le plan. Les modifications
-sont en mémoire. La suppression de page ne garantit aucune confidentialité.
+Ctrl/Cmd+O, S, W, Z et Maj+Z permettent d’ouvrir, exporter, fermer, annuler et rétablir.
+Changer d’onglet avec Ctrl+Tab ou les flèches depuis les onglets. Maj+clic sur une
+miniature étend la sélection. Les pages et modifications restent en mémoire pendant la
+session. Retirer une page ou remplacer un texte ne garantit aucune confidentialité.
 
-`npm --prefix apps/desktop run native:qa` utilise le vrai IPC Tauri et des sélecteurs
-instrumentés. Il affiche le chemin de la copie synthétique dans un dossier neuf.
-Pour le contrôle indépendant, utiliser QPDF sur le PATH et Python avec pypdf 6.14.2,
-puis exécuter `python -B experiments/migration-native/MIG-MVP-002/verify.py --source complex CHEMIN_DE_LA_COPIE`.
-[Journal des tests et écarts de plateforme](../migration-native/tickets/MIG-MVP-002_MUPDF_NATIVE_BACKEND.md)
+Ouvrir également `experiments/migration-native/MIG-MVP-003/fixtures/workspace.pdf`.
+En page 2, choisir **Modifier**, puis **Objet** pour accéder à `code` ou à `GREF A2`.
+Pour créer un objet, choisir **Nouvel objet**, puis l’outil et sa zone sur la page.
+Maj permet de dessiner par-dessus une cible. Cliquer sur **Appliquer** avant de quitter
+le panneau. Les pointillés montrent un brouillon. Une fois la modification acceptée,
+PDF.js affiche la copie préparée par Rust. Les marques ajoutées restent éditables
+jusqu’à la fermeture du document. La réouverture relit les objets PDF enregistrés.
+
+### Vérifier le profil natif
+
+Avec QPDF, pypdf 6.14.2, Poppler et Pillow pour les contrôles indépendants, exécuter
+depuis la racine dans un shell Bash. Utiliser un dossier neuf à chaque passage.
+
+```bash
+mkdir -p data/output/MIG-MVP-003
+export PDF_CORE_QA_DIR="$(mktemp -d "$PWD/data/output/MIG-MVP-003/core-XXXXXX")"
+node experiments/migration-native/MIG-MVP-002/check-alignment.mjs
+(
+  cd apps/desktop/src-tauri
+  export TAURI_CONFIG="$(cat tauri.native.conf.json)"
+  cargo test --workspace --locked --features native-mvp
+)
+for source in complex geometry pages
+do
+  python -B experiments/migration-native/MIG-MVP-002/verify.py --source "$source" "$PDF_CORE_QA_DIR/$source.pdf"
+done
+python -B experiments/migration-native/MIG-MVP-003/verify.py "$PDF_CORE_QA_DIR"
+python -B experiments/migration-native/MIG-MVP-003/visual.py "$PDF_CORE_QA_DIR"
+(cd apps/web && ./node_modules/.bin/playwright test -c e2e/native/playwright.config.ts)
+npm --prefix apps/desktop run native:qa
+```
+
+Playwright requiert Chromium installé et simule l’IPC. Le dernier lancement utilise
+Tauri et des choix de fichiers instrumentés. Pour la ligne `native-qa PASS step=15 output=...`,
+affecter le chemin affiché à `copy`, puis contrôler les **deux** sorties.
+
+```bash
+python -B experiments/migration-native/MIG-MVP-002/verify.py --source complex "$copy"
+python -B experiments/migration-native/MIG-MVP-003/verify.py --desktop "$(dirname "$copy")/edited/copy.pdf"
+```
+
+Sous Windows, suivre les prérequis MVP002 puis lancer `.\scripts\windows-mig-mvp-003.ps1`
+depuis Developer PowerShell x64. [Recette W1–W6 et résultats](../migration-native/tickets/MIG-MVP-003_RESTAURATION_FONCTIONNALITES.md#recette-windows-sur-le-pc-du-mainteneur).
 
 ## Environnement
 

@@ -1,7 +1,15 @@
 # PDF Editor — MVP Status
 
-Dernière mise à jour : 2026-12-20
+Dernière mise à jour : 2026-12-21
 Version cible : MVP Preview Windows x64 / Tauri
+
+## MIG-MVP-003 — 21 décembre 2026
+
+- Six onglets en mémoire, avec vue, historique et état de sauvegarde indépendants.
+- Organisation des pages annotées qualifiées et protection des cibles de liens et des widgets.
+- Commentaires, tracés, formes, texte, signatures visuelles, filigranes et champs simples exportables.
+- Tests Linux sur copies synthétiques et WebView Tauri. Le mainteneur rapporte le PASS automatisé Windows de MVP002.
+- [MVP003 reste PARTIAL](../migration-native/tickets/MIG-MVP-003_RESTAURATION_FONCTIONNALITES.md#exécution-du-21-décembre-2026) en attente de Windows et de la revue. Diffusion suspendue.
 
 ## MIG-MVP-002 — 20 décembre 2026
 

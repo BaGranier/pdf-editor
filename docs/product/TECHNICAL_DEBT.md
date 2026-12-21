@@ -1,5 +1,15 @@
 # Dette technique
 
+## Prototype MIG-MVP-003
+
+État du 21 décembre 2026, [qualification et reproductions](../migration-native/tickets/MIG-MVP-003_RESTAURATION_FONCTIONNALITES.md#exécution-du-21-décembre-2026).
+
+- **Priorité intégrité, refus volontaires** — `pdf-core/src/relations.rs` exige des relations locales vérifiables. Les pages ciblées ou porteuses de widgets restent obligatoires, même si le lien disparaîtrait. Pas de greffe entre sources, ni copie de pages sur document annoté. Signets, labels, actions complexes, XFA, widgets partagés entre pages, signatures et chiffrement restent bloquants pour l’écriture. Ne pas élargir sans oracle sur le graphe exporté.
+- **Risque résiduel** — Le contenu retiré peut subsister dans les objets orphelins. Pas de confidentialité garantie. MuPDF C reste dans le processus. La reconstruction et la relecture à chaque action, les allocations avant limite et la perte d’accusé IPC après acceptation restent à étudier. Sauvegarder dans un nouveau fichier et contrôler toute publication incertaine avant reprise.
+- **Lot C limité** — `editing.rs` et `Editor.tsx` ne rééditent que les objets créés dans le plan courant. Après réouverture les marques sont conservées. Pas de fils de commentaires, sélection sémantique du texte marqué, signature image, tracé multigeste ou filigrane en mosaïque. Formes simples, ligne diagonale et texte ASCII sur une ligne. Les brouillons non appliqués se perdent en quittant l’outil ou la page.
+- **Lot C, refus locaux** — `forms.rs` ne crée ni ne verrouille de champs et ne traite pas la saisie multiligne, les scripts ou la sélection multiple. Une nouvelle apparence Courier peut changer la typographie du champ modifié. `text.rs` ne traite qu’un Tj initial strict, sans compression, césure, police embarquée ni réagencement.
+- **Qualification ouverte** — Windows MSVC et W1–W6, lecteurs tiers interactifs, écrans étroits et très gros fichiers restent à tester. Le défaut de hauteur des entrées observé dans WebKitGTK a été corrigé et couvert dans le pilote natif. Aucune reprise de session au redémarrage. OCR, conversions, biffage sécurisé, signature cryptographique, isolation du moteur et packaging restent hors mission. Diffusion suspendue à MIG-001.
+
 ## MIG-MVP-001 · Prototype Rust du 20 décembre 2026
 
 - Restreindre l’usage aux PDF simples de confiance. La primitive classique ne valide pas toute la sémantique PDF ni le coût des données décompressées par la WebView. Qualifier les autres graphes après arbitrage des droits et du worker.

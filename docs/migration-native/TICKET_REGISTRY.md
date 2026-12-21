@@ -138,4 +138,4 @@ Chaque mission correspond au mandat direct du mainteneur sur la branche de sa se
 |---|---|---|---|
 | [MIG-MVP-001](tickets/MIG-MVP-001_NATIVE_BACKEND_MVP.md) | Codex | PARTIAL | agent/20261220T110103973465Z |
 | [MIG-MVP-002](tickets/MIG-MVP-002_MUPDF_NATIVE_BACKEND.md) | Codex | PARTIAL | agent/20261220T232232228955Z |
-| [MIG-MVP-003](tickets/MIG-MVP-003_RESTAURATION_FONCTIONNALITES.md) | Codex | IN_PROGRESS | agent/20261221T113740370277Z |
+| [MIG-MVP-003](tickets/MIG-MVP-003_RESTAURATION_FONCTIONNALITES.md) | Codex | PARTIAL | agent/20261221T113740370277Z |

@@ -1,5 +1,21 @@
 # Parité observable et écarts historiques
 
+## Parcours vérifiés dans le prototype du 21 décembre 2026
+
+[Résultats et témoins MIG-MVP-003](tickets/MIG-MVP-003_RESTAURATION_FONCTIONNALITES.md#exécution-du-21-décembre-2026).
+Le tableau historique qui suit reste la référence du produit complet. La colonne de droite porte sur Linux x86-64 et des PDF synthétiques. Windows reste à qualifier.
+
+| Usage historique | MVP002 | Restauration MVP003 | Critère observé et preuve |
+|---|---|---|---|
+| F02, F08, F09 · onglets | Un document | Six sources au plus, historique et vue séparés en mémoire | Tauri étapes 9–15, deux copies homonymes, deux états modifiés, changement pendant IPC et réouverture |
+| F10–F13 · pages et relations | Annotations exclues | Plage contiguë, rotation, déplacement, suppression conditionnelle. Copie et page vierge sur sources simples | GREF et workspace, cibles indirectes, parent, apparences, flux, rotation et refus contrôlés par Core, pypdf et Poppler |
+| Commentaires, formes et marquage | Absents | Sélection, déplacement et édition des objets ajoutés, annotations PDF imprimables | WebView et edits.pdf, rectangles, QuadPoints, couleurs, opacité et rendu des tracés |
+| F14, F16 · ajout de texte, signature et filigrane | Absents | FreeText, tracé Ink et tampon texte | edits.pdf, apparences vectorielles, contenu et géométrie dans verify.py |
+| Formulaires | Lecture seule | Champs simples, cases, radio sur une page, choix unique | pdf-acroform.pdf, radio.pdf et copie WebView, valeurs et états contrôlés, champs verrouillés intacts |
+| F15 · texte natif | Absent | Première chaîne Helvetica qualifiée et remplacement borné | Changement local de Tj, extraction EDIT 2, refus du dépassement et texte voisin conservé |
+
+## Inventaire historique
+
 État à la base, par périmètre et non par plateforme. OK = témoin ciblé passé ici, partiel = limites ou preuve incomplète, NT = non testé ici, KO réservé à une reproduction établie. La présence d’un test n’atteste pas son succès. Aucun port natif validé. Voir [état des exécutions](BENCHMARKS.md) et [entrées API](AUDIT_CURRENT_STACK.md). Tickets MIG-NNN indiquent aussi le lot par le premier chiffre.
 
 Replis **U** garder la vue et sa session, **L** fermer la capacité et proposer l’opération historique complète sur la source après accord, **C** bloquer la publication et réconcilier la destination avant toute nouvelle demande, **S** idem C et isoler la sortie pour contrôle de confidentialité. Aucune reprise d’écriture automatique. Les libellés de tests renvoient à W/src, e2e/specs ou aux tests Python selon [l’audit](AUDIT_CURRENT_STACK.md).

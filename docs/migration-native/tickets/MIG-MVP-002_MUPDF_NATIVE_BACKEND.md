@@ -447,3 +447,22 @@ MIG-001 et la suspension de redistribution restent inchangés.
 Commits locaux de reprise sur la branche fournie, sans push ni intégration.
 `517767d` enregistre la reprise, `b9d3c60` intègre le rétroportage et le contrôle
 de provenance, `11380af` ajoute le test de compilation et le rejeu Windows.
+
+## 16. Vérification du socle le 21 décembre 2026 pour MIG-MVP-003
+
+Le mainteneur rapporte un **PASS automatisé Windows x64 MSVC** pour le build, les archives
+MuPDF, Rust/TS, WebView2, les oracles, les quatre SHA-256 source et QPDF sur la copie.
+Il indique `data/output/MIG-MVP-002/windows-20261220T234216340Z`. Ce dossier local
+n’est pas présent dans cette session Linux. Aucune validation manuelle Windows n’en est déduite.
+
+Au départ `4ca1ca2441dcd4d55cbd9f7e08933dcbe45b3220`, les commits `40c07c2`, `810eedf`
+et `842daba` sont présents. Le patch Cargo vise le wrapper local 0.8.0. Le type aligné sur
+8 octets sous MSVC conserve l’assertion de NativeDevice. Le contrôle du profil vérifie le
+vendor, le verrouillage de mupdf-sys et les archives C. Sous Linux GNU, Core 6/6 et Tauri
+WebKitGTK étape 9 ont réussi avant extension. QPDF et pypdf ont validé
+`data/output/MIG-MVP-002/desktop-tcEwq1/copy.pdf` (SHA-256
+`e74a666c0e0040103ff6759269b53abd5dcd3736301a9000ac61af3db4ad636d`).
+Le [rapport de la suite](MIG-MVP-003_RESTAURATION_FONCTIONNALITES.md#exécution-du-21-décembre-2026)
+détaille le nouveau test d’intégration et l’adaptation des chemins de recherche rustc à Cargo 1.100.1.
+MVP002 reste **PARTIAL**. Revue, recette manuelle Windows, autonomie du paquet et droits
+de redistribution restent ouverts.
