@@ -114,6 +114,7 @@ def registry() -> dict[str, list[str]]:
     missions = {
         "MIG-MVP-001": "MIG-MVP-001_NATIVE_BACKEND_MVP.md",
         "MIG-MVP-002": "MIG-MVP-002_MUPDF_NATIVE_BACKEND.md",
+        "MIG-MVP-003": "MIG-MVP-003_RESTAURATION_FONCTIONNALITES.md",
     }
     active_missions = 0
     for ticket_id, filename in missions.items():
