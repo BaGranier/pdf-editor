@@ -43,7 +43,11 @@ impl Source {
             if copy.input != input {
                 return Err("Conflict");
             }
-        } else if request.plan.pages.len() != self.info.rotations.len()
+        } else if request
+            .occurrences
+            .iter()
+            .any(|o| o.occurrence_id.contains('-'))
+            || request.plan.pages.len() != self.info.rotations.len()
             || request
                 .plan
                 .pages
@@ -85,6 +89,8 @@ impl Source {
 #[serde(rename_all = "camelCase")]
 struct SourceInfo {
     rotations: Vec<usize>,
+    can_delete: Vec<bool>,
+    can_duplicate: bool,
     edit_error: Option<&'static str>,
 }
 
@@ -189,6 +195,8 @@ async fn native_open(window: WebviewWindow, state: State<'_, Store>) -> Result<R
         let document = Document::open(&bytes).map_err(code)?;
         let info = SourceInfo {
             rotations: document.rotations(),
+            can_delete: document.can_delete(),
+            can_duplicate: document.can_duplicate(),
             edit_error: match document.access() {
                 Access::Organize => None,
                 Access::Protected => Some("PermissionDenied"),
@@ -286,10 +294,17 @@ impl ComposeInput {
             .plan
             .pages
             .iter()
-            .map(|p| (p.source_page_index, p.rotation))
+            .zip(&self.occurrences)
+            .map(|(p, o)| {
+                (
+                    p.source_page_index,
+                    p.rotation,
+                    o.occurrence_id.contains("-blank"),
+                )
+            })
             .collect();
         Document::open(bytes)
-            .and_then(|d| d.compose(&plan))
+            .and_then(|d| d.organize(&plan))
             .map_err(code)
     }
 
@@ -309,12 +324,27 @@ impl ComposeInput {
         {
             return Err("ProtocolError");
         }
+        let mut ids = std::collections::BTreeSet::new();
         for (page, occ) in plan.pages.iter().zip(&request.occurrences) {
+            let prefix = format!("p{}", page.source_page_index);
+            let suffix = occ
+                .occurrence_id
+                .strip_prefix(&prefix)
+                .ok_or("Unsupported")?;
+            if !ids.insert(&occ.occurrence_id)
+                || (!suffix.is_empty()
+                    && !["-copy", "-blank"].iter().any(|kind| {
+                        suffix.strip_prefix(kind).is_some_and(|s| {
+                            !s.is_empty() && s.len() <= 16 && s.bytes().all(|b| b.is_ascii_digit())
+                        })
+                    }))
+            {
+                return Err("Unsupported");
+            }
             if page.source_document_id != plan.pages[0].source_document_id
                 || occ.source_id != page.source_document_id
                 || occ.source_page_index != page.source_page_index
                 || occ.rotation_delta != page.rotation
-                || occ.occurrence_id != format!("p{}", page.source_page_index)
                 || !occ.required_capabilities.is_empty()
             {
                 return Err("Unsupported");
@@ -485,6 +515,8 @@ mod tests {
             path: "a.pdf".into(),
             info: SourceInfo {
                 rotations: vec![0; 4],
+                can_delete: vec![true; 4],
+                can_duplicate: true,
                 edit_error: None,
             },
             revision: 0,

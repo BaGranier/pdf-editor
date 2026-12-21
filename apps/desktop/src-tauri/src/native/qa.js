@@ -66,8 +66,8 @@
     step = 9;
     await click(button("Ouvrir"));
     await until(() => rendered() && one(".status-bar").textContent.includes("gref-a.pdf"));
-    if (!button("Rotation +90°").disabled || !button("Enregistrer une copie").disabled ||
-        !one(".native-feedback").textContent.includes("Lecture seule")) throw new Error();
+    if (button("Rotation +90°").disabled || !button("Supprimer").disabled ||
+        !button("Dupliquer").disabled) throw new Error();
     await report(true);
   } catch {
     await report(false);

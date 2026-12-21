@@ -2,6 +2,7 @@
 //! The caller owns publication and the source bytes are never written.
 #![forbid(unsafe_code)]
 
+mod relations;
 use mupdf::pdf::{PdfDocument, PdfObject, PdfWriteOptions};
 use std::collections::BTreeSet;
 
@@ -43,6 +44,7 @@ pub struct Document {
     root: PdfObject,
     document: PdfDocument,
     access: Access,
+    relations: relations::Relations,
 }
 
 struct Page {
@@ -76,13 +78,20 @@ impl Document {
         }
         let encrypted = has(&document.trailer()?, "Encrypt")?;
         validate_contents(&pages, encrypted, bytes.len())?;
+        let mut relations = relations::Relations::default();
         let access = if encrypted
             || has(&catalog, "Perms")?
             || has(&catalog, "AcroForm")? && has_signed_fields(&catalog)?
         {
             Access::Protected
         } else if qualifies_catalog(&catalog)? && qualifies_pages(&pages)? {
-            Access::Organize
+            match relations::inspect(&catalog, &pages) {
+                Ok(found) => {
+                    relations = found;
+                    Access::Organize
+                }
+                Err(_) => Access::ReadOnly,
+            }
         } else {
             Access::ReadOnly
         };
@@ -95,6 +104,7 @@ impl Document {
             root,
             document,
             access,
+            relations,
         })
     }
 
@@ -108,40 +118,72 @@ impl Document {
 
     /// Zero-based source index and clockwise delta, in output order.
     /// The private document is consumed even if the operation fails halfway.
-    pub fn compose(mut self, plan: &[(usize, usize)]) -> Result<Vec<u8>> {
+    pub fn can_delete(&self) -> Vec<bool> {
+        self.pages
+            .iter()
+            .map(|p| self.access == Access::Organize && !self.relations.required.contains(&p.id))
+            .collect()
+    }
+    pub fn can_duplicate(&self) -> bool {
+        self.access == Access::Organize && !self.relations.annotated
+    }
+    pub fn compose(self, plan: &[(usize, usize)]) -> Result<Vec<u8>> {
+        let mut seen = BTreeSet::new();
+        if plan.iter().any(|(i, _)| !seen.insert(*i)) {
+            return Err(Error::InvalidPlan);
+        }
+        self.organize(&plan.iter().map(|&(i, r)| (i, r, false)).collect::<Vec<_>>())
+    }
+    /// Each occurrence has its own page dictionary. Blank pages inherit the
+    /// model page's boxes and rotation but no content or annotations.
+    pub fn organize(mut self, plan: &[(usize, usize, bool)]) -> Result<Vec<u8>> {
         match self.access {
             Access::Organize => {}
             Access::Protected => return Err(Error::Protected),
             Access::ReadOnly => return Err(Error::Unsupported),
         }
-        if plan.is_empty() || plan.len() > self.pages.len() {
+        if plan.is_empty() || plan.len() > MAX_PAGES {
             return Err(Error::InvalidPlan);
         }
         let mut seen = BTreeSet::new();
-        let selection = plan
-            .iter()
-            .map(|&(index, delta)| {
-                let page = self.pages.get(index).ok_or(Error::InvalidPlan)?;
-                if !matches!(delta, 0 | 90 | 180 | 270) || !seen.insert(index) {
-                    return Err(Error::InvalidPlan);
-                }
-                Ok((page.id, (page.rotation + delta) % 360))
-            })
-            .collect::<Result<Vec<_>>>()?;
-
-        // Keep the original page dictionaries, content and resource references.
-        // Materialize the inherited fields before rebuilding the root's Kids array.
+        let mut selection = Vec::new();
         let mut kids = self.document.new_array_with_capacity(plan.len() as i32)?;
-        for (&(index, _), &(_, angle)) in plan.iter().zip(&selection) {
-            let page = &mut self.pages[index].object;
+        for &(index, delta, blank) in plan {
+            let original = self.pages.get(index).ok_or(Error::InvalidPlan)?;
+            if !matches!(delta, 0 | 90 | 180 | 270) {
+                return Err(Error::InvalidPlan);
+            }
+            let angle = (original.rotation + delta) % 360;
+            let mut page = if blank || !seen.insert(original.id) {
+                if !self.can_duplicate() {
+                    return Err(Error::Unsupported);
+                }
+                let mut copy = original.object.copy_dict()?;
+                if blank {
+                    for key in ["Contents", "Annots", "Group", "Metadata"] {
+                        copy.dict_delete(key)?;
+                    }
+                    copy.dict_put("Resources", self.document.new_dict()?)?;
+                }
+                self.document.add_object(&copy)?
+            } else {
+                original.object.try_clone()?
+            };
             for key in ["Resources", "MediaBox", "CropBox"] {
-                if let Some(value) = page.get_dict_inheritable(key)? {
+                if blank && key == "Resources" {
+                    continue;
+                }
+                if let Some(value) = original.object.get_dict_inheritable(key)? {
                     page.dict_put(key, value)?;
                 }
             }
             page.dict_put("Rotate", self.document.new_int(angle as i32)?)?;
             page.dict_put("Parent", self.root.try_clone()?)?;
-            kids.array_push(page.try_clone()?)?;
+            selection.push((page.as_indirect()?, angle));
+            kids.array_push(page)?;
+        }
+        if !self.relations.required.is_subset(&seen) {
+            return Err(Error::Unsupported);
         }
         self.root.dict_put("Kids", kids)?;
         self.root
@@ -222,15 +264,14 @@ fn signed_fields(fields: &PdfObject, depth: usize, budget: &mut usize) -> Result
 fn qualifies_catalog(catalog: &PdfObject) -> Result<bool> {
     // Unknown document features can reference a removed page or depend on
     // ordering. Allow reading; only admit copies in the qualified subset.
-    if has(catalog, "AcroForm")? {
-        return Ok(false);
-    }
+
     for pair in catalog.dict_iter()? {
         let (key, _) = pair?;
         if !matches!(
             key.as_name()?.as_slice(),
             b"Type"
                 | b"Pages"
+                | b"AcroForm"
                 | b"Metadata"
                 | b"Lang"
                 | b"Version"
@@ -253,7 +294,7 @@ fn qualifies_pages(pages: &[Page]) -> Result<bool> {
                 b"Type" | b"Parent" | b"Resources" | b"MediaBox" | b"CropBox" | b"Rotate"
                 | b"Contents" | b"UserUnit" | b"BleedBox" | b"TrimBox" | b"ArtBox" | b"Group"
                 | b"Metadata" => {}
-                b"Annots" if value.is_null()? || value.is_array()? && value.len()? == 0 => {}
+                b"Annots" if value.is_null()? || value.is_array()? => {}
                 _ => return Ok(false),
             }
         }

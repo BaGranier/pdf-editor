@@ -4,6 +4,7 @@ use std::path::Path;
 fn fixture(name: &str) -> Vec<u8> {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../..");
     for folder in [
+        "experiments/migration-native/MIG-MVP-003/fixtures",
         "experiments/migration-native/MIG-MVP-002/fixtures",
         "experiments/migration-native/MIG-003/fixtures",
         "apps/web/e2e/fixtures",
@@ -44,13 +45,7 @@ fn reject_ambiguous_plans() {
 
 #[test]
 fn read_only_is_enforced_by_core() {
-    for name in [
-        "gref-a.pdf",
-        "gref-wrong-parent.pdf",
-        "exp-a.pdf",
-        "pdf-acroform.pdf",
-        "pdf-links-layout.pdf",
-    ] {
+    for name in ["gref-wrong-parent.pdf", "exp-a.pdf", "pdf-links-layout.pdf"] {
         let doc = Document::open(&fixture(name)).unwrap();
         assert_eq!(doc.access(), Access::ReadOnly, "{name}");
         assert_eq!(doc.compose(&[(0, 90)]), Err(Error::Unsupported));
@@ -150,4 +145,43 @@ fn save_evidence(name: &str, output: &[u8]) {
             .write_all(output)
             .unwrap();
     }
+}
+
+#[test]
+fn preserves_relations_and_refuses_orphans() {
+    for name in ["gref-a.pdf", "workspace.pdf"] {
+        let bytes = fixture(name);
+        let doc = Document::open(&bytes).unwrap();
+        assert_eq!(doc.access(), Access::Organize);
+        assert!(!doc.can_duplicate());
+        assert_eq!(&doc.can_delete()[..2], &[false, false]);
+        for plan in [vec![(0, 0)], vec![(1, 0)]] {
+            assert_eq!(
+                Document::open(&bytes).unwrap().compose(&plan),
+                Err(Error::Unsupported)
+            );
+        }
+        assert_eq!(
+            Document::open(&bytes).unwrap().organize(&[
+                (0, 0, false),
+                (0, 0, false),
+                (1, 0, false)
+            ]),
+            Err(Error::Unsupported)
+        );
+        let out = doc.compose(&[(1, 90), (0, 0)]).unwrap();
+        save_evidence(name, &out);
+    }
+    let bytes = fixture("pdf-acroform.pdf");
+    Document::open(&bytes).unwrap().compose(&[(0, 90)]).unwrap();
+}
+
+#[test]
+fn independent_copies_and_blank() {
+    let out = Document::open(&fixture("geometry.pdf"))
+        .unwrap()
+        .organize(&[(1, 90, false), (1, 0, true), (1, 180, false)])
+        .unwrap();
+    assert_eq!(Document::open(&out).unwrap().rotations(), [180, 90, 270]);
+    save_evidence("copies.pdf", &out);
 }

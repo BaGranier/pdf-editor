@@ -30,6 +30,9 @@ function NativeApp() {
   const [notice, setNotice] = useState("Connexion au moteur…");
   const [dark, setDark] = useState(() => systemTheme() === "dark");
   const {pages, index, revision} = state;
+  const first = Math.min(index, state.anchor);
+  const last = Math.max(index, state.anchor);
+  const protectedPage = pages.slice(first, last + 1).some(p => !source?.canDelete[p.sourcePageIndex]);
   const modified = dirty(state);
   const editable = !!source && !source.editError;
   const locked = useRef(false);
@@ -69,10 +72,10 @@ function NativeApp() {
     } finally { locked.current = false; setBusy(false); }
   }
   function act(action: Action) {
-    if (!source || busy || locked.current || (typeof action !== "number" && !editable)) return;
+    if (!source || busy || locked.current || (typeof action === "string" && !editable)) return;
     const next = change(state, action);
     if (next === state) return;
-    if (typeof action === "number") {
+    if (typeof action !== "string") {
       patch(t => ({...t, state: next}));
       return;
     }
@@ -166,7 +169,7 @@ function NativeApp() {
         <ol className="sidebar-page-list sidebar-page-list--list">
           {source && pages.map((page, i) => <li key={page.id}>
             <button className={"sidebar-page" + (index === i ? " is-active" : "")}
-              aria-current={index === i ? "page" : undefined} aria-label={"Page " + (i + 1)} onClick={() => act(i)}>
+              aria-current={index === i ? "page" : undefined} aria-label={"Page " + (i + 1)} aria-pressed={i >= first && i <= last} onClick={e => act(e.shiftKey ? {range:i} : i)}>
               <OrganizePageThumbnail intrinsic pdfDocument={source.pdf} page={displayed(page)}/>{i + 1}
             </button>
           </li>)}
@@ -175,9 +178,11 @@ function NativeApp() {
       <div className="native-stage">
         <div className="native-controls">
           <button disabled={busy || !editable} onClick={() => act("rotate")}>Rotation +90°</button>
-          <button disabled={busy || !editable || !index} onClick={() => act("earlier")}>Déplacer avant</button>
-          <button disabled={busy || !editable || index >= pages.length - 1} onClick={() => act("later")}>Déplacer après</button>
-          <button disabled={busy || !editable || pages.length < 2} onClick={() => act("delete")}>Supprimer</button>
+          <button disabled={busy || !editable || !first} onClick={() => act("earlier")}>Déplacer avant</button>
+          <button disabled={busy || !editable || last >= pages.length - 1} onClick={() => act("later")}>Déplacer après</button>
+          <button disabled={busy || !editable || protectedPage || last - first + 1 === pages.length} onClick={() => act("delete")}>Supprimer</button>
+          <button disabled={busy || !source?.canDuplicate || pages.length >= 500} onClick={() => act("duplicate")}>Dupliquer</button>
+          <button disabled={busy || !source?.canDuplicate || pages.length >= 500} onClick={() => act("blank")}>Page vierge</button>
           <button aria-label="Réduire le zoom" disabled={zoom <= 0.5} onClick={() => setZoom(zoom - 0.25)}>−</button>
           <button title="Zoom 100 %" onClick={() => setZoom(1)}>{zoom * 100} %</button>
           <button aria-label="Agrandir le zoom" disabled={zoom >= 3} onClick={() => setZoom(zoom + 0.25)}>+</button>
@@ -190,7 +195,9 @@ function NativeApp() {
           </section>}
         <div className="native-feedback"><strong role="status">{notice || tab?.notice}</strong>
           {source?.editError && <span>Lecture seule. {message(source.editError)}</span>}
-          <span>La suppression retire la page de la vue. Son contenu reste récupérable dans la copie.</span></div>
+          {editable && !source.canDuplicate && <span>Pages liées ou annotées · duplication et ajout indisponibles.</span>}
+          {editable && protectedPage && <span>Suppression bloquée · champ ou destination de lien.</span>}
+          <span>Maj + clic pour sélectionner une plage. La suppression retire la page de la vue. Son contenu reste récupérable dans la copie.</span></div>
       </div>
     </div>
     <footer className="status-bar">

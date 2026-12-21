@@ -21,3 +21,4 @@
   .native-mvp .content-area { grid-template-columns: 8rem minmax(0, 1fr); }
   .native-mvp .document-sidebar { position: static; width: auto; transform: none; }
 }
+.native-mvp .sidebar-page[aria-pressed="true"] { outline: 2px solid var(--accent); }

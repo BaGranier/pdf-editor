@@ -1,23 +1,24 @@
-import { moveOrganizedPageByIndex, renumberOrganizedPages, rotatePage, type OrganizedPage } from "../organize/pagePlan";
+import { renumberOrganizedPages, rotatePage, type OrganizedPage } from "../organize/pagePlan";
 
-type Snapshot = { pages: OrganizedPage[]; index: number };
+type Snapshot = { pages: OrganizedPage[]; index: number; anchor: number };
 export type History = Snapshot & { past: Snapshot[]; future: Snapshot[]; saved: string; revision: number };
-export type Action = "undo" | "redo" | "rotate" | "delete" | "earlier" | "later" | "saved" | number;
+export type Action = "undo" | "redo" | "rotate" | "delete" | "earlier" | "later" | "saved" | "duplicate" | "blank" | {range: number} | number;
 
 function signature(pages: OrganizedPage[]) {
-  return pages.map(p => p.sourcePageIndex + "/" + p.rotation).join(",");
+  return pages.map(p => p.id + "/" + p.rotation).join(",");
 }
 export function initial(pages: OrganizedPage[]): History {
-  return {pages, index: 0, past: [], future: [], saved: signature(pages), revision: 0};
+  return {pages, index: 0, anchor: 0, past: [], future: [], saved: signature(pages), revision: 0};
 }
 export function dirty(state: History) {
   return signature(state.pages) !== state.saved;
 }
 export function change(state: History, action: Action): History {
   const {pages, index, past, future} = state;
-  const snapshot = {pages, index};
+  const snapshot = {pages, index, anchor: state.anchor};
   const revision = state.revision + 1;
-  if (typeof action === "number") return pages[action] ? {...state, index: action} : state;
+  if (typeof action === "number") return pages[action] ? {...state, index: action, anchor: action} : state;
+  if (typeof action === "object") return pages[action.range] ? {...state,index:action.range} : state;
   if (action === "saved") return {...state, saved: signature(pages)};
   if (action === "undo") return past.length ? {...state, ...past[past.length - 1], revision,
     past: past.slice(0, -1), future: [snapshot, ...future]} : state;
@@ -25,9 +26,26 @@ export function change(state: History, action: Action): History {
     past: [...past, snapshot], future: future.slice(1)} : state;
   if (!pages.length || (action === "delete" && pages.length === 1)) return state;
   const next = {...state, revision, past: [...past.slice(-99), snapshot], future: []};
-  if (action === "rotate") return {...next, pages: pages.map((p, i) => i === index ? {...p, rotation: rotatePage(p.rotation, 90)} : p)};
-  if (action === "delete") return {...next, index: Math.min(index, pages.length - 2),
-    pages: renumberOrganizedPages(pages.filter((_, i) => i !== index))};
-  const to = index + (action === "earlier" ? -1 : 1);
-  return pages[to] ? {...next, index: to, pages: moveOrganizedPageByIndex(pages, index, to)} : state;
+  const first = Math.min(index, state.anchor);
+  const last = Math.max(index, state.anchor);
+  if (action === "rotate") return {...next, pages: pages.map((p, i) => i >= first && i <= last ? {...p, rotation: rotatePage(p.rotation, 90)} : p)};
+  if (action === "delete") {
+    const rest = pages.filter((_,i) => i < first || i > last);
+    const selected = Math.min(first, rest.length - 1);
+    return rest.length ? {...next, index: selected, anchor: selected, pages: renumberOrganizedPages(rest)} : state;
+  }
+  const reordered = pages.slice();
+  if (action === "duplicate" || action === "blank") {
+    if (pages.length >= 500) return state;
+    const page = pages[index];
+    const kind = action === "blank" || page.id.includes("-blank") ? "blank" : "copy";
+    const id = page.sourceDocumentId + ":page:" + page.sourcePageIndex + "-" + kind + revision;
+    reordered.splice(index + 1, 0, {...page, id});
+    return {...next, index: index + 1, anchor: index + 1, pages: renumberOrganizedPages(reordered)};
+  }
+  const step = action === "earlier" ? -1 : 1;
+  if (!pages[first + step] || !pages[last + step]) return state;
+  const group = reordered.splice(first, last - first + 1);
+  reordered.splice(first + step, 0, ...group);
+  return {...next, index: index + step, anchor: state.anchor + step, pages: renumberOrganizedPages(reordered)};
 }

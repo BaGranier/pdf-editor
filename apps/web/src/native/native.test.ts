@@ -82,3 +82,13 @@ describe("workspace", () => {
     expect(displayed(moved.pages[1])).toMatchObject({sourcePageIndex:1, rotation:0, id:pages[0].id});
   });
 });
+it("moves a range atomically and distinguishes repeated occurrences", () => {
+  const range = change(initial(pages), {range:1});
+  expect(dirty(range)).toBe(false);
+  const moved = change(range,"later");
+  expect(moved.pages.map(p => p.sourcePageIndex)).toEqual([2,0,1]);
+  expect(change(moved,"undo").pages).toEqual(pages);
+  const copied = change(change(moved,"duplicate"),"blank");
+  expect(new Set(composeInput(copied.pages,3).occurrences.map(o=>o.occurrenceId)).size).toBe(5);
+  expect(change(moved,"delete").pages).toHaveLength(1);
+});

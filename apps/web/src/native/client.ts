@@ -8,7 +8,7 @@ export function message(error: unknown): string {
   const messages: Partial<Record<Failure["code"], string>> = {
     InvalidPdf: "PDF invalide ou structure non prise en charge.",
     PermissionDenied: "Document protégé ou signé, ou accès refusé.",
-    Unsupported: "Organisation indisponible pour les annotations, formulaires, liens ou autres structures hors du périmètre d’export.",
+    Unsupported: "Structure ou opération non prise en charge (actions, formulaires, liens ou annotations complexes).",
     ResourceLimit: "Limite du prototype atteinte (25 Mio, 500 pages, 10 000 objets).",
     Conflict: "Destination existante ou document indisponible. Choisissez un nouveau nom.",
     CommitUnknown: "Écriture incertaine. Vérifiez la destination avant toute reprise. Export bloqué pour cette session.",
@@ -32,7 +32,7 @@ export function composeInput(pages: OrganizedPage[], revision: number): ComposeI
     plan: { schemaVersion: 2, saveToOutputDir: false, exportOptions: null,
       pages: pages.map(({sourceDocumentId, sourcePageIndex, rotation}) => ({sourceDocumentId, sourcePageIndex, rotation})) },
     occurrences: pages.map(page => ({
-      occurrenceId: "p" + page.sourcePageIndex, sourceId: page.sourceDocumentId,
+      occurrenceId: "p" + page.id.split(":page:")[1], sourceId: page.sourceDocumentId,
       sourcePageIndex: page.sourcePageIndex, rotationDelta: page.rotation, requiredCapabilities: [],
     })),
   };
@@ -62,15 +62,15 @@ export async function open() {
   try {
     task = loadPdfDocument(new Uint8Array(await file.arrayBuffer()));
     const pdf = await task.promise;
-    const {rotations, editError} = await invoke<{
-      rotations: number[];
+    const {rotations, editError, canDelete, canDuplicate} = await invoke<{
+      rotations: number[]; canDelete: boolean[]; canDuplicate: boolean;
       editError: "Unsupported" | "PermissionDenied" | null;
     }>("native_info", {id});
-    if (pdf.numPages !== rotations.length) throw "IntegrityFailed";
+    if (pdf.numPages !== rotations.length || canDelete.length !== rotations.length) throw "IntegrityFailed";
     for (const [index, angle] of rotations.entries()) {
       if ((await pdf.getPage(index + 1)).rotate !== angle) throw "IntegrityFailed";
     }
-    return {id, task, pdf, rotations, editError, name: file.name, size: file.size};
+    return {id, task, pdf, rotations, canDelete, canDuplicate, editError, name: file.name, size: file.size};
   } catch (error) {
     await Promise.allSettled([release(id), task?.destroy()]);
     throw error;
