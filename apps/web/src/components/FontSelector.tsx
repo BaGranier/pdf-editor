@@ -1,3 +1,4 @@
+import { unsupported } from "../native/profile";
 import { useLocale } from "../viewer/locale";
 import { useEffect, useLayoutEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -44,7 +45,7 @@ export function FontSelector({ style, documentFontName, onChange, onLibraryChang
       <label>
         {localize("Police")}
         <select
-          aria-label={localize("Police du texte")}
+          {...unsupported} aria-label={localize("Police du texte")}
           value={selectedRef}
           onChange={(event) => {
             const font = all.find((candidate) => candidate.id === event.target.value);
@@ -60,7 +61,7 @@ export function FontSelector({ style, documentFontName, onChange, onLibraryChang
         </select>
       </label>
       <div className="font-selector__import-actions">
-        <button type="button" onClick={() => inputRef.current?.click()}>{localize("+ Ajouter une police…")}</button>
+        <button type="button" {...unsupported} onClick={() => inputRef.current?.click()}>{localize("+ Ajouter une police…")}</button>
         <button ref={helpButtonRef} type="button" className="font-selector__help" aria-label={localize("Comment ajouter une police personnalisée")} aria-haspopup="dialog" aria-expanded={helpOpen} aria-controls={helpOpen ? panelId : undefined} onClick={() => setHelpOpen((open) => !open)}>i</button>
       </div>
       <input

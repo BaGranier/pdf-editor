@@ -7,7 +7,8 @@ import { floatingPortalTarget, useFloatingPosition } from "../hooks/useFloatingP
 import { moveMenuFocus } from "../hooks/usePopoverDismiss";
 import { NAVIGATION_GROUPS, PAGE_TOOLS, type NavigationAction } from "../viewer/navigationGroups";
 
-export function SidebarNavigation({ rasterSource = false, activeTool, organizing, disabled, processingDisabled, imageDisabled, onSelect, onGroupChange, onSettings, settingsOpen = false }: {
+export function SidebarNavigation({ reason, rasterSource = false, activeTool, organizing, disabled, processingDisabled, imageDisabled, onSelect, onGroupChange, onSettings, settingsOpen = false }: {
+  reason?: (tool: NavigationAction) => string | undefined;
   rasterSource?: boolean; activeTool: EditingTool; organizing: boolean; disabled: boolean; processingDisabled: boolean; imageDisabled: boolean;
   onSelect: (tool: NavigationAction) => boolean | void;
   onGroupChange?: () => void;
@@ -121,6 +122,7 @@ export function SidebarNavigation({ rasterSource = false, activeTool, organizing
       {group.tools.map((entry) => {
         const tool = entry.id === "organize" && organizing ? PAGE_TOOLS.read : entry;
         const active = tool.id === "organize" ? organizing : !organizing && activeTool === tool.id;
+        const restriction = reason?.(tool.id);
         const unavailable = tool.id === "organize" || tool.id === "thumbnails" || tool.id === "comments_list" || tool.id === "images_pdf"
           ? false
           : tool.id === "ocr" || tool.id === "convert"
@@ -129,8 +131,8 @@ export function SidebarNavigation({ rasterSource = false, activeTool, organizing
               ? imageDisabled
               : disabled || (rasterSource && (tool.id === "redaction" || tool.id === "edit_text"));
         return <button key={tool.id} type="button" aria-label={t(tool.label)} aria-pressed={active}
-          aria-description={"description" in tool ? t(tool.description) : undefined}
-          disabled={unavailable} onClick={() => { const changed = onSelect(tool.id); close(changed !== false); }}>
+          title={restriction} aria-description={restriction ?? ("description" in tool ? t(tool.description) : undefined)}
+          disabled={unavailable || Boolean(restriction)} onClick={() => { const changed = onSelect(tool.id); close(changed !== false); }}>
           <ToolbarIcon name={tool.icon} /><span>{t(tool.label)}</span>
           {active ? <ToolbarIcon name="check" className="navigation-popover__active-marker" /> : null}
           {"description" in tool ? <small>{t(tool.description)}</small> : null}

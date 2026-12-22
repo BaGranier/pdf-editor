@@ -1,3 +1,4 @@
+import { unsupported } from "../native/profile";
 import { useLocale } from "../viewer/locale";
 import { useLayoutEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -87,7 +88,7 @@ export function FormLockToolbar({
             {pdfLocked ? (
               <button type="button" onClick={() => { onUnlockPdf(); setIsOpen(false); }}>{localize("Déverrouiller le PDF")}</button>
             ) : (
-              <button type="button" onClick={() => { onRequestPdfLock(); setIsOpen(false); }}>{localize("Verrouiller le PDF pour l'export")}</button>
+              <button type="button" {...unsupported} onClick={() => { onRequestPdfLock(); setIsOpen(false); }}>{localize("Verrouiller le PDF pour l'export")}</button>
             )}
           </div>
         </div>,

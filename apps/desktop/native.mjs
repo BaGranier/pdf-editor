@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { lstatSync, readdirSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,6 +17,21 @@ function run(command, args, folder, options = {}) {
   return result.stdout;
 }
 
+const base = fileURLToPath(new URL("./build/", import.meta.url));
+const executable = process.platform === "win32" ? "pdf-studio-local.exe" : "pdf-studio-local";
+if (process.argv.includes("--start")) {
+  const builds = (lstatSync(base, { throwIfNoEntry: false })?.isDirectory() ? readdirSync(base, { withFileTypes: true }) : [])
+    .filter(entry => entry.isDirectory() && /^native-mvp-[a-zA-Z0-9]{6}$/.test(entry.name))
+    .map(entry => join(base, entry.name, executable))
+    .map(path => ({ path, stat: lstatSync(path, { throwIfNoEntry: false }) }))
+    .filter(item => item.stat?.isFile())
+    .sort((a, b) => b.stat.mtimeMs - a.stat.mtimeMs);
+  if (!builds.length) throw new Error("Exécutez npm run native:build avant le premier démarrage.");
+  console.log("Démarrage", builds[0].path);
+  run(builds[0].path, [], "./", { env: process.env });
+  process.exit(0);
+}
+
 run(process.execPath, [process.env.npm_execpath, "run", "build", "--", "--outDir", "build/native"], "../web/");
 const log = run("cargo", ["build", "--locked", "--features", qa ? "native-qa" : "native-mvp",
   "--bin", "pdf-studio-local", "--message-format=json-render-diagnostics"], "./src-tauri/",
@@ -29,10 +44,10 @@ const artifact = messages.find(item => item.executable && item.target.name === "
 if (!artifact) throw new Error("Binaire natif absent.");
 checkArchives(messages);
 
-const base = fileURLToPath(new URL("./build/", import.meta.url));
+
 mkdirSync(base, { recursive: true });
 const folder = mkdtempSync(join(base, qa ? "native-qa-" : "native-mvp-"));
-const binary = join(folder, process.platform === "win32" ? "pdf-studio-local.exe" : "pdf-studio-local");
+const binary = join(folder, executable);
 copyFileSync(artifact.executable, binary);
 for (const name of ["LICENSE", "docs/architecture/NOTICE.md", "docs/architecture/THIRD_PARTY_NOTICES.md",
   "experiments/migration-native/MIG-MVP-002/PROFIL_MUPDF.md",

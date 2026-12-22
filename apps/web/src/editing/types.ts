@@ -153,6 +153,7 @@ export type TextMarkupEdit = BasePdfEdit & {
 
 /** A native PDF annotation imported from the source or created locally. */
 export type PdfCommentEdit = BasePdfEdit & {
+  nativeNote?: { id: number; original: string };
   type: "comment";
   commentType: PdfCommentType;
   rects?: PdfRect[];
@@ -235,6 +236,7 @@ export type PdfLinkEdit = BasePdfEdit & {
 export type PdfEdit = PdfLinkEdit | ImageBackgroundEdit | StampEdit | RedactionEdit | AddTextEdit | NativeTextEdit | SignatureEdit | ImageEdit | ShapeEdit | FreehandEdit | TextMarkupEdit | PdfCommentEdit | PdfFormStateEdit;
 
 export type SignatureImage = {
+  strokes?: [number, number][][];
   id: string;
   mimeType: "image/png" | "image/jpeg";
   dataUrl: string;

@@ -1,3 +1,4 @@
+import { native, unavailable } from "../native/profile";
 import { useLocale } from "../viewer/locale";
 import { invoke } from "@tauri-apps/api/core";
 import type { PDFDocumentProxy, PageViewport } from "pdfjs-dist";
@@ -47,14 +48,16 @@ export function PdfLinks({ pdf, pageNumber, viewport, edits, tool, disabled, onF
   return <div className={`pdf-links${editing ? " pdf-links--editing" : ""}`}>
     {links.filter((link) => editing || link.destination).map((link) => {
       const { destination, id, rect, areas = [rect], sourceXref, label } = link;
+      const externalDisabled = native && destination?.kind === "uri";
       const editable = edits.some((edit) => edit.id === id) || sourceXref !== undefined;
       const description = label?.trim()
         ? `${label.trim()}${destination?.kind === "uri" ? " (lien externe)" : ""}`
         : linkLabel(destination);
       return areas.map((area, index) => <button key={`${id}-${index}`} tabIndex={index === 0 ? undefined : -1} type="button" role={editing ? undefined : "link"} className="pdf-link"
         aria-label={editing ? editable ? localize("Modifier le lien : {0}", description) : localize("Édition indisponible : {0}", description) : description}
-        aria-disabled={editing && !editable || undefined}
-        title={editing && !editable ? localize("Ce type de lien PDF ne peut pas être modifié.") : description}
+        disabled={externalDisabled} aria-description={externalDisabled ? unavailable : undefined}
+        aria-disabled={externalDisabled || (editing && !editable) || undefined}
+        title={externalDisabled ? unavailable : editing && !editable ? localize("Ce type de lien PDF ne peut pas être modifié.") : description}
         style={pdfRectToViewportStyle(viewport, area)}
         onClick={(event) => {
           event.stopPropagation();
@@ -88,7 +91,7 @@ function OutlineEntry({ item, onActivate }: {
           <path d={expanded ? "m5 7 5 5 5-5" : "m7 5 5 5-5 5"} />
         </svg>
       </button> : null}
-      {clickable ? <button type="button" onClick={() => onActivate(item)}
+      {clickable ? <button type="button" disabled={native && Boolean(href)} title={native && href ? unavailable : undefined} onClick={() => onActivate(item)}
         aria-label={href ? localize("{0} (lien externe)", title) : undefined}>{title}</button> : <span>{title}</span>}
     </div>
     {item.items.length ? <ul id={childrenId} hidden={!expanded}>

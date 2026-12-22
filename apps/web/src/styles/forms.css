@@ -77,3 +77,10 @@
 .pdf-form-lock-popover small { color: var(--text-secondary); font-size: .72rem; }
 .pdf-form-lock-popover__persistent { margin-top: .55rem; padding-top: .55rem; border-top: 1px solid var(--border); }
 .pdf-form-lock-popover__persistent button { font-size: .75rem; }
+
+/* Keep unqualified widget appearances on the canvas of a mixed page. */
+.pdf-page[data-native][data-annotation-mode="enable"] .pdf-form-field[data-form-rendering="interactive"],
+.pdf-page[data-native] .native-text-editor textarea {
+  background-color: white;
+  opacity: 1;
+}

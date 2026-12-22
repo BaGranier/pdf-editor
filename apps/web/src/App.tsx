@@ -1,3 +1,7 @@
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { native, toolReason, unavailable, unsupported } from "./native/profile";
+import { open as openNative, release, message as nativeMessage } from "./native/client";
+import { fields, spans, opened, publish } from "./native/adapter";
 import { OrganizePageThumbnail, clearCanvas } from "./components/OrganizePageThumbnail";
 import { LocaleContext, localizePdfError, translator, useLocale, type Locale } from "./viewer/locale";
 import { ExportQualitySelect } from "./components/ExportQualitySelect";
@@ -251,7 +255,7 @@ function CommentInspector({ edit, onUpdate, onDelete }: { edit: PdfCommentEdit; 
   const [author, setAuthor] = useState(edit.author ?? "");
   const [content, setContent] = useState(edit.content);
   useEffect(() => { setAuthor(edit.author ?? ""); setContent(edit.content); }, [edit]);
-  const editable = edit.source === "local";
+  const editable = edit.source === "local" || Boolean(edit.nativeNote);
   const commit = () => {
     const nextAuthor = author.trim() || undefined;
     const nextContent = content.trim();
@@ -260,11 +264,11 @@ function CommentInspector({ edit, onUpdate, onDelete }: { edit: PdfCommentEdit; 
   };
   return <section className="shape-edit-toolbar comment-inspector" aria-label={t("Propriétés du commentaire")}>
     <strong>{t("Commentaire")}</strong>
-    <label>{t("Rédacteur")}<input aria-label={t("Rédacteur")} value={author} readOnly={!editable} onChange={(event) => setAuthor(event.target.value)} onBlur={commit} placeholder={t("Non renseigné")} /></label>
+    <label>{t("Rédacteur")}<input aria-label={t("Rédacteur")} value={author} readOnly={!editable || Boolean(edit.nativeNote)} onChange={(event) => setAuthor(event.target.value)} onBlur={commit} placeholder={t("Non renseigné")} /></label>
     <label>{t("Message")}<textarea aria-label={t("Message")} value={content} readOnly={!editable} onChange={(event) => setContent(event.target.value)} onBlur={commit} rows={4} /></label>
     <label>{t("Type de message")}<output aria-label={t("Type de message")}>{t(getCommentTypeLabel(edit.commentType))}</output></label>
     <label>{t("Source")}<output aria-label={t("Source")}>{edit.source === "pdf" ? t("PDF source") : t("Créé dans PDF Studio Local")}</output></label>
-    {editable ? <button type="button" onClick={onDelete}>{t("Supprimer le commentaire")}</button> : null}
+    {editable && !edit.nativeNote ? <button type="button" onClick={onDelete}>{t("Supprimer le commentaire")}</button> : null}
   </section>;
 }
 
@@ -372,6 +376,7 @@ type PdfPageCanvasProps = {
   signatureImages: Record<string, SignatureImage>;
   selectedEditId: string | null;
   activeTool: EditingTool;
+  controls?: import("./native/edits").Controls | null;
   nativeTextRuntimeActive: boolean;
   formRuntimeActive: boolean;
   formOrganizationUnsupported: boolean;
@@ -417,6 +422,7 @@ type PdfPageCanvasProps = {
 };
 
 function PdfPageCanvas({
+  controls,
   backendUrl,
   sourceFile,
   sourceImageName,
@@ -502,10 +508,10 @@ function PdfPageCanvas({
   // the canvas. They are rendered exactly once by PdfFormLayer instead.
   const formLayerActive = formRuntimeActive && formFields.length > 0;
   const requestedAnnotationMode = getDisplayAnnotationMode(
-    formLayerActive,
+    formLayerActive && !(native && formError),
     PDFJS_DISPLAY_ANNOTATION_MODES,
   );
-  const isFormCanvasReady = formLayerActive && canvasAnnotationMode === PDFJS_DISPLAY_ANNOTATION_MODES.ENABLE_FORMS;
+  const isFormCanvasReady = formLayerActive && canvasAnnotationMode === requestedAnnotationMode;
 
   // Every continuous-mode page keeps a lightweight shell with its exact PDF
   // dimensions. This preserves scroll geometry while canvases and overlays are
@@ -534,7 +540,7 @@ function PdfPageCanvas({
   }, [nativeTextPreviewUrl]);
 
   useEffect(() => {
-    if (!nativeTextRuntimeActive) {
+    if (native || !nativeTextRuntimeActive) {
       setNativeTextPreviewUrl(null);
       setNativeTextBackgroundReady(false);
       return;
@@ -558,6 +564,7 @@ function PdfPageCanvas({
   }, [backendUrl, nativeTextMaskKey, nativeTextRuntimeActive, rotation, sourceFile, sourcePageNumber]);
 
   const prepareNativeTextBackground = useCallback(async (span: NativeTextSpan) => {
+    if (native) return true;
     try {
       await renderNativeTextBackground(backendUrl, sourceFile, sourcePageNumber, [{
         id: `native-preview-${span.sourceFingerprint}`,
@@ -582,7 +589,7 @@ function PdfPageCanvas({
   }, [backendUrl, rotation, sourceFile, sourcePageNumber]);
 
   useEffect(() => {
-    if (!nativeTextRuntimeActive) {
+    if (native || !nativeTextRuntimeActive) {
       setNativeTextFontValidation({});
       return;
     }
@@ -624,7 +631,7 @@ function PdfPageCanvas({
     // whose cleanup already ran, including React's Strict Mode effect replay.
     queueMicrotask(() => {
       if (controller.signal.aborted) return;
-      void loadNativeTextPage(backendUrl, sourceFile, sourcePageNumber, controller.signal)
+      void (native ? Promise.resolve(spans(controls, sourcePageNumber)) : loadNativeTextPage(backendUrl, sourceFile, sourcePageNumber, controller.signal))
         .then((spans) => {
           if (controller.signal.aborted) return;
           setNativeTextSpans(spans);
@@ -657,6 +664,14 @@ function PdfPageCanvas({
       .then(async (page) => {
         const annotations = await page.getAnnotations({ intent: "display" });
         if (!annotations.some((annotation) => annotation.subtype === "Widget")) return [];
+        if (native) {
+          const qualified = fields(controls, sourcePageNumber - 1);
+          // ENABLE_FORMS hides all editable widgets. Keep the original canvas
+          // when any appearance on this page would have no owner.
+          if (!cancelled) setFormError(qualified.length !== annotations.filter(a => a.subtype === "Widget").length
+            ? "Certains champs restent en lecture seule (apparence ou relations complexes)." : null);
+          return qualified;
+        }
         return loadPdfFormPage(backendUrl, sourceFile, sourcePageNumber, controller.signal);
       })
       .then((fields) => { if (!cancelled) setFormFields(fields ?? []); })
@@ -841,6 +856,7 @@ function PdfPageCanvas({
         pageRef.current = node;
         registerPageRef(displayPageNumber, node);
       }}
+      data-native={native || undefined}
       className={isIncomingPage ? "pdf-page pdf-page--incoming" : "pdf-page"}
       data-page-buffer={isIncomingPage ? "back" : "front"}
       data-page-number={displayPageNumber}
@@ -853,7 +869,7 @@ function PdfPageCanvas({
       aria-hidden={isIncomingPage || undefined}
       inert={isIncomingPage}
     >
-      <div className="page-number">Page {displayPageNumber}</div>
+      <div className="page-number">Page {displayPageNumber}{native && formRuntimeActive && formError && <span role="status"> · {formError}</span>}</div>
       <div
         ref={surfaceRef}
         className="page-surface"
@@ -958,7 +974,7 @@ function PdfPageCanvas({
             onUpdateEdit={(edit) => onUpdateEdit(edit)}
             onPreviewChange={setNativeTextPreviewDraft}
             onPrepareBackground={prepareNativeTextBackground}
-            isBackgroundReady={nativeTextBackgroundReady}
+            isBackgroundReady={native || nativeTextBackgroundReady}
             fontValidationByEditId={nativeTextFontValidation}
           />
         ) : null}
@@ -986,7 +1002,7 @@ function PdfPageCanvas({
           />}
           </>
         ) : null}
-        {shouldRender && formError && formRuntimeActive ? <p className="native-text-layer__error" role="status">{localize(formError)}</p> : null}
+        {!native && shouldRender && formError && formRuntimeActive ? <p className="native-text-layer__error" role="status">{localize(formError)}</p> : null}
         {shouldRender && nativeTextError && nativeTextRuntimeActive ? <p className="native-text-layer__error" role="status">{localize(nativeTextError)}</p> : null}
         {shouldRender && nativeTextRuntimeActive && !nativeTextIndexed && !nativeTextError ? <p className="native-text-layer__error" role="status">{localize("Analyse du texte de cette page…")}</p> : null}
         {shouldRender && nativeTextRuntimeActive &&
@@ -1806,7 +1822,7 @@ function PdfViewer({
           const isActiveDocumentSource = page.sourceDocumentId === document.id;
           const nativeTextRuntimeActive =
             isActiveDocumentSource &&
-            activeTool === "edit_text" &&
+            (activeTool === "edit_text" || (native && editsBySourcePage.get(page.sourcePageIndex + 1)?.some(e => e.type === "native_text") === true)) &&
             viewerMode !== "presentation" &&
             (multipage || page.displayPageNumber === activePageNumber);
           const formRuntimeActive =
@@ -1832,9 +1848,10 @@ function PdfViewer({
               signatureImages={signatureImages}
               selectedEditId={viewerMode === "presentation" ? null : selectedEditId}
               activeTool={viewerMode === "presentation" ? "select" : isActiveDocumentSource ? activeTool : "select"}
+              controls={document.nativeSource?.controls[page.sourcePageIndex]}
               nativeTextRuntimeActive={nativeTextRuntimeActive}
               formRuntimeActive={formRuntimeActive}
-              formOrganizationUnsupported={isPlanModified(pagePlan, document.pageCount)}
+              formOrganizationUnsupported={!native && isPlanModified(pagePlan, document.pageCount)}
               formUiLocked={formUiLocked}
               pdfFormLocked={pdfFormLocked}
               freehandStyle={freehandStyle}
@@ -2031,6 +2048,7 @@ type OrganizePagesProps = {
   exportFeedback: ExportFeedback | null;
   onToggleSelection: (pageId: string) => void;
   onMovePageByIndex: (fromIndex: number, toIndex: number) => void;
+  onRangeChange: (pages: OrganizedPage[]) => void;
   onDeletePage: (pageId: string) => void;
   onDuplicatePage: (pageId: string) => void;
   onRotatePage: (pageId: string) => void;
@@ -2099,6 +2117,7 @@ function OrganizePages({
   exportFeedback,
   onToggleSelection,
   onMovePageByIndex,
+  onRangeChange,
   onDeletePage,
   onDuplicatePage,
   onRotatePage,
@@ -2111,8 +2130,27 @@ function OrganizePages({
   onRemoveMissingSourcePages,
 }: OrganizePagesProps) {
   const { t: localize } = useLocale();
+  const source = document.nativeSource;
+  const moveRestricted = Boolean(source && !source.canReorder);
+  const moveReason = "Déplacement indisponible. Des actions ou libellés dépendent de l’ordre des pages.";
   const hasPendingChanges = isPlanModified(plan, document.pageCount);
   const canReset = hasPendingChanges || selectedPageId !== null;
+  const [rangeEnd, setRangeEnd] = useState<string | null>(null);
+  const anchor = plan.pages.findIndex(p => p.id === selectedPageId);
+  const end = source && rangeEnd ? plan.pages.findIndex(p => p.id === rangeEnd) : -1;
+  const first = Math.min(anchor, end), last = Math.max(anchor, end);
+  const range = first >= 0 && first !== last ? plan.pages.slice(first, last + 1) : [];
+  const inRange = (index: number) => range.length > 0 && index >= first && index <= last;
+  const rangeLocked = range.length === plan.pages.length || range.some(p => !source?.canDelete[p.sourcePageIndex]);
+  const move = (from: number, to: number) => {
+    if (!inRange(from)) return onMovePageByIndex(from, to);
+    if (inRange(to) && Math.abs(to - from) > 1) return;
+    const rest = plan.pages.slice();
+    rest.splice(first, range.length);
+    const target = Math.max(0, Math.min(rest.length, first + to - from));
+    rest.splice(target, 0, ...range);
+    onRangeChange(rest);
+  };
   const [draggedPageId, setDraggedPageId] = useState<string | null>(null);
   const [dropPageId, setDropPageId] = useState<string | null>(null);
   const [isAddPagesOpen, setIsAddPagesOpen] = useState(false);
@@ -2153,12 +2191,13 @@ function OrganizePages({
 
   const handleDrop = (event: DragEvent<HTMLElement>, targetPageId: string) => {
     event.preventDefault();
+    if (moveRestricted) return;
     const sourcePageId = event.dataTransfer.getData("text/plain") || draggedPageId;
     const sourceIndex = plan.pages.findIndex((page) => page.id === sourcePageId);
     const targetIndex = plan.pages.findIndex((page) => page.id === targetPageId);
 
     if (sourceIndex >= 0 && targetIndex >= 0) {
-      onMovePageByIndex(sourceIndex, targetIndex);
+      move(sourceIndex, targetIndex);
     }
 
     setDraggedPageId(null);
@@ -2179,7 +2218,7 @@ function OrganizePages({
             <span>{localize("Nom final")}</span>
             <input
               type="text"
-              value={outputName}
+              {...unsupported} value={outputName}
               onChange={(event) => onOutputNameChange(event.target.value)}
               aria-label={localize("Nom du PDF exporté")}
               placeholder="document-modifie.pdf"
@@ -2191,10 +2230,10 @@ function OrganizePages({
           <span className={hasPendingChanges ? "organize-changes is-pending" : "organize-changes"}>
             {hasPendingChanges ? localize("Modifié") : localize("Ordre d'origine")}
           </span>
-          {!document.sessionOnly ? <label className="organize-export-output-option">
+          {native || !document.sessionOnly ? <label className="organize-export-output-option">
             <input
               type="checkbox"
-              checked={saveToOutputDir}
+              {...unsupported} checked={saveToOutputDir}
               onChange={(event) => onSaveToOutputDirChange(event.target.checked)}
             />
             {localize("Copier dans data/output")}
@@ -2256,7 +2295,7 @@ function OrganizePages({
           <>
           <button
             type="button"
-            onClick={() => setIsAddPagesOpen((isOpen) => !isOpen)}
+            {...unsupported} onClick={() => setIsAddPagesOpen((isOpen) => !isOpen)}
             aria-expanded={isAddPagesOpen}
           >
             {localize("Ajouter depuis un PDF ouvert")}
@@ -2379,7 +2418,9 @@ function OrganizePages({
       {plan.pages.length > 0 ? (
         <div className="organize-grid" aria-label={localize("Grille des pages organisées")}>
           {plan.pages.map((page, index) => {
-            const selected = page.id === selectedPageId;
+            const grouped = inRange(index);
+            const selected = grouped || page.id === selectedPageId;
+            const deleteLocked = source && (grouped ? rangeLocked : !source.canDelete[page.sourcePageIndex] || plan.pages.length === 1);
             const pageLabel = `Page ${page.displayPageNumber}`;
             const sourceDocument = documents.find((openDocument) => openDocument.id === page.sourceDocumentId);
 
@@ -2390,7 +2431,7 @@ function OrganizePages({
                 data-source-document-id={page.sourceDocumentId}
                 data-source-page-index={page.sourcePageIndex}
                 data-rotation={page.rotation}
-                draggable
+                draggable={!moveRestricted}
                 className={[
                   "organize-page",
                   selected ? "is-selected" : "",
@@ -2415,7 +2456,7 @@ function OrganizePages({
                 onDrop={(event) => handleDrop(event, page.id)}
               >
                 {sourceDocument ? (
-                  <OrganizePageThumbnail pdfDocument={sourceDocument.pdfDocument} page={page} />
+                  <OrganizePageThumbnail intrinsic={native} pdfDocument={sourceDocument.pdfDocument} page={page} />
                 ) : (
                   <div className="organize-thumbnail organize-thumbnail--missing">
                     {localize("Source indisponible")}
@@ -2424,7 +2465,10 @@ function OrganizePages({
                 <button
                   type="button"
                   className="organize-page__icon-button organize-page__select"
-                  onClick={() => onToggleSelection(page.id)}
+                  onClick={(event) => {
+                    if (source && event.shiftKey && anchor >= 0) setRangeEnd(page.id);
+                    else { setRangeEnd(null); onToggleSelection(page.id); }
+                  }}
                   aria-label={localize("Sélectionner la page {0}", page.displayPageNumber)}
                   aria-pressed={selected}
                   title={selected ? localize("Désélectionner la page") : localize("Sélectionner la page")}
@@ -2434,7 +2478,9 @@ function OrganizePages({
                 <button
                   type="button"
                   className="organize-page__icon-button organize-page__rotate"
-                  onClick={() => onRotatePage(page.id)}
+                  onClick={() => grouped
+                    ? onRangeChange(plan.pages.map((p, i) => inRange(i) ? { ...p, rotation: rotatePage(p.rotation, 90) } : p))
+                    : onRotatePage(page.id)}
                   aria-label={localize("Tourner la page {0} vers la droite", page.displayPageNumber)}
                   title={localize("Tourner de 90° vers la droite")}
                 >
@@ -2443,20 +2489,20 @@ function OrganizePages({
                 <button
                   type="button"
                   className="organize-page__icon-button organize-page__move organize-page__move--left"
-                  onClick={() => onMovePageByIndex(index, index - 1)}
-                  disabled={index === 0}
+                  onClick={() => move(index, index - 1)}
+                  disabled={moveRestricted || (grouped ? first : index) === 0}
                   aria-label={localize("Déplacer la page {0} vers la gauche", page.displayPageNumber)}
-                  title={localize("Déplacer d'un cran vers la gauche")}
+                  title={moveRestricted ? moveReason : localize("Déplacer d'un cran vers la gauche")}
                 >
                   <OrganizeIcon name="left" />
                 </button>
                 <button
                   type="button"
                   className="organize-page__icon-button organize-page__move organize-page__move--right"
-                  onClick={() => onMovePageByIndex(index, index + 1)}
-                  disabled={index === plan.pages.length - 1}
+                  onClick={() => move(index, index + 1)}
+                  disabled={moveRestricted || (grouped ? last : index) === plan.pages.length - 1}
                   aria-label={localize("Déplacer la page {0} vers la droite", page.displayPageNumber)}
-                  title={localize("Déplacer d'un cran vers la droite")}
+                  title={moveRestricted ? moveReason : localize("Déplacer d'un cran vers la droite")}
                 >
                   <OrganizeIcon name="right" />
                 </button>
@@ -2466,16 +2512,21 @@ function OrganizePages({
                     className="organize-page__icon-button"
                     onClick={() => onDuplicatePage(page.id)}
                     aria-label={localize("Dupliquer la page {0}", page.displayPageNumber)}
-                    title={localize("Dupliquer la page")}
+                    disabled={source && (!source.canDuplicate || plan.pages.length >= 3000)} title={source && plan.pages.length >= 3000 ? "Limite de 3 000 pages atteinte." : source && !source.canDuplicate ? "Duplication indisponible. Références ou annotations partagées." : localize("Dupliquer la page")}
                   >
                     <OrganizeIcon name="duplicate" />
                   </button>
                   <button
                     type="button"
                     className="organize-page__icon-button organize-page__delete"
-                    onClick={() => onDeletePage(page.id)}
+                    onClick={() => {
+                      if (!grouped) return onDeletePage(page.id);
+                      onRangeChange(plan.pages.filter((_, i) => !inRange(i)));
+                      setRangeEnd(null);
+                      if (selectedPageId) onToggleSelection(selectedPageId);
+                    }}
                     aria-label={localize("Supprimer la page {0}", page.displayPageNumber)}
-                    title={localize("Retirer du plan d'organisation")}
+                    disabled={deleteLocked} title={deleteLocked ? "Gardez au moins une page et préservez les destinations, champs et relations." : localize("Retirer du plan d'organisation")}
                   >
                     <OrganizeIcon name="trash" />
                   </button>
@@ -2544,6 +2595,7 @@ function SidebarPageList({
               onClick={() => onSelectPage(page.displayPageNumber)}
             >
               <OrganizePageThumbnail
+                intrinsic={native}
                 pdfDocument={sourceDocument.pdfDocument}
                 page={page}
               />
@@ -2867,7 +2919,10 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
   const [closeAfterSaveDocumentId, setCloseAfterSaveDocumentId] = useState<
     string | null
   >(null);
-  const [organizationPlans, setOrganizationPlans] = useState<Record<string, OrganizePagePlan>>({});
+  const [storedPlans, setOrganizationPlans] = useState<Record<string, OrganizePagePlan>>({});
+  const organizationPlans = useMemo(() => native
+    ? Object.fromEntries(Object.entries(pdfEditsByDocument).flatMap(([id, state]) => state.plan ? [[id, state.plan] as const] : []))
+    : storedPlans, [storedPlans, pdfEditsByDocument]);
   const [selectedPageIdsByDocument, setSelectedPageIdsByDocument] = useState<Record<string, string | null>>({});
   const leaveOrganization = useCallback(() => {
     if (workspaceMode !== "organize") return;
@@ -2969,6 +3024,10 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
   const isActiveFormUiLocked = activeDocument
     ? Boolean(formUiLockedByDocument[activeDocument.id])
     : false;
+  const restriction = (tool: NavigationAction) => native
+    ? toolReason(tool, activeDocument?.nativeSource, activeOrganizationPlan?.pages[activePageNumber - 1]?.sourcePageIndex)
+    : undefined;
+  const readOnly = native && Boolean(activeDocument?.nativeSource?.editError);
   const isActiveDocumentDirty = activeDocumentEditingState?.isDirty ?? false;
   const dirtyDocumentIds = useMemo(
     () =>
@@ -2980,6 +3039,20 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
       ),
     [pdfEditsByDocument],
   );
+
+  const nativeState = useRef({ dirty: 0, busy: false });
+  nativeState.current = { dirty: dirtyDocumentIds.size, busy: isExporting };
+  useEffect(() => {
+    if (!native) return;
+    const listener = getCurrentWindow().onCloseRequested(event => {
+      const { dirty, busy } = nativeState.current;
+      if (busy || (dirty && !confirm(`Fermer sans exporter les modifications de ${dirty} document(s) ?`))) event.preventDefault();
+    });
+    return () => { void listener.then(stop => stop()); };
+  }, []);
+  useEffect(() => {
+    if (native) { setActiveEditingTool("select"); setSelectedEditId(null); setTextMarkupSelection(null); }
+  }, [activeDocumentId]);
 
   useEffect(() => {
     const referencedFonts = Object.values(pdfEditsByDocument).flatMap((state) =>
@@ -3260,7 +3333,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
 
     async function restoreDocuments() {
       try {
-        const storedIds = storedPreferences?.documentOrder ?? [];
+        const storedIds = native ? [] : storedPreferences?.documentOrder ?? [];
 
         if (storedIds.length === 0) {
           if (!isCancelled) {
@@ -3677,6 +3750,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
         text: "",
         style: {
           ...DEFAULT_TEXT_STYLE,
+          ...(native ? {fontFamily: "Courier", fontRef: "pdf-standard:courier:400:normal"} : {}),
           fontSize: Math.min(144, Math.max(6, Math.round((rect.y1 - rect.y0) * 0.48))),
         },
         autoSize: true,
@@ -3760,6 +3834,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
       const page = await activeDocument.pdfDocument.getPage(sourceIndex + 1);
       if (generation !== watermarkGeneration.current) return;
       const [x0, y0, x1, y1] = page.view;
+      if (native && /[^ -~]/.test(draft.text)) throw new Error("Utilisez une seule ligne de caractères ASCII pour ce filigrane.");
       edits.push(createWatermark(sourceIndex + 1, { x0, y0, x1, y1 }, draft, groupId));
     }
     if (generation === watermarkGeneration.current) setWatermarkPreview({ documentId: activeDocument.id, edits });
@@ -4364,6 +4439,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
         return fallbackDocument?.id ?? null;
       });
       setStatus(nextDocuments.length > 0 ? "" : "Sélectionnez un PDF local.");
+      if (closingDocument.nativeSource) void release(closingDocument.id).catch(error => setStatus(nativeMessage(error)));
       releasePdfDocument(closingDocument);
       if (closingDocument.source.type === "web" && !closingDocument.sessionOnly) {
         void removeStoredDocument(documentId).then((removed) => {
@@ -4522,6 +4598,19 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
 
       const currentPlan = organizationPlans[activeDocument.id] ?? createInitialPagePlan(activeDocument.id, activeDocument.fileName, activeDocument.pageCount);
       const nextPlan = updatePlan(currentPlan);
+      if (native) {
+        const source = activeDocument.nativeSource;
+        if (!marksDocumentDirty || !source || source.editError || !nextPlan.pages.length ||
+          nextPlan.pages.length > 3000 ||
+          (!source.canReorder && nextPlan.pages.some((p, index) => p.sourcePageIndex !== index)) ||
+          (!source.canDuplicate && nextPlan.pages.some(p => p.id.includes("-copy"))) ||
+          currentPlan.pages.some(p => !source.canDelete[p.sourcePageIndex] && !nextPlan.pages.some(n => n.id === p.id)) ||
+          nextPlan.pages.some(p => p.sourceDocumentId !== source.id) ||
+          JSON.stringify(currentPlan.pages) === JSON.stringify(nextPlan.pages)) return;
+        dispatchPdfEdits({ type: "organize", documentId: source.id, plan: nextPlan });
+        setExportFeedback(null);
+        return;
+      }
       const sourceIds = new Set([activeDocument.id, ...nextPlan.pages.map((page) => page.sourceDocumentId)]);
       if (!activeDocument.sessionOnly && documentsRef.current.some((doc) => doc.sessionOnly && sourceIds.has(doc.id))) {
         setExportFeedback({ kind: "warning", message: "Les pages protégées peuvent être ajoutées à un plan ouvert en session temporaire." });
@@ -4602,7 +4691,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
         const pageToDuplicate = pages[currentIndex];
         pages.splice(currentIndex + 1, 0, {
           ...pageToDuplicate,
-          id: `${pageToDuplicate.id}:copy:${Date.now()}-${nextOrganizedPageId.current}`,
+          id: native ? `${activeDocument!.id}:page:${pageToDuplicate.sourcePageIndex}-copy${nextOrganizedPageId.current}` : `${pageToDuplicate.id}:copy:${Date.now()}-${nextOrganizedPageId.current}`,
         });
         nextOrganizedPageId.current += 1;
         return { ...plan, pages: renumberOrganizedPages(pages) };
@@ -4629,6 +4718,11 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
     }
 
     setExportFeedback(null);
+    if (native) {
+      updateActiveOrganizationPlan(() => createInitialPagePlan(activeDocument.id, activeDocument.fileName, activeDocument.pageCount));
+      setSelectedPageIdsByDocument(current => ({ ...current, [activeDocument.id]: null }));
+      return;
+    }
     const currentPlan = organizationPlans[activeDocument.id];
     if (
       currentPlan &&
@@ -4802,6 +4896,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
     pendingFocusTargetRef.current = "file-input";
     unrestoredDocumentIds.current = [];
     setDocuments((currentDocuments) => {
+      if (native) currentDocuments.forEach(doc => void release(doc.id).catch(error => setStatus(nativeMessage(error))));
       currentDocuments.forEach(releasePdfDocument);
       return [];
     });
@@ -4897,19 +4992,40 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
     }
     setExportFeedback(null);
     try {
+      if (native) {
+        const source = await openNative();
+        if ("existing" in source) {
+          leaveOrganization();
+          setActiveDocumentId(source.existing);
+          return;
+        }
+        const doc = opened(source);
+        setDocuments(all => [...all, doc]);
+        setActiveDocumentId(doc.id);
+        const notes: PdfCommentEdit[] = source.controls.flatMap((control, index) =>
+          (control?.notes ?? []).map(({ id, rect: [x0,y0,x1,y1], content, author }) => ({
+            type: "comment", commentType: "text", source: "pdf", id: `note-${id}`, page: index+1,
+            rect: {x0,y0,x1,y1}, content, author: author || undefined, nativeNote: { id, original: content },
+          })));
+        if (notes.length) dispatchPdfEdits({ type: "hydrate", documentId: doc.id, edits: notes });
+        pendingFocusTargetRef.current = "viewer";
+        setWorkspaceMode("read");
+        setStatus("");
+        return;
+      }
       const selected = await openDesktopPdf(locale);
       if (selected) await openDesktopFile(selected);
     } catch (error) {
-      if (error instanceof PdfOpenCancelled) { setStatus("Ouverture annulée."); return; }
+      if (error instanceof PdfOpenCancelled || (native && error === "Cancelled")) { setStatus("Ouverture annulée."); return; }
       setExportFeedback({
         kind: "error",
-        message: error instanceof Error ? error.message : "Impossible d'ouvrir le PDF sélectionné.",
+        message: native ? nativeMessage(error) : error instanceof Error ? error.message : "Impossible d'ouvrir le PDF sélectionné.",
       });
     }
-  }, [isRestoringDocuments, locale, openDesktopFile]);
+  }, [isRestoringDocuments, leaveOrganization, locale, openDesktopFile]);
 
   useEffect(() => {
-    if (!isDesktopRuntime() || isRestoringDocuments) return;
+    if (native || !isDesktopRuntime() || isRestoringDocuments) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
     const reportError = (message: string) => setExportFeedback({ kind: "error", message });
@@ -4993,6 +5109,15 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
     const controller = new AbortController();
     let delivering = false;
     try {
+      if (native) {
+        if (!document?.nativeSource || operation === "print") throw "Unsupported";
+        const plan = savedState.plan ?? createInitialPagePlan(document.id, document.fileName, document.pageCount);
+        await publish(document.nativeSource, plan.pages, savedState.edits, signatureImages);
+        if (getDocumentEditingState(latestPdfEdits.current, documentId).revision === savedState.revision)
+          dispatchPdfEdits({ type: "mark_saved", documentId, revision: savedState.revision, edits: savedState.edits });
+        setExportFeedback({ kind: "success", message: `Copie de ${document.fileName} enregistrée et vérifiée.` });
+        return true;
+      }
       const payloadResult = buildPdfExportPayload({
         documentId,
         operation,
@@ -5167,6 +5292,10 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
       }
       return true;
     } catch (error) {
+      if (native) {
+        setExportFeedback({ kind: error === "Cancelled" ? "warning" : "error", message: error instanceof Error ? error.message : nativeMessage(error) });
+        return false;
+      }
       if (controller.signal.aborted) {
         setExportFeedback({ kind: "warning", message: t("Export annulé.") });
         return false;
@@ -5261,8 +5390,9 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
       return;
     }
 
+    if (native) { if (!activeDocument.nativeSource?.editError) void generatePdfForDocument(activeDocument.id, "save_as"); return; }
     openSaveAsDialog(activeDocument.id);
-  }, [activeDocument, isExporting, openSaveAsDialog]);
+  }, [activeDocument, isExporting, openSaveAsDialog, generatePdfForDocument]);
 
   const saveActiveDocument = useCallback(() => {
     if (!activeDocument || !isActiveDocumentDirty || isExporting) {
@@ -5378,11 +5508,11 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
         "file.close": activeDocument ? closeActiveDocumentByKeyboard : null,
         "file.save": activeDocument && isActiveDocumentDirty && !isExporting ? saveActiveDocument : null,
         "file.saveAs": activeDocument && !isExporting ? openActiveSaveAsDialog : null,
-        "print.document": activeDocument && !isExporting ? printActiveDocument : null,
-        "history.undo": workspaceMode === "read" && editingState?.canUndo ? undoPdfEdit : null,
-        "history.redo": workspaceMode === "read" && editingState?.canRedo ? redoPdfEdit : null,
+        "print.document": !native && activeDocument && !isExporting ? printActiveDocument : null,
+        "history.undo": (native || workspaceMode === "read") && editingState?.canUndo ? undoPdfEdit : null,
+        "history.redo": (native || workspaceMode === "read") && editingState?.canRedo ? redoPdfEdit : null,
         "edit.copy": workspaceMode === "read" && selectedPdfEdit ? copySelectedPdfEdit : null,
-        "edit.paste": workspaceMode === "read" && clipboardEditRef.current ? () => void pastePdfEdit() : null,
+        "edit.paste": !activeDocument?.nativeSource?.editError && workspaceMode === "read" && clipboardEditRef.current ? () => void pastePdfEdit() : null,
         "view.zoomIn": activeDocument && workspaceMode === "read" && activeDocument.zoom < MAX_ZOOM
           ? () => updateDocumentZoom(activeDocument.id, ZOOM_STEP)
           : null,
@@ -5498,6 +5628,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
   }
 
   async function importDocumentFiles(selectedFiles: File[]) {
+    if (native) { setExportFeedback({kind: "warning", message: "Utilisez Ouvrir pour choisir un PDF local."}); return; }
     if (isRestoringDocuments) { setStatus("Restauration en cours..."); return; }
     if (selectedFiles.length === 0) {
       return;
@@ -5573,6 +5704,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
   }, [propertiesPanelWidth]);
 
   const selectNavigationTool = (tool: NavigationAction) => {
+    if (restriction(tool)) return false;
     if (tool === "thumbnails" || tool === "comments_list") {
       leaveOrganization();
       setIsSidebarVisible(true);
@@ -5661,7 +5793,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
 
         <div className="toolbar-actions" aria-label={t("Actions PDF")}>
           <div className="toolbar-action-group toolbar-actions__primary" aria-label={t("Actions principales")}>
-            <button type="button" className="toolbar-icon-button" aria-label={t("Ouvrir un PDF")} title={t("Ouvrir un PDF ou une image ({0})", getAppCommandShortcutLabel("file.open"))} onClick={() => void openPdfFromUser()}><ToolbarIcon name="open" /></button>
+            <button type="button" className="toolbar-icon-button" aria-label={t("Ouvrir un PDF")} title={t(native ? "Ouvrir un PDF ({0})" : "Ouvrir un PDF ou une image ({0})", getAppCommandShortcutLabel("file.open"))} onClick={() => void openPdfFromUser()}><ToolbarIcon name="open" /></button>
             <button
               type="button"
               className="toolbar-icon-button"
@@ -5670,7 +5802,8 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
                 ? t("Enregistrer ({0})", getAppCommandShortcutLabel("file.save"))
                 : t("Enregistrer sous… ({0})", getAppCommandShortcutLabel("file.saveAs"))}
               onClick={isDesktopRuntime() ? saveActiveDocument : openActiveSaveAsDialog}
-              disabled={!activeDocument || !isActiveDocumentDirty || isExporting}
+              aria-description={readOnly ? restriction("organize") : undefined}
+              disabled={readOnly || !activeDocument || !isActiveDocumentDirty || isExporting}
             ><ToolbarIcon name="save-as" /></button>
           </div>
           <span className="toolbar-actions__spacer" aria-hidden="true" />
@@ -5697,14 +5830,15 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
                       fileMenuTriggerRef.current?.focus({ preventScroll: true });
                     } else moveMenuFocus(event);
                   }}>
-                  <button type="button" role="menuitem" onClick={() => runFileAction(() => setIsImagesPdfOpen(true))}>{t("Nouveau PDF à partir d’images")}</button>
+                  <button type="button" role="menuitem" {...unsupported} onClick={() => runFileAction(() => setIsImagesPdfOpen(true))}>{t("Nouveau PDF à partir d’images")}</button>
                   {activeDocument?.media?.kind === "image" ? <button type="button" role="menuitem" disabled={activeImagePending && !imageBackgroundError} onClick={() => runFileAction(() => setIsImageDocumentOpen(true))}>{t("Éditer le fond image…")}</button> : null}
                   {isDesktopRuntime() ? (
                     <button
                       type="button"
                       role="menuitem"
                       onClick={() => runFileAction(saveActiveDocument)}
-                      disabled={!isActiveDocumentDirty || isExporting}
+                      aria-description={readOnly ? restriction("organize") : undefined}
+                      disabled={readOnly || !isActiveDocumentDirty || isExporting}
                     >
                       {t("Enregistrer ")}<span aria-hidden="true">{getAppCommandShortcutLabel("file.save")}</span>
                     </button>
@@ -5713,16 +5847,16 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
                     type="button"
                     role="menuitem"
                     onClick={() => runFileAction(openActiveSaveAsDialog)}
-                    disabled={!activeDocument || isExporting}
+                    title={readOnly ? restriction("organize") : undefined} disabled={!activeDocument || isExporting || readOnly}
                   >
                     {activeDocument?.media?.kind === "image" ? t("Exporter en PDF…") : t("Enregistrer sous…")} <span aria-hidden="true">{getAppCommandShortcutLabel("file.saveAs")}</span>
                   </button>
-                  <button type="button" role="menuitem" disabled={!activeDocument || isExporting} onClick={() => runFileAction(() => setIsAdvancedExportOpen(true))}>{t("Exporter / Finaliser…")}</button>
+                  <button type="button" role="menuitem" disabled={!activeDocument || isExporting || native} title={native ? unavailable : undefined} onClick={() => runFileAction(() => setIsAdvancedExportOpen(true))}>{t("Exporter / Finaliser…")}</button>
                   <button
                     type="button"
                     role="menuitem"
                     onClick={() => runFileAction(printActiveDocument)}
-                    disabled={!activeDocument || isExporting}
+                    aria-description={native ? unavailable : undefined} title={native ? unavailable : undefined} disabled={!activeDocument || isExporting || native}
                   >
                     {t("Imprimer (expérimental) ")}<span aria-hidden="true">{isDesktopRuntime() ? getAppCommandShortcutLabel("print.document") : ""}</span>
                   </button>
@@ -5952,7 +6086,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
         aria-label={t("Espace de travail PDF")}
         style={{ "--properties-panel-width": `${propertiesPanelWidth}px` } as CSSProperties}
       >
-        <SidebarNavigation key={`${activeDocumentId ?? ""}:${viewerMode === "presentation"}`} rasterSource={activeDocument?.media?.kind === "image"} activeTool={activeEditingTool} organizing={workspaceMode === "organize"}
+        <SidebarNavigation reason={restriction} key={`${activeDocumentId ?? ""}:${viewerMode === "presentation"}`} rasterSource={activeDocument?.media?.kind === "image"} activeTool={activeEditingTool} organizing={workspaceMode === "organize"}
           disabled={!activeDocument}
           processingDisabled={!activeDocument || isOcrProcessing || isExporting || isConverting}
           imageDisabled={!activeDocument || activeOrganizationPlan?.pages.find((page) => page.displayPageNumber === activePageNumber)?.sourceDocumentId !== activeDocument.id}
@@ -6143,6 +6277,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
             exportFeedback={exportFeedback}
             onToggleSelection={toggleOrganizedPageSelection}
             onMovePageByIndex={moveOrganizedPage}
+            onRangeChange={pages => updateActiveOrganizationPlan(plan => ({ ...plan, pages: renumberOrganizedPages(pages) }))}
             onDeletePage={deleteOrganizedPage}
             onDuplicatePage={duplicateOrganizedPage}
             onRotatePage={rotateOrganizedPage}
@@ -6341,11 +6476,11 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
 
       {textMarkupSelection && viewerMode !== "presentation" ? createPortal(
         <div ref={textMarkupToolbarRef} className="floating-surface text-markup-toolbar" role="toolbar" aria-label={t("Annotations du texte")}>
-          <button type="button" title={t("Surligner")} aria-label={t("Surligner")} onClick={() => addTextMarkupEdit("highlight", textMarkupColor)}><ToolbarIcon name="highlight" /></button>
-          <button type="button" title={t("Souligner")} aria-label={t("Souligner")} onClick={() => addTextMarkupEdit("underline", textMarkupColor)}><ToolbarIcon name="underline" /></button>
-          <button type="button" title={t("Barrer")} aria-label={t("Barrer")} onClick={() => addTextMarkupEdit("strikeout", textMarkupColor)}><ToolbarIcon name="strikeout" /></button>
+          <button type="button" title={t("Surligner")} aria-label={t("Surligner")} disabled={readOnly} aria-description={readOnly ? restriction("comment") : undefined} onClick={() => addTextMarkupEdit("highlight", textMarkupColor)}><ToolbarIcon name="highlight" /></button>
+          <button type="button" title={t("Souligner")} aria-label={t("Souligner")} disabled={readOnly} aria-description={readOnly ? restriction("comment") : undefined} onClick={() => addTextMarkupEdit("underline", textMarkupColor)}><ToolbarIcon name="underline" /></button>
+          <button type="button" title={t("Barrer")} aria-label={t("Barrer")} disabled={readOnly} aria-description={readOnly ? restriction("comment") : undefined} onClick={() => addTextMarkupEdit("strikeout", textMarkupColor)}><ToolbarIcon name="strikeout" /></button>
           <button type="button" title={t("Ajouter un lien à la sélection")} aria-label={t("Ajouter un lien à la sélection")}
-            disabled={textMarkupSelection.rects.length > 256}
+            disabled={native || textMarkupSelection.rects.length > 256} aria-description={native ? unavailable : undefined}
             onClick={() => {
               const { page, rects: areas } = textMarkupSelection;
               const rect = {
@@ -6360,7 +6495,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
               setTextMarkupSelection(null);
               window.getSelection()?.removeAllRanges();
             }}><ToolbarIcon name="link" /></button>
-          <TextSelectionActions canComment={textMarkupSelection.rects.length <= 500}
+          <TextSelectionActions canComment={!readOnly && textMarkupSelection.rects.length <= 500}
             onComment={() => commentOnSelection(textMarkupSelection.page, textMarkupSelection.rects, textMarkupSelection.displayPage)}
             onRedact={activeDocument?.media?.kind !== "image" ? () => {
             const { page, rects } = textMarkupSelection;
@@ -6384,8 +6519,8 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
           className="status-bar__document"
           title={activeDocument?.fileName}
         >
-          {activeDocument?.fileName ?? ""}{activeDocument?.sessionOnly ? t(" · Session temporaire") : ""}
-          {activeDocument && isDesktopRuntime() ? activeDocument.saveDestination
+          {readOnly ? <span role="status">{restriction("organize")} </span> : null}{activeDocument?.fileName ?? ""}{activeDocument?.sessionOnly ? t(" · Session temporaire") : ""}
+          {activeDocument && !native && isDesktopRuntime() ? activeDocument.saveDestination
             ? t(" · Destination active")
             : t(" · Choisir une destination avec Enregistrer sous…") : null}
         </span>

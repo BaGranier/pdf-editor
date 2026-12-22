@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "native:build": "node native.mjs",
+    "native:start": "node native.mjs --start",
     "native:dev": "node native.mjs --run",
     "native:qa": "node native.mjs --qa --run",
     "release:sources": "uv run --directory ../.. --project services/pdf-engine python -m scripts.redistribution kit",

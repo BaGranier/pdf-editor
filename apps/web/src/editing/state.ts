@@ -1,12 +1,15 @@
+import type { OrganizePagePlan } from "../organize/pagePlan";
 import { isLayerObject, type LayerDirection } from "./layers";
 import type { PdfEdit } from "./types";
 
 export type EditingSnapshot = {
+  plan?: OrganizePagePlan;
   edits: PdfEdit[];
   revision: number;
 };
 
 export type DocumentEditingState = {
+  plan?: OrganizePagePlan;
   edits: PdfEdit[];
   isDirty: boolean;
   canUndo: boolean;
@@ -24,6 +27,7 @@ export type DocumentEditingState = {
 export type PdfEditsByDocument = Record<string, DocumentEditingState>;
 
 export type PdfEditsAction =
+  | { type: "organize"; documentId: string; plan: OrganizePagePlan }
   | { type: "batch"; documentId: string; add?: PdfEdit[]; replace?: PdfEdit[]; deleteIds?: string[]; coalesceKey?: string }
   | { type: "add"; documentId: string; edit: PdfEdit }
   | { type: "hydrate"; documentId: string; edits: PdfEdit[] }
@@ -162,12 +166,14 @@ function commitEdits(
   edits: PdfEdit[],
 ): DocumentEditingState {
   const present: EditingSnapshot = {
+    plan: current.plan,
     edits: current.edits,
     revision: current.revision,
   };
   const past = [...current.past, present].slice(-HISTORY_LIMIT);
 
   return withDerivedState({
+    plan: current.plan,
     edits,
     past,
     future: [],
@@ -185,6 +191,11 @@ export function pdfEditsReducer(
   action: PdfEditsAction,
 ): PdfEditsByDocument {
   switch (action.type) {
+    case "organize": {
+      const current = getDocumentEditingState(state, action.documentId);
+      const next = commitEdits(current, current.edits);
+      return { ...state, [action.documentId]: { ...next, plan: action.plan } };
+    }
     case "batch": {
       const current = getDocumentEditingState(state, action.documentId);
       const deleted = new Set(action.deleteIds ?? []);
@@ -298,10 +309,11 @@ export function pdfEditsReducer(
       return {
         ...state,
         [action.documentId]: withDerivedState({
+          plan: previous.plan,
           edits: previous.edits,
           past: current.past.slice(0, -1),
           future: [
-            { edits: current.edits, revision: current.revision },
+            { plan: current.plan, edits: current.edits, revision: current.revision },
             ...current.future,
           ],
           revision: previous.revision,
@@ -324,10 +336,11 @@ export function pdfEditsReducer(
       return {
         ...state,
         [action.documentId]: withDerivedState({
+          plan: next.plan,
           edits: next.edits,
           past: [
             ...current.past,
-            { edits: current.edits, revision: current.revision },
+            { plan: current.plan, edits: current.edits, revision: current.revision },
           ].slice(-HISTORY_LIMIT),
           future: remainingFuture,
           revision: next.revision,

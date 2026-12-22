@@ -1,3 +1,4 @@
+import { native, unsupported } from "../native/profile";
 import { useLocale } from "../viewer/locale";
 import type { StampEdit } from "../editing/types";
 import { StampStyleControls } from "./StampStyleControls";
@@ -15,8 +16,8 @@ export function StampInspector({ edit, onUpdate, onFinish, onDelete, onDeleteGro
     {!edit.imageId ? <>
       <label>{localize("Libellé du ")}{noun}<textarea aria-label={localize("Libellé du {0}", localize(noun))} maxLength={200} value={edit.text} onChange={(event) => onUpdate({ ...edit, text: event.target.value }, "text")} onBlur={() => onFinish("text")} /></label>
       {!watermark ? <label>{localize("Alignement du tampon")}<select aria-label={localize("Alignement du tampon")} value={edit.align ?? "center"} onChange={(event) => onUpdate({ ...edit, align: event.target.value as StampEdit["align"] })}><option value="left">{localize("Gauche")}</option><option value="center">{localize("Centré")}</option><option value="right">{localize("Droite")}</option></select></label> : null}
-      <label>{localize("Police du ")}{noun}<select aria-label={localize("Police du {0}", localize(noun))} value={edit.fontFamily} onChange={(event) => onUpdate({ ...edit, fontFamily: event.target.value as StampEdit["fontFamily"] })}>{["Helvetica", "Times", "Courier"].map((font) => <option key={font}>{font}</option>)}</select></label>
-      <p>{edit.layoutVersion === 2 ? localize("Polices embarquées : Noto Sans, Liberation Serif et Liberation Mono.") : localize("Polices PDF standard ; repli écran Arial, Times New Roman ou Courier New.")}{localize(" Caractères Latin-1 (sans € ni Œ).")}</p>
+      <label>{localize("Police du ")}{noun}<select {...unsupported} aria-label={localize("Police du {0}", localize(noun))} value={edit.fontFamily} onChange={(event) => onUpdate({ ...edit, fontFamily: event.target.value as StampEdit["fontFamily"] })}>{["Helvetica", "Times", "Courier"].map((font) => <option key={font}>{font}</option>)}</select></label>
+      {native ? <p>Courier · Une ligne de caractères ASCII.</p> : <p>{edit.layoutVersion === 2 ? localize("Polices embarquées : Noto Sans, Liberation Serif et Liberation Mono.") : localize("Polices PDF standard ; repli écran Arial, Times New Roman ou Courier New.")}{localize(" Caractères Latin-1 (sans € ni Œ).")}</p>}
       {watermark ? <WatermarkProperties edit={edit} onUpdate={onUpdate} onFinish={onFinish} /> : <StampStyleControls edit={edit} onUpdate={onUpdate} onFinish={onFinish} />}
       {edit.fontSizeMode !== "fit" && edit.watermarkMode !== "tiled" ? <PropertySlider label={localize("Taille du texte du {0}", localize(noun))} value={edit.fontSize} min={6} max={144} step={1} unit="pt" color={edit.color} previewLabel={localize("Taille du texte")} onChange={(fontSize) => onUpdate({ ...edit, fontSize }, "fontSize")} onCommit={() => onFinish("fontSize")} /> : null}
     </> : null}

@@ -1,3 +1,4 @@
+import { unsupported } from "../native/profile";
 import { EXPORT_QUALITY_LABELS, type ExportQuality } from "../saving/exportOptions";
 import { useLocale } from "../viewer/locale";
 
@@ -13,7 +14,7 @@ export function ExportQualitySelect({ value, onChange, disabled }: Props) {
   return (
     <label className="export-quality-select">
       <span>{t("Profil de compression")}</span>
-      <select value={value} onChange={(event) => onChange(event.currentTarget.value as ExportQuality)} disabled={disabled}>
+      <select value={value} onChange={(event) => onChange(event.currentTarget.value as ExportQuality)} disabled={disabled} {...unsupported}>
         {Object.entries(EXPORT_QUALITY_LABELS).map(([id, label]) => (
           <option key={id} value={id}>{t(label)}</option>
         ))}

@@ -1,3 +1,4 @@
+import { native, unsupported } from "../native/profile";
 import { useLocale } from "../viewer/locale";
 import { importLocalImage } from "../images/importImage";
 import {
@@ -8,6 +9,7 @@ import {
 } from "react";
 
 export type SignatureImageDraft = {
+  strokes?: [number, number][][];
   mimeType: "image/png" | "image/jpeg";
   dataUrl: string;
   width: number;
@@ -24,6 +26,7 @@ const DRAWING_HEIGHT = 300;
 export function SignatureDialog({ onCancel, onConfirm }: SignatureDialogProps) {
   const { t: localize } = useLocale();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const strokes = useRef<[number, number][][]>([]);
   const drawingRef = useRef(false);
   const [mode, setMode] = useState<"draw" | "import">("draw");
   const [hasDrawing, setHasDrawing] = useState(false);
@@ -53,6 +56,7 @@ export function SignatureDialog({ onCancel, onConfirm }: SignatureDialogProps) {
 
     const point = getCanvasPoint(event);
     event.currentTarget.setPointerCapture?.(event.pointerId);
+    strokes.current.push([[point.x / DRAWING_WIDTH, 1 - point.y / DRAWING_HEIGHT]]);
     context.beginPath();
     context.moveTo(point.x, point.y);
     context.lineCap = "round";
@@ -75,6 +79,7 @@ export function SignatureDialog({ onCancel, onConfirm }: SignatureDialogProps) {
     }
 
     const point = getCanvasPoint(event);
+    strokes.current[strokes.current.length - 1]?.push([Math.max(0, Math.min(1, point.x / DRAWING_WIDTH)), Math.max(0, Math.min(1, 1 - point.y / DRAWING_HEIGHT))]);
     context.lineTo(point.x, point.y);
     context.stroke();
   };
@@ -92,6 +97,7 @@ export function SignatureDialog({ onCancel, onConfirm }: SignatureDialogProps) {
     const canvas = canvasRef.current;
     canvas?.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height);
     drawingRef.current = false;
+    strokes.current = [];
     setHasDrawing(false);
     setError(null);
   };
@@ -115,7 +121,12 @@ export function SignatureDialog({ onCancel, onConfirm }: SignatureDialogProps) {
       if (!canvas || !hasDrawing) {
         return;
       }
+      if (native && !strokes.current.some(path => path.length >= 2)) {
+        setError("Tracez une signature avant de valider.");
+        return;
+      }
       onConfirm({
+        ...(native ? { strokes: strokes.current.filter(path => path.length >= 2) } : {}),
         mimeType: "image/png",
         dataUrl: canvas.toDataURL("image/png"),
         width: canvas.width,
@@ -159,6 +170,7 @@ export function SignatureDialog({ onCancel, onConfirm }: SignatureDialogProps) {
           <button
             type="button"
             role="tab"
+            {...unsupported}
             aria-selected={mode === "import"}
             onClick={() => {
               setMode("import");

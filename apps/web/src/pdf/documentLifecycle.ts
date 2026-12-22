@@ -14,6 +14,7 @@ const DEFAULT_RECOMMENDED_MAX_PAGE_COUNT = 250;
 const DEFAULT_RECOMMENDED_MAX_OPEN_DOCUMENTS = 8;
 
 export type OpenPdfDocument = {
+  nativeSource?: import("../native/client").Source;
   id: string;
   fileName: string;
   workingSaveName: string | null;

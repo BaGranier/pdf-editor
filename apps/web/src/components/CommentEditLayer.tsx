@@ -37,6 +37,6 @@ export function CommentEditMarker({ edit, viewport, selected, onSelect }: {
       title={edit.content}
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => { event.stopPropagation(); onSelect(); }}
-    ><ToolbarIcon name="comment" /></button>
+    >{!edit.nativeNote && <ToolbarIcon name="comment" />}</button>
   </>;
 }

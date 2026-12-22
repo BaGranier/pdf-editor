@@ -1,3 +1,4 @@
+import { unsupported } from "../native/profile";
 import { useLocale } from "../viewer/locale";
 import { constrainSquare } from "../editing/objectGeometry";
 import { useRef } from "react";
@@ -66,7 +67,7 @@ export function ShapeEditToolbar({
           ))}
         </select>
       </label>
-      {edit.shapeType === "line" ? <label>{localize("Trait")}<select aria-label={localize("Type de trait")} value={edit.lineStyle ?? "line"} onChange={(event) => onUpdate({ lineStyle: event.target.value as "line" | "arrow" })}><option value="line">{localize("Trait")}</option><option value="arrow">{localize("Flèche")}</option></select></label> : null}
+      {edit.shapeType === "line" ? <label>{localize("Trait")}<select aria-label={localize("Type de trait")} value={edit.lineStyle ?? "line"} onChange={(event) => onUpdate({ lineStyle: event.target.value as "line" | "arrow" })}><option value="line">{localize("Trait")}</option><option value="arrow" {...unsupported}>{localize("Flèche")}</option></select></label> : null}
       <ColorPicker label={localize("Contour")} value={edit.style.strokeColor} onChange={(strokeColor) => onUpdate({ style: { ...edit.style, strokeColor } })} onPickColor={() => onPickColor("stroke")} eyedropperActive={eyedropperTarget === "stroke"} />
       <PropertySlider
         label={localize("Épaisseur du contour")}
@@ -83,7 +84,7 @@ export function ShapeEditToolbar({
       {supportsFill ? (
         <>
           <ColorPicker label={localize("Remplissage")} value={edit.style.fillColor ?? lastFillColor.current} disabled={edit.style.fillColor === null} onChange={(fillColor) => onUpdate({ style: { ...edit.style, fillColor } })} onPickColor={() => onPickColor("fill")} eyedropperActive={eyedropperTarget === "fill"} />
-          <label className="shape-edit-toolbar__transparent"><input type="checkbox" aria-label={localize("Remplissage transparent")} checked={edit.style.fillColor === null} onChange={(event) => onUpdate({ style: { ...edit.style, fillColor: event.target.checked ? null : lastFillColor.current } })} /> Transparent</label>
+          <label className="shape-edit-toolbar__transparent"><input type="checkbox" {...unsupported} aria-label={localize("Remplissage transparent")} checked={edit.style.fillColor === null} onChange={(event) => onUpdate({ style: { ...edit.style, fillColor: event.target.checked ? null : lastFillColor.current } })} /> Transparent</label>
         </>
       ) : null}
       <PropertySlider

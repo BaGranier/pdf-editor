@@ -12,8 +12,8 @@ export function message(error: unknown): string {
     InvalidPdf: "PDF invalide ou structure non prise en charge.",
     PermissionDenied: "Document protégé ou signé, ou accès refusé.",
     Unsupported:
-      "Structure ou opération non prise en charge (actions, formulaires, liens ou annotations complexes).",
-    ResourceLimit: "Limite atteinte (6 onglets, 50 Mio au total, 25 Mio ou 500 pages par PDF, 256 Kio par plan).",
+      "Modification incompatible avec cette page. Vérifiez le format des champs, les caractères et les limites de la zone.",
+    ResourceLimit: "Limite atteinte (12 onglets, 192 Mio au total, 96 Mio ou 3 000 pages par PDF, 1 Mio par plan).",
     Conflict: "Destination existante ou document indisponible. Choisissez un nouveau nom.",
     CommitUnknown:
       "Écriture incertaine. Vérifiez la destination avant toute reprise. Export bloqué pour cette session.",
@@ -104,8 +104,9 @@ export async function open() {
   try {
     task = loadPdfDocument(new Uint8Array(await file.arrayBuffer()));
     const pdf = await task.promise;
-    const { rotations, editError, canDelete, canDuplicate, controls } = await invoke<{
+    const { rotations, canReorder, editError, canDelete, canDuplicate, controls } = await invoke<{
       rotations: number[];
+      canReorder: boolean;
       canDelete: boolean[];
       canDuplicate: boolean;
       controls: (Controls | null)[];
@@ -117,6 +118,9 @@ export async function open() {
     }
     return {
       id,
+      file,
+      canReorder,
+      revision: 0,
       task,
       pdf,
       rotations,

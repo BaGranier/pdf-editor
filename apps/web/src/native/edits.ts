@@ -21,10 +21,14 @@ export type Field = Pick<PdfFormFieldResponse, "name" | "fieldType" | "readOnly"
   rect: Rect;
   value: string;
   options: string[];
+  widgets?: Rect[];
 };
-export type Controls = { fields: Field[]; span: { text: string; rect: Rect } | null };
+export type Controls = { notes?: { id: number; rect: Rect; content: string; author: string }[]; fields: Field[]; span: { text: string; rect: Rect } | null };
 export type Mark = {
   type: "mark";
+  author?: string;
+  angle?: number;
+  offset?: Point;
   kind: Tool;
   rect: Rect;
   text: string;
@@ -35,6 +39,7 @@ export type Mark = {
 };
 export type Edit =
   | Mark
+  | { type: "note"; id: number; value: string }
   | { type: "field"; name: string; value: string }
   | { type: "replace"; original: string; value: string };
 export type Item = { id: string; pageId: string; edit: Edit };

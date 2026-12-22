@@ -1,3 +1,4 @@
+import { native } from "../native/profile";
 import { useLocale } from "../viewer/locale";
 import { isEditableKeyboardTarget } from "../commands/appShortcuts";
 import { WatermarkPatternControls } from "./WatermarkPatternControls";
@@ -8,7 +9,7 @@ import { PropertySlider } from "./PropertySlider";
 
 export function WatermarkComposer({ onPreview, onApply, onClear, onCancel, previewReady, currentPage }: { onPreview: (draft: WatermarkDraft, page?: number) => Promise<void>; onApply: () => void; onClear: () => void; onCancel: () => void; previewReady: boolean; currentPage: number }) {
   const { t: localize } = useLocale();
-  const [draft, setDraft] = useState(DEFAULT_WATERMARK), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState<WatermarkDraft>(native ? { ...DEFAULT_WATERMARK, fontFamily: "Courier" } : DEFAULT_WATERMARK), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   const preset = WATERMARK_PRESETS.find((text) => draft.text === text || draft.text === localize(text));
   const scopedPage = draft.scope === "page" ? currentPage : undefined;
   const previewRequest = useRef(0);
@@ -26,8 +27,8 @@ export function WatermarkComposer({ onPreview, onApply, onClear, onCancel, previ
     <strong>{localize("Filigrane · Aperçu non enregistré")}</strong>
     <p>{localize("Marquage visuel non destructif : les informations d’origine restent récupérables.")}</p>
     <WatermarkPatternControls value={{ watermarkMode: draft.mode, tile: draft.tile, fontSize: draft.fontSize ?? 18, color: draft.color }} onChange={(patch) => update({ ...(patch.watermarkMode ? { mode: patch.watermarkMode, ...(patch.watermarkMode === "tiled" ? { rotation: -30 } : {}) } : {}), ...(patch.tile ? { tile: patch.tile } : {}), ...(patch.fontSize !== undefined ? { fontSize: patch.fontSize } : {}) })} onFinish={() => undefined} />
-    <p>{localize("Polices embarquées ; caractères Latin-1 uniquement (sans € ni Œ).")}</p>
-    <label>{localize("Prédéfini")}<select aria-label={localize("Filigrane prédéfini")} value={preset ?? "custom"} onChange={(event) => update({ text: event.target.value === "custom" ? "" : localize(event.target.value) })}>{WATERMARK_PRESETS.map((text) => <option key={text} value={text}>{localize(text)}</option>)}<option value="custom">{localize("Texte libre")}</option></select></label>
+    <p>{native ? "Courier · Une ligne de caractères ASCII." : localize("Polices embarquées ; caractères Latin-1 uniquement (sans € ni Œ).")}</p>
+    <label>{localize("Prédéfini")}<select aria-label={localize("Filigrane prédéfini")} value={preset ?? "custom"} onChange={(event) => update({ text: event.target.value === "custom" ? "" : localize(event.target.value) })}>{WATERMARK_PRESETS.map((text) => <option disabled={native && /[^ -~]/.test(localize(text))} key={text} value={text}>{localize(text)}</option>)}<option value="custom">{localize("Texte libre")}</option></select></label>
     <label>{localize("Texte du filigrane")}<textarea aria-label={localize("Texte du filigrane")} maxLength={200} value={draft.text} onChange={(event) => update({ text: event.target.value })} /></label>
     <ColorPicker label={localize("Couleur du filigrane")} value={draft.color} onChange={(color) => update({ color })} />
     <PropertySlider label={localize("Opacité du filigrane")} value={draft.opacity * 100} min={0} max={100} step={1} unit="%" color={draft.color} previewLabel={localize("Opacité")} onChange={(value) => update({ opacity: value / 100 })} onCommit={() => undefined} />
@@ -38,6 +39,6 @@ export function WatermarkComposer({ onPreview, onApply, onClear, onCancel, previ
     <button type="button" disabled={busy || !previewReady} onClick={onApply}>{localize("Valider le filigrane")}</button>
     <button type="button" onClick={onCancel}>{localize("Annuler le filigrane")}</button>
     {error ? <p role="alert">{localize(error)}</p> : null}
-    <p>{localize("Les polices, taille/échelle et décalages sont modifiables dans l’inspecteur après insertion. Les changements d’un groupe concernent toutes ses pages.")}</p>
+    <p>{native ? "La taille et les décalages se règlent dans l’inspecteur." : localize("Les polices, taille/échelle et décalages sont modifiables dans l’inspecteur après insertion. Les changements d’un groupe concernent toutes ses pages.")}</p>
   </section>;
 }

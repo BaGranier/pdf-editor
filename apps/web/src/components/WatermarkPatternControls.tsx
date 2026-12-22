@@ -1,3 +1,4 @@
+import { unsupported } from "../native/profile";
 import { useLocale } from "../viewer/locale";
 import type { StampEdit } from "../editing/types";
 import { DEFAULT_TILE, TILE_PRESETS } from "../editing/watermarkTiling";
@@ -9,7 +10,7 @@ export function WatermarkPatternControls({ value, onChange, onFinish }: { value:
   const tile = { ...DEFAULT_TILE, ...value.tile };
   const density = Object.entries(TILE_PRESETS).find(([, preset]) => preset.horizontalGapPt === tile.horizontalGapPt && preset.verticalGapPt === tile.verticalGapPt)?.[0] ?? "custom";
   return <>
-    <label>{localize("Mode du filigrane")}<select aria-label={localize("Mode du filigrane")} value={value.watermarkMode ?? "single"} onChange={(event) => onChange({ watermarkMode: event.target.value as "single" | "tiled", ...(event.target.value === "tiled" ? { fontSize: 18, fontSizeMode: "manual", tile } : { fontSizeMode: "fit" }) })}><option value="single">{localize("Unique")}</option><option value="tiled">{localize("Répété")}</option></select></label>
+    <label>{localize("Mode du filigrane")}<select aria-label={localize("Mode du filigrane")} value={value.watermarkMode ?? "single"} onChange={(event) => onChange({ watermarkMode: event.target.value as "single" | "tiled", ...(event.target.value === "tiled" ? { fontSize: 18, fontSizeMode: "manual", tile } : { fontSizeMode: "fit" }) })}><option value="single">{localize("Unique")}</option><option value="tiled" {...unsupported}>{localize("Répété")}</option></select></label>
     {value.watermarkMode === "tiled" ? <>
       <label>{localize("Densité")}<select aria-label={localize("Densité du filigrane")} value={density} onChange={(event) => { const preset = TILE_PRESETS[event.target.value as keyof typeof TILE_PRESETS]; if (preset) onChange({ tile: { ...tile, ...preset } }); }}>
         {Object.keys(TILE_PRESETS).map((name) => <option key={name} value={name}>{localize(name)}</option>)}<option value="custom">{localize("Personnalisée")}</option>

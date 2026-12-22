@@ -1,3 +1,4 @@
+import { native, unsupported } from "../native/profile";
 import { useLocale } from "../viewer/locale";
 import type { AddTextEdit, NativeTextEdit } from "../editing/types";
 import { ColorPicker } from "./ColorPicker";
@@ -17,6 +18,7 @@ export function TextEditToolbar({ edit, onUpdate, onDelete, onLibraryChange }: T
   const supportsVariants = fontRef.startsWith("pdf-standard:");
   return (
     <section className="text-edit-toolbar" aria-label={edit.type === "native_text" ? localize("Propriétés du texte PDF") : localize("Propriétés du texte ajouté")}>
+      {native && <p role="status">{edit.type === "native_text" ? "Helvetica · Majuscules latines, chiffres et espaces dans la largeur d’origine." : "Courier · Une ligne de caractères ASCII, jusqu’à 96 pt."}</p>}
       <FontSelector
         style={edit.style}
         documentFontName={edit.type === "native_text" ? edit.source.sourceFontName : undefined}
@@ -28,26 +30,26 @@ export function TextEditToolbar({ edit, onUpdate, onDelete, onLibraryChange }: T
         {localize("Taille")}
         <input
           aria-label={localize("Taille du texte")}
-          type="number"
+          type="number" {...(edit.type === "native_text" ? unsupported : {})}
           min="6"
-          max="144"
+          max={native ? 96 : 144}
           step="1"
           value={edit.style.fontSize}
           onChange={(event) => {
             const fontSize = Number(event.target.value);
 
-            if (Number.isFinite(fontSize) && fontSize >= 6 && fontSize <= 144) {
+            if (Number.isFinite(fontSize) && fontSize >= 6 && fontSize <= (native ? 96 : 144)) {
               onUpdate({ style: { ...edit.style, fontSize }, autoSize: false });
             }
           }}
         />
       </label>
-      <ColorPicker label={localize("Couleur du texte")} value={edit.style.color} onChange={(color) => onUpdate({ style: { ...edit.style, color } })} />
+      <ColorPicker disabled={native && edit.type === "native_text"} label={localize("Couleur du texte")} value={edit.style.color} onChange={(color) => onUpdate({ style: { ...edit.style, color } })} />
       <button
         type="button"
         aria-label={localize("Gras")}
         aria-pressed={edit.style.bold}
-        disabled={!supportsVariants}
+        disabled={!supportsVariants} {...unsupported}
         onClick={() =>
           onUpdate({ style: { ...edit.style, bold: !edit.style.bold } })
         }
@@ -58,7 +60,7 @@ export function TextEditToolbar({ edit, onUpdate, onDelete, onLibraryChange }: T
         type="button"
         aria-label={localize("Italique")}
         aria-pressed={edit.style.fontStyle === "italic"}
-        disabled={!supportsVariants}
+        disabled={!supportsVariants} {...unsupported}
         onClick={() => onUpdate({ style: { ...edit.style, fontStyle: edit.style.fontStyle === "italic" ? "normal" : "italic" } })}
       >
         <em>I</em>
