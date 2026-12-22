@@ -1,5 +1,18 @@
 # Parité observable et écarts historiques
 
+## Interface commune du 22 décembre 2026
+
+[Preuves comparatives, documents et limites](tickets/MIG-MVP-003-REWORK-001_PARITE_INTERFACE_ET_COMPATIBILITE_PDF.md#exécution-du-22-décembre-2026).
+Le constat manuel initial de MIG-MVP-003 reste **FAIL**. Le correctif reste **PARTIAL**.
+
+| Usage | Profil natif actuel | Qualification |
+|---|---|---|
+| F02, F08–F09 | App, onglets, thèmes, modes, zoom et inspecteurs communs, 12 sources temporaires | 11 paires de captures en Chromium, historique et fermeture sous Tauri Linux |
+| F10–F13 | Plages, rotation, déplacement selon le graphe, retrait et duplication sur sources qualifiées | 8 rotations et 6 permutations vérifiées sur le corpus incluant la charge |
+| Annotations | Gestes directs, dessin, formes sans remplissage, marquage, contenu de notes texte réouvertes | 8 ajouts indépendants au corpus, copie Tauri et témoins synthétiques |
+| Champs, F14–F16 | Widgets simples, Tj Helvetica initial, texte Courier, signature dessinée, filigrane unique | Contrôles sur témoins, aucune modification des formulaires publics protégés |
+| Outils en attente | Conversion, OCR, biffage, images, liens externes, finalisation et impression indisponibles | Groupes conservés, commandes désactivées. Recette Windows et mainteneur à faire |
+
 ## Parcours vérifiés dans le prototype du 21 décembre 2026
 
 [Résultats et témoins MIG-MVP-003](tickets/MIG-MVP-003_RESTAURATION_FONCTIONNALITES.md#exécution-du-21-décembre-2026).

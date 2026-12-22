@@ -412,3 +412,12 @@ Documents mis à jour dans la mission — matrice FEATURE_PARITY, contrat NATIVE
 Contrôles du dossier migration réussis avec `python -B docs/migration-native/check.py` (71 tickets, 104 arêtes, 1 006 liens locaux), `python -B -m unittest discover -s docs/migration-native -p 'test_session.py'` (6/6) et `sha256sum --quiet -c docs/migration-native/fixtures.sha256`. Les tickets MVP002 et MVP003 ont été comparés octet par octet à leurs versions de départ pour confirmer que les ajouts suivent le texte initial.
 
 Dernier commit documentaire `docs(migration): consigner les preuves et limites de MIG-MVP-003`, HEAD communiqué séparément conformément au §22. Les résultats techniques portent sur les fichiers du commit `bc45d80`. Revue proposée au mainteneur. Contrôles de périmètre, statut, diff et index par chemins, un seul worktree, aucune modification de main ni de la branche d’intégration, aucun push. Les sorties QA, profils et caches restent locaux et ignorés.
+
+## Complément du 22 décembre 2026
+
+Le mainteneur a refusé la recette de MIG-MVP-003. **PARTIAL, recette initiale FAIL**.
+L’inspecteur spécifique et les refus globaux d’édition sur ses PDF rendaient la
+comparaison impraticable. Les réussites techniques Linux du 21 décembre restent
+acquises sur leurs témoins. Le [correctif et sa campagne](MIG-MVP-003-REWORK-001_PARITE_INTERFACE_ET_COMPATIBILITE_PDF.md#exécution-du-22-décembre-2026)
+reprennent l’interface commune et les capacités par opération. Windows et la nouvelle
+recette personnelle R1–R6 sont NOT_RUN. Aucune clôture ni redistribution.

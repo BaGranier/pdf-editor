@@ -27,17 +27,24 @@ Pour essayer le profil, ouvrir `experiments/migration-native/MIG-MVP-002/fixture
 tourner B de 90°, déplacer D au début et supprimer C. Enregistrer sous un **nouveau**
 nom en .pdf puis rouvrir la copie. Le résultat attendu est D/A/B avec B à 90°.
 Ctrl/Cmd+O, S, W, Z et Maj+Z permettent d’ouvrir, exporter, fermer, annuler et rétablir.
-Changer d’onglet avec Ctrl+Tab ou les flèches depuis les onglets. Maj+clic sur une
-miniature étend la sélection. Les pages et modifications restent en mémoire pendant la
-session. Retirer une page ou remplacer un texte ne garantit aucune confidentialité.
+Dans **Pages → Organiser**, sélectionner une première page puis utiliser Maj+clic sur
+la coche d’une autre pour étendre la sélection. Les flèches déplacent la plage.
+L’historique est propre à chaque onglet et reste en mémoire. La suppression ne constitue
+jamais un biffage sécurisé.
 
 Ouvrir également `experiments/migration-native/MIG-MVP-003/fixtures/workspace.pdf`.
-En page 2, choisir **Modifier**, puis **Objet** pour accéder à `code` ou à `GREF A2`.
-Pour créer un objet, choisir **Nouvel objet**, puis l’outil et sa zone sur la page.
-Maj permet de dessiner par-dessus une cible. Cliquer sur **Appliquer** avant de quitter
-le panneau. Les pointillés montrent un brouillon. Une fois la modification acceptée,
-PDF.js affiche la copie préparée par Rust. Les marques ajoutées restent éditables
-jusqu’à la fermeture du document. La réouverture relit les objets PDF enregistrés.
+En page 2, saisir une valeur dans `code`. Dans **Texte → Modifier le texte existant**,
+double-cliquer sur `GREF A2`, saisir `EDIT 2` et valider. Pour annoter, choisir
+**Annotations → Commentaire**, cliquer sur la page, saisir le message et l’ajouter.
+Revenir à la sélection pour utiliser l’inspecteur. Les gestes alimentent un brouillon
+local. À l’enregistrement, le Core recompose depuis l’original, puis PDF.js vérifie
+la copie avant le dialogue de destination. Si une opération est refusée, corriger ou
+annuler le geste. Après réouverture, les notes texte simples restent modifiables.
+
+Pour relancer sans reconstruire, exécuter `npm --prefix apps/desktop run native:start`
+depuis la racine. Le lanceur prend le fichier exécutable le plus récent par date
+de modification sous `build/native-mvp-*` et ignore les répertoires QA. Conserver les
+builds locaux de confiance uniquement.
 
 ### Vérifier le profil natif
 
@@ -73,7 +80,43 @@ python -B experiments/migration-native/MIG-MVP-003/verify.py --desktop "$(dirnam
 ```
 
 Sous Windows, suivre les prérequis MVP002 puis lancer `.\scripts\windows-mig-mvp-003.ps1`
-depuis Developer PowerShell x64. [Recette W1–W6 et résultats](../migration-native/tickets/MIG-MVP-003_RESTAURATION_FONCTIONNALITES.md#recette-windows-sur-le-pc-du-mainteneur).
+depuis Developer PowerShell x64. [Recette R1–R6](../migration-native/tickets/MIG-MVP-003-REWORK-001_PARITE_INTERFACE_ET_COMPATIBILITE_PDF.md#recette-à-rejouer).
+
+### Campagne sur des copies de test choisies explicitement
+
+Utiliser un sous-dossier dédié de `data/input` rempli manuellement avec des PDF autorisés.
+L’exemple ci-dessous suppose le répertoire `data/input/recette`, les outils indiqués
+ci-dessus et le Python de QA. Réutiliser le répertoire Cargo existant. Si
+`CARGO_TARGET_DIR` est relatif, passer son chemin absolu dans la commande.
+
+```bash
+(cd apps/desktop/src-tauri && cargo build --locked -p pdf-core --example campaign)
+mkdir -p data/output
+python -B experiments/migration-native/MIG-MVP-003-REWORK-001/campaign.py data/input/recette \
+  --core "${CARGO_TARGET_DIR:-apps/desktop/src-tauri/target}/debug/examples/campaign" \
+  > data/output/recette-native.jsonl
+```
+
+Sous Windows, depuis la racine après la recette MSVC, réutiliser le même cache.
+
+```powershell
+$env:CARGO_TARGET_DIR = Join-Path (Get-Location) '.cache/mvp003/windows-msvc'
+Push-Location apps/desktop/src-tauri
+cargo build --locked -p pdf-core --example campaign
+Pop-Location
+python -B experiments/migration-native/MIG-MVP-003-REWORK-001/campaign.py data/input/recette --core "$env:CARGO_TARGET_DIR/debug/examples/campaign.exe" | Set-Content -Encoding utf8 data/output/recette-native.jsonl
+```
+
+Les identifiants suivent le tri des entrées du répertoire. Sans récursion ni suivi de
+liens de fichiers, la campagne lit les sources, tente rotation, permutation 1/2 et
+rectangle séparément, puis détruit les copies temporaires après les oracles. Aucun nom,
+texte ni diagnostic brut du lecteur n’est publié. Conserver les rapports localement.
+`verified` signifie copie vérifiée. Un refus est un résultat à examiner, même si le
+script se termine avec succès. Les PDF trop grands sont écartés avant lecture.
+L’option `--reference` compare le chemin historique dans un processus Python de QA
+limité à 110 s par opération, avec les dépendances de `services/pdf-engine`. Elle
+n’essaie pas de modifier les documents protégés. `--before` accepte le chemin d’un
+exemple compilé sur le Core précédent. La campagne ne teste ni la fenêtre ni les dialogues.
 
 ## Environnement
 

@@ -1,7 +1,14 @@
 # PDF Editor — MVP Status
 
-Dernière mise à jour : 2026-12-21
+Dernière mise à jour : 2026-12-22
 Version cible : MVP Preview Windows x64 / Tauri
+
+## MIG-MVP-003-REWORK-001 — 22 décembre 2026
+
+- Le desktop natif reprend l’éditeur React historique et désactive les outils indisponibles.
+- Rotation, déplacement et annotations sont autorisés séparément selon le graphe du PDF.
+- Onze documents publics et un témoin de charge ont donné 22 exports vérifiés, originaux inchangés.
+- Tauri Linux validé sur témoins. [Correctif PARTIAL](../migration-native/tickets/MIG-MVP-003-REWORK-001_PARITE_INTERFACE_ET_COMPATIBILITE_PDF.md#exécution-du-22-décembre-2026), recette initiale FAIL, Windows et R1–R6 à rejouer.
 
 ## MIG-MVP-003 — 21 décembre 2026
 

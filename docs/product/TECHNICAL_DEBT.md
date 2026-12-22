@@ -1,5 +1,15 @@
 # Dette technique
 
+## Correctif du 22 décembre 2026
+
+[Résultats et restrictions actuels](../migration-native/tickets/MIG-MVP-003-REWORK-001_PARITE_INTERFACE_ET_COMPATIBILITE_PDF.md#exécution-du-22-décembre-2026).
+Les états antérieurs ci-dessous sont datés.
+
+- **Interface**. Les modifications d’occurrences dupliquées suivent la page source dans le modèle commun. L’insertion de page vierge subsiste dans le Core sans commande dans l’interface historique. La validation Core intervient à l’export. L’aperçu local peut différer des apparences PDF, notamment en typographie et sur les formulaires mixtes.
+- **Compatibilité**. Les écritures AcroForm exigent encore la qualification du graphe des widgets et annotations. Les notes riches ou verrouillées, les contenus compressés à remplacer, les caractères hors alphabet accepté et les apparences complexes restent limités. Aucun rendu pixel à pixel exhaustif du corpus.
+- **Protections**. Les graphes conservés bloquent suppression et duplication, certaines actions et les labels interdisent le changement d’ordre. Aucun déchiffrement interactif, aucune édition de document signé ou réparé. Le retrait logique n’efface pas les données.
+- **Qualification**. Impact mémoire de l’ensemble WebView et Core, risque du moteur C dans le processus, reçus IPC perdus, passage Windows et fichiers de recette mainteneur restent ouverts. Redistribution suspendue à MIG-001.
+
 ## Prototype MIG-MVP-003
 
 État du 21 décembre 2026, [qualification et reproductions](../migration-native/tickets/MIG-MVP-003_RESTAURATION_FONCTIONNALITES.md#exécution-du-21-décembre-2026).

@@ -240,3 +240,220 @@ Le conteneur utilise un clone de session monté dans `/workspace` à partir de `
 5. Risques et limitations restantes, dette, documentation, commits (`hash + message`), worktree et absence de push.
 
 Ne pas effacer le cahier des charges ; annexer le rapport. Ne pas annoncer une parité complète parce que les suites unitaires passent. **La réussite attendue est une application native utilisant la même interface que `main`, capable d’ouvrir les documents que le mainteneur utilise et d’y réaliser les opérations courantes sans mettre abusivement le document entier en lecture seule.**
+
+## Exécution du 22 décembre 2026
+
+**PARTIAL · GO WITH CONDITIONS pour la recette locale · NO GO pour clôture ou diffusion.**
+MIG-MVP-003 reste PARTIAL, recette initiale du mainteneur **FAIL**. Sa nouvelle
+recette est NOT_RUN, tout comme Windows x64 MSVC. Aucun PDF personnel n’a été
+consulté. Les résultats Linux du 21 décembre restent valables sur leurs témoins.
+
+Responsable Codex, revue réservée au mainteneur. Branche de session inchangée
+`agent/20261222T095330104845Z`, départ propre à
+`e4773484d107a3d9c2722c1a9d4ec3a2dd67f40d`, identique à la branche locale
+`migration/python-to-native`. La commande `git rev-parse --verify refs/heads/main`
+échoue dans ce clone. La [trace d’approbation](../PLAN_APPROVAL.md) identifie
+`6f7ad881c9c6084d225e5a1d19b5435e306035b5` comme main. Le tag local `v0.2.0`
+pointe sur ce SHA. C’est la référence utilisée, sans affirmation sur une tête distante
+plus récente. Inspection par `git show`, `git ls-tree` et `git diff` ciblés.
+Archive isolée dans `.cache/rework/main`. Les fichiers de dépendances web et
+`services/pdf-engine` sont identiques à cette référence au départ de la session.
+
+### Interface et fonctionnement constatés
+
+| Écart observé face à la référence | Composants communs et correction | Limite observable |
+|---|---|---|
+| Le profil Vite natif montait ses propres pages, CSS et inspecteur | Entrée `native/main.tsx` réduite à la négociation et à `App`. Même barre, onglets, rail `SidebarNavigation`, menus, `PdfViewer`, thèmes et raccourcis | Le bandeau indique une session temporaire. Le menu desktop comporte Enregistrer en plus du menu web |
+| Manipulation indirecte dans le prototype | `OrganizePages`, miniatures, gestes dans `PdfEditLayer`, inspecteurs, `PdfFormLayer`, `NativeTextLayer`, annotations et dialogue de signature | Maj+clic sur les coches pour une plage. Insertion de page vierge disponible dans le Core seulement. Les éditions suivent la page source sur ses duplicatas |
+| Outils absents ou sans explication | Groupes, options et propriétés historiques conservés. `native/profile.ts` fournit les raisons, titres et descriptions. Le PDF signé, le texte non remplaçable et une fonction non migrée ont des raisons différentes | Désactivation de l’OCR, conversion, images, liens à créer ou à ouvrir sur le Web, biffage, masque, tampons, flèches, remplissage, polices importées, signature image, filigrane répété, verrou PDF, ajout intersource, compression, finalisation et impression |
+| Historique séparé du produit | Plan et éditions dans un instantané par onglet. `native/adapter.ts` transpose les points PDF avant rotation, les champs, tracés, marques et remplacements en opérations IPC | Le brouillon est local. Le cycle Core, réouverture PDF.js, acceptation puis publication se fait à l’export. Une opération trop large peut être refusée à ce stade. Le brouillon reste modifié |
+| Confusion lecture et édition | PDF.js garde rendu, navigation, recherche et signets. Les apparences non qualifiées restent au canvas des formulaires mixtes. Les notes texte simples rouvertes sont modifiables dans l’inspecteur | Texte ajouté et filigrane sur une ligne ASCII, remplacement d’un Tj Helvetica initial dans sa largeur, widgets simples et contenus de notes passives seulement |
+
+Les captures Chromium, 1 440 × 960 à DPR 1, proviennent des mêmes gestes sur
+`pdf-small-5-pages.pdf` et `pdf-acroform.pdf`. À gauche le build web de référence,
+à droite le frontend natif avec dialogue et IPC simulés. Les PNG originaux restent
+dans `.cache/rework/shots`. Les planches réduites ne contiennent que des témoins synthétiques.
+
+- [Accueil, continu, grille et inspecteur texte](../../../experiments/migration-native/MIG-MVP-003-REWORK-001/comparaison-1.jpg). La grille, le rail et les panneaux sont en place. La police Courier et son explication décalent les propriétés. Le cadre de focus diffère après ouverture.
+- [Commentaire, page unique, présentation, onglets et formulaire](../../../experiments/migration-native/MIG-MVP-003-REWORK-001/comparaison-2.jpg). Même position du dialogue et de la page. Le champ multiligne reste affiché dans le canvas natif avec un avertissement au-dessus de la page.
+- [Menu Fichier, conversion, paramètres et thème sombre](../../../experiments/migration-native/MIG-MVP-003-REWORK-001/comparaison-3.jpg). Les entrées non portées sont grisées. Le menu Fichier reflète la distinction web/desktop.
+
+Ces comparaisons couvrent des scénarios définis. Elles ne prouvent ni concordance
+pixel à pixel ni équivalence complète des polices, langues, claviers et plateformes.
+Le profil natif n’initialise pas le backend historique. Le garde de `backendFetch`
+refuse HTTP et le scénario navigateur surveille les POST et le port 8000.
+
+### Compatibilité des copies
+
+**Reproduction.** Sur D07, `Document::open` du Core initial donne `ReadOnly`.
+Le catalogue contient notamment Outlines, Names et StructTreeRoot, exclus de
+`qualifies_catalog`. Il suffisait d’un échec de cette liste ou du contrôle global des
+relations pour interdire toutes les mutations. Les plafonds de 25 Mio, 500 pages
+et 10 000 entrées xref écartent aussi des documents avant qualification. Le même
+exécutable de campagne compilé avec chacun des deux Core donne désormais
+**22 copies vérifiées**, dont 19 sur sept originaux publics et trois sur le témoin
+de charge. Les douze empreintes sources sont inchangées.
+
+| Catégorie de refus | Risque et règle appliquée |
+|---|---|
+| Catalogue étendu, liens, signets, annotations ou widgets | `Preserve` conserve les pages indirectes et leurs relations. Aucune suppression, duplication ni page vierge dans ce mode. L’ajout, la rotation ou la mise à jour locale n’exigent plus que toute la structure soit duplicable |
+| Labels, action d’ouverture, actions dynamiques ou en chaîne | Pas de permutation si elle peut changer une cible ou un ordre calculé. Aucune exécution d’action. La rotation et les ajouts sans changement d’ordre conservent l’arbre |
+| Suppression ou copie de page | Graphe strict `Organize` requis. Cibles et pages à widgets obligatoires. Pas de duplication d’un graphe annoté. Une page retirée sort du plan, son contenu peut rester récupérable |
+| Valeur, note ou texte existant | Contrôle d’identité par page et par objet. L’échec de qualification des champs n’empêche pas un rectangle ailleurs. Les notes riches ou verrouillées et les textes hors grammaire restent intacts |
+| Chiffrement, droits, signature, XFA, réparation et invalidité | Mot de passe requis sans déverrouillage natif. Chiffrement même à mot de passe vide, Perms et champs de signature bloquent l’écriture. XFA non édité. Xref réparée consultable seulement si les contrôles d’arbre, flux et géométrie passent. Autres anomalies refusées |
+| Ressources | 12 onglets, 192 Mio cumulés d’originaux, 96 Mio par PDF, 3 000 pages et 150 000 entrées xref. Une préparation en attente, copie acceptée consommée au dialogue, libération à la fermeture. Autres bornes dans le [contrat IPC](../NATIVE_API.md) |
+
+**Lecture de la matrice.** Les deux premières lectures indiquent un premier canvas
+rendu dans Chromium, côté référence puis profil natif simulé. Les octets de chaque
+source ont aussi été chargés séparément dans le vrai Core. Les trois lettres portent
+dans l’ordre sur rotation de la première page, échange 1/2, ajout d’un rectangle.
+`V` signifie export natif vérifié, `E` export historique rouvert au bon nombre de
+pages, `P` protection, `R` déplacement refusé, `F` exception PdfReadError,
+`T` délai de 110 s atteint deux fois et `–` non tenté. Les essais historiques
+appellent directement `export_organized_pdf` du moteur de référence en QA.
+Ils n’ont pas la même profondeur d’oracle que les copies natives.
+
+| ID, pages, octets | Famille et structures relevées | Lecture réf. / natif | Core initial | Réf. | Natif | Motif ou limite |
+|---|---|---|---|---|---|---|
+| D01 · 2 · 279773 | Designer, XFA, 207 widgets | PASS / PASS | Protected | ––– | PPP | Perms |
+| D02 · 2 · 680124 | Designer, XFA, 29 widgets | PASS / PASS | Protected | ––– | PPP | Perms |
+| D03 · 6 · 140815 | Designer, XFA, 23 widgets | PASS / PASS | Protected | ––– | PPP | Perms |
+| D04 · 2466 · 7607234 | Distiller, signets, signature, 1 widget | PASS / PASS | Limit | ––– | PPP | Perms, premier rendu historique obtenu en 35,7 s à la reprise |
+| D05 · 126 · 4434643 | Antenna House, signets, Names, 498 liens | PASS / PASS | Limit | EET | VVV | Délai historique sur le rectangle |
+| D06 · 492 · 6073678 | Adobe PDF Library, signets, 7692 liens | PASS / PASS | Limit | FFF | VRV | OpenAction, récursion côté historique |
+| D07 · 60 · 1897299 | Antenna House, signets, 563 liens | PASS / PASS | ReadOnly | EEE | VVV | Refus global reproduit puis levé |
+| D08 · 142 · 3088632 | Antenna House, PageLabels, 2958 liens | PASS / PASS | Limit | EET | VRV | Numérotation à préserver, permutation historique possible |
+| D09 · 62 · 1851538 | Antenna House, signets, 648 liens | PASS / PASS | Limit | EEE | VVV | Graphe conservé |
+| D10 · 81 · 1935425 | Antenna House, AcroForm, 816 liens | PASS / PASS | Limit | EEE | VVV | Aucun widget à remplir |
+| D11 · 526 · 27842805 | Pdf.Capture, scan, signets | PASS / PASS | Limit | FFF | VVV | Dictionnaire Length dupliqué côté historique |
+| D12 · 1052 · 55533521 | Charge dérivée de deux exemplaires du scan | PASS / PASS | Limit | EEF | VVV | Références cycliques signalées par le lecteur historique |
+
+[Mesures par ID, catalogues et SHA-256 publics](../../../experiments/migration-native/MIG-MVP-003-REWORK-001/resultats.jsonl).
+Sources téléchargées localement le 22 décembre, sans versionner les documents.
+Les D01–03, D05 et D07–10 correspondent respectivement à `f1040`, `f4506t`, `fw9`,
+`i1040gi`, `p15`, `p17`, `p463`, `p970` dans le répertoire public
+`https://www.irs.gov/pub/irs-pdf/`, avec suffixe `.pdf`. D04 provient de
+[GovInfo](https://www.govinfo.gov/content/pkg/GPO-CONAN-1992/pdf/GPO-CONAN-1992.pdf),
+D06 du [NIST](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-53r5.pdf)
+et D11 de la [NASA](https://ntrs.nasa.gov/api/citations/19750013242/downloads/19750013242.pdf).
+D12 a été assemblé par QPDF à partir de deux chemins distincts vers deux copies de D11.
+Il ne compte pas comme un douzième original public. Les URL peuvent changer de contenu.
+
+Les documents publics ont des rotations initiales nulles. Les rotations intrinsèques,
+boîtes décalées, UserUnit, groupes, formulaires modifiables, notes, champs radio,
+liens ciblés et refus malformés sont aussi couverts sur les témoins MIG-003 et
+MVP002/003. Les formulaires publics protégés n’ont pas été remplis. D12 a été
+navigué jusqu’à la dernière page puis fermé dans les deux profils. Le premier essai
+historique de navigation avait expiré avant reprise par la miniature. Une mesure
+isolée du processus Core debug pour la rotation de D12 donne 240 532 Kio de RSS
+maximal et 0,76 s avec GNU time. Cela exclut WebView, dialogue et lecteurs de QA.
+Le plafond d’originaux n’est pas une limite de mémoire résidente.
+
+### Exécution technique et preuves
+
+Hôte Debian 12 x86-64 sous WSL2 6.6.87.2, WebKitGTK 4.1 sous Xvfb, Rust 1.100.1,
+Node 22.22.0, npm 10.9.4, Playwright 1.62.0, PDF.js 6.2.108, Python QA 3.12.16,
+pypdf 6.14.2, QPDF 11.3.0, Poppler 22.12.0, Pillow 13.0.0. Profil MuPDF 1.27.2
+et wrapper 0.8.0 conservés, aucune modification du registre Cargo ni ajout de FFI.
+Outils, sysroot et caches locaux ignorés dans `.cache/rework`. Espace libre contrôlé
+avant build. Les chemins de journaux ci-dessous sont relatifs à ce dossier.
+
+- **Rust PASS**. Depuis `apps/desktop/src-tauri`, avec `TAURI_CONFIG` lu depuis
+  `tauri.native.conf.json` et `PDF_CORE_QA_DIR` neuf pour les témoins,
+  `cargo fmt --all -- --check`, `cargo test --workspace --locked --features native-mvp`
+  donnent 35 tests, dont 15 Core, 12 bibliothèque et 8 shell. Les deux commandes
+  `cargo clippy --workspace --locked --features native-mvp --all-targets -- -D warnings`
+  et `cargo clippy --locked --features native-qa --bin pdf-studio-local -- -D warnings`
+  passent. Voir `finalrust.log`, `clippy.log`, `clippyqa.log` et `core-final-vLke3I`.
+- **Web PASS**. Dans `apps/web`, `npm test -- --run --maxWorkers=4` donne 479 tests
+  dans 86 fichiers. `npm run lint`, `npm run typecheck:e2e` et `npm run build`
+  passent, avec avertissement de taille du bundle Vite. Voir `finalunit.log`,
+  `finallint.log`, `finalts.log`, `finalweb.log`.
+- **Chromium PASS**. Le serveur historique QA seul utilisait Uvicorn local sur 8000.
+  Dans l’archive historique, `vite build` puis `vite preview --port 5174 --host 127.0.0.1`
+  ont isolé les modules React après un conflit de cache du mode dev. Depuis `apps/web`,
+  `QA_SKIP_WEBSERVERS=1 QA_BASE_URL=http://127.0.0.1:5174 ./node_modules/.bin/playwright test --project=chromium --workers=1 e2e/specs/{organize-pages,comments,pdf-forms,native-text-editing}.spec.ts`
+  donne 11/11. Avec `VITE_NATIVE_MVP=1 VITE_LINUX_DESKTOP=1 npm run dev` sur 5173,
+  `QA_SKIP_WEBSERVERS=1 PDF_CORE_QA_DIR=/workspace/.cache/rework/core-final-vLke3I ./node_modules/.bin/playwright test -c e2e/native/playwright.config.ts`
+  donne 1/1 à DPR 2, dont plage, dessin, annulation, changement pendant l’export et
+  réouverture. Voir `historical2.log`, `npw2.log`, `browser.log`, `retry.log` et `shots2.log`.
+- **Tauri Linux PASS sur témoins**. `node experiments/migration-native/MIG-MVP-002/check-alignment.mjs`
+  confirme 8 et 16 acceptés, 32 rejeté par E0080. `npm --prefix apps/desktop run native:build`
+  puis `npm --prefix apps/desktop run native:build -- --qa` ont vérifié les archives.
+  Binaire QA réel lancé avec PATH réduit à son répertoire sous Xvfb et PRoot, lequel
+  fournit les auxiliaires WebKit absents du système de base. Aucune dépendance au serveur
+  historique dans ce processus. `native-qa PASS step=15` dans `finaltauri.log`.
+  Dialogues instrumentés, actions DOM sur composants réels, rectangle de sélection
+  fourni au menu de surlignage par événement de QA. Le geste de sélection de texte
+  WebKit n’est donc pas validé. Réouverture de la note, modification et annulation,
+  valeur BRAVO, remplacement EDIT 2, zoom, onglets, sauvegarde annulée puis confirmée,
+  lecture seule et fermeture réelle. `npm --prefix apps/desktop run native:start`
+  a choisi `native-mvp-AAPvT0` après création de `native-qa-9hpcH7`, sans recompilation.
+  Le script npm a été exécuté via un shell PRoot pour fournir WebKit, puis interrompu
+  après le contrôle de démarrage. Voir `start5.log`, `finalnormal.log`, `finalqabuild.log`.
+- **Oracles PASS**. Les commandes du [guide](../../getting-started/DEVELOPMENT.md#vérifier-le-profil-natif)
+  ont contrôlé les copies avec `MIG-MVP-002/verify.py`, `MIG-MVP-003/verify.py` et
+  `MIG-MVP-003/visual.py`. Neuf apparences contrôlées par Poppler. Les deux copies
+  dans `data/output/MIG-MVP-002/desktop-xtGxcC` ont pour SHA-256
+  `24d16ea4e804f338dc49b12592a3691ad34b8513731e771cabee165b6918b445` et
+  `561d62618c6838810e42e48e399309fe6ec2b8064b4be475df284c8ca9749152` pour
+  `edited/copy.pdf`. Voir `oracles.log` et `finaldesktopverify.log`.
+- **Campagne**. Depuis le workspace Cargo, `cargo build --locked -p pdf-core --example campaign`,
+  puis depuis la racine `python -B experiments/migration-native/MIG-MVP-003-REWORK-001/campaign.py .cache/rework/corpus --core .cache/rework/target/debug/examples/campaign --before .cache/rework/before`.
+  Voir `check.log`, `verified.jsonl`, `refs/`, `rss.log`. Les résultats joints regroupent
+  les deux passes, les essais historiques bornés, les empreintes publiques et les lectures
+  navigateur. La version finale du script s’arrête à la protection sans tenter d’écriture.
+  `--reference` a été contrôlé sur workspace.pdf. Le contrôle par copie vérifie QPDF,
+  pages et ordre, rotations, flux de contenu décodés, boîtes, identités d’annotations,
+  relations et racines, puis un rendu Poppler de première page. Il ne valide pas
+  visuellement chaque page ni chaque destination interactive. Ruff et son formatage
+  passent sur les deux scripts Python modifiés.
+
+### Recette à rejouer
+
+**Windows x64 MSVC** depuis Developer PowerShell, après les [prérequis](../../getting-started/DEVELOPMENT.md#prototype-desktop-natif).
+Contrôler l’espace avec `Get-PSDrive -PSProvider FileSystem`, exécuter
+`.\scripts\windows-mig-mvp-003.ps1`, conserver sa transcription et les deux copies,
+puis `npm --prefix apps/desktop run native:start`. Le script conserve le cache
+`.cache/mvp003/windows-msvc`.
+
+**WSL Linux x86-64** avec session graphique, contrôler `df -h .`, exécuter les
+[commandes de qualification](../../getting-started/DEVELOPMENT.md#vérifier-le-profil-natif),
+`npm --prefix apps/desktop run native:build` puis `npm --prefix apps/desktop run native:start`.
+Pour les lancements suivants, seule la dernière commande est nécessaire.
+Sur les deux postes, sélectionner plusieurs copies autorisées des PDF refusés lors de
+la recette initiale et suivre la [campagne locale](../../getting-started/DEVELOPMENT.md#campagne-sur-des-copies-de-test-choisies-explicitement).
+Garder chaque rapport avec le SHA testé et limiter le retour partagé aux ID et verdicts.
+
+**R1, R2, R3, R4, R5 et R6 sont chacun NOT_RUN par le mainteneur sous Windows et
+sous WSL pour ce correctif**. Le poste Windows et les fichiers privés sont absents.
+Les six critères manuels du §13 restent applicables, dans l’ordre suivant.
+
+1. Comparer les panneaux, thèmes, modes, commandes désactivées et raisons au clavier.
+2. Ouvrir les anciens refus et un gros rapport, naviguer, zoomer et changer d’onglet.
+3. Tourner, déplacer si autorisé, ajouter un commentaire et une forme.
+4. Modifier un champ passif puis une note réouverte. Contrôler les liens et un refus.
+5. Exporter sous un nouveau nom, vérifier dans un autre lecteur, comparer les SHA-256 de l’original, annuler et rétablir.
+6. Fermer avec brouillon puis relancer. Essayer signature, mot de passe et fichier invalide.
+
+Les contrôles `python -B docs/migration-native/check.py` (71 tickets, 104 arêtes,
+1 025 liens locaux), `python -B -m unittest discover -s docs/migration-native -p 'test_session.py'`
+(6/6) et `sha256sum --quiet -c docs/migration-native/fixtures.sha256` passent.
+Les deux tickets MIG-MVP-003 conservent leur texte de départ octet pour octet.
+`python -B scripts/check-doc-links.py` relève le seul défaut fournisseur décrit ci-dessous.
+
+### Livraison locale
+
+- `dae67df3e8ceff06c5b78158df326a98861dc7c4` · docs(migration) réserver le correctif transversal MIG-MVP-003-REWORK-001
+- `24a3c1756d849087da976f1505947c43a61f941e` · feat(native) réutiliser le workspace React et ses gestes avec les capacités IPC
+- `8bbab33f6d680fdea882c750aede7ae4edd9cf8a` · feat(pdf-core) préserver le graphe et qualifier séparément les opérations sur PDF complexes
+- `bfde2c43d71b9830fbcfe0eea60347a43c2608e8` · test(native) comparer le corpus public et contrôler les copies du workspace commun
+
+HEAD de réalisation et des preuves à `bfde2c43d71b9830fbcfe0eea60347a43c2608e8`,
+arbre propre après ce commit. Le commit documentaire qui porte ce rapport est son
+successeur, identifiable par `git log -1 --format=%H -- docs/migration-native/tickets/MIG-MVP-003-REWORK-001_PARITE_INTERFACE_ET_COMPATIBILITE_PDF.md`.
+Aucune autre branche, aucun worktree ajouté, aucun push. Le [registre](../TICKET_REGISTRY.md),
+la [matrice](../FEATURE_PARITY.md), le [contrat](../NATIVE_API.md), la [dette](../../product/TECHNICAL_DEBT.md)
+et le [journal produit](../../product/MVP_STATUS.md) consignent les limites. MIG-001 reste
+bloquant pour la redistribution. Le contrôle global des liens signale le lien fournisseur
+`vendor/mupdf-0.8.0/README.md` vers `examples/shape_demo.rs`, absent dès la base.
