@@ -115,6 +115,7 @@ def registry() -> dict[str, list[str]]:
         "MIG-MVP-001": "MIG-MVP-001_NATIVE_BACKEND_MVP.md",
         "MIG-MVP-002": "MIG-MVP-002_MUPDF_NATIVE_BACKEND.md",
         "MIG-MVP-003": "MIG-MVP-003_RESTAURATION_FONCTIONNALITES.md",
+        "MIG-MVP-003-REWORK-001": "MIG-MVP-003-REWORK-001_PARITE_INTERFACE_ET_COMPATIBILITE_PDF.md",
     }
     active_missions = 0
     for ticket_id, filename in missions.items():
