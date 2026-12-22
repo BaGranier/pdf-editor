@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 pub(super) struct Relations {
     pub required: BTreeSet<i32>,
     pub annotated: bool,
+    pub qualified_fields: bool,
 }
 
 pub(super) fn get(obj: &PdfObject, key: &str) -> Result<PdfObject> {
@@ -138,6 +139,7 @@ fn destination(link: &PdfObject) -> Result<Option<i32>> {
 }
 
 pub(super) fn inspect(catalog: &PdfObject, pages: &[Page]) -> Result<Relations> {
+    let page_ids: BTreeSet<_> = pages.iter().map(|p| p.id).collect();
     let mut relations = Relations::default();
     let mut widgets = BTreeMap::new();
     let mut seen = BTreeSet::new();
@@ -187,7 +189,7 @@ pub(super) fn inspect(catalog: &PdfObject, pages: &[Page]) -> Result<Relations> 
                         return Err(Error::Unsupported);
                     }
                     if let Some(target) = destination(&a)? {
-                        if !pages.iter().any(|p| p.id == target) {
+                        if !page_ids.contains(&target) {
                             return Err(Error::Unsupported);
                         }
                         relations.required.insert(target);

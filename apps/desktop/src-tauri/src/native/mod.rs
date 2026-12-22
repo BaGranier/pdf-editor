@@ -44,7 +44,8 @@ impl Source {
             if copy.input != input {
                 return Err("Conflict");
             }
-        } else if !request.changes.is_empty()
+        } else if self.revision != 0
+            || !request.changes.is_empty()
             || request
                 .occurrences
                 .iter()
@@ -97,6 +98,7 @@ struct SourceInfo {
     can_delete: Vec<bool>,
     controls: Vec<Value>,
     can_duplicate: bool,
+    can_reorder: bool,
     edit_error: Option<&'static str>,
 }
 
@@ -144,10 +146,13 @@ fn read_pdf(path: &std::path::Path) -> Result<Vec<u8>> {
     if !path.symlink_metadata().is_ok_and(|m| m.is_file()) {
         return Err("Io");
     }
-    let mut bytes = Vec::new();
-    File::open(path)
-        .map_err(|_| "Io")?
-        .take(MAX_BYTES as u64 + 1)
+    let file = File::open(path).map_err(|_| "Io")?;
+    let len = file.metadata().map_err(|_| "Io")?.len();
+    if len > MAX_BYTES as u64 {
+        return Err("ResourceLimit");
+    }
+    let mut bytes = Vec::with_capacity(len as usize + 1);
+    file.take(MAX_BYTES as u64 + 1)
         .read_to_end(&mut bytes)
         .map_err(|_| "Io")?;
     if bytes.len() > MAX_BYTES {
@@ -185,7 +190,7 @@ async fn native_open(window: WebviewWindow, state: State<'_, Store>) -> Result<R
         if let Some((id, _)) = session.sources.iter().find(|(_, s)| s.path == path) {
             return Ok(Response::new(json!({"existing":id}).to_string()));
         }
-        if session.sources.len() >= 6 {
+        if session.sources.len() >= 12 {
             return Err("ResourceLimit");
         }
         let bytes = read_pdf(&path)?;
@@ -199,7 +204,7 @@ async fn native_open(window: WebviewWindow, state: State<'_, Store>) -> Result<R
         {
             return Err("ResourceLimit");
         }
-        let document = Document::open(&bytes).map_err(code)?;
+        let document = Document::open_for_viewing(&bytes).map_err(code)?;
         let rotations = document.rotations();
         let mut budget = 256 * 1024usize;
         let info = SourceInfo {
@@ -221,8 +226,9 @@ async fn native_open(window: WebviewWindow, state: State<'_, Store>) -> Result<R
             rotations,
             can_delete: document.can_delete(),
             can_duplicate: document.can_duplicate(),
+            can_reorder: document.can_reorder(),
             edit_error: match document.access() {
-                Access::Organize => None,
+                Access::Organize | Access::Preserve { .. } => None,
                 Access::Protected => Some("PermissionDenied"),
                 Access::ReadOnly => Some("Unsupported"),
             },
@@ -255,15 +261,20 @@ async fn native_open(window: WebviewWindow, state: State<'_, Store>) -> Result<R
 }
 
 #[tauri::command]
-fn native_release(window: WebviewWindow, state: State<'_, Store>, id: String) -> Result<()> {
+async fn native_release(window: WebviewWindow, state: State<'_, Store>, id: String) -> Result<()> {
     caller(&window)?;
-    state
-        .try_lock()
-        .map_err(|_| "Conflict")?
-        .sources
-        .remove(&id)
-        .ok_or("Conflict")?;
-    Ok(())
+    let store = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        store
+            .lock()
+            .map_err(|_| "Conflict")?
+            .sources
+            .remove(&id)
+            .ok_or("Conflict")?;
+        Ok(())
+    })
+    .await
+    .map_err(|_| "EngineUnavailable")?
 }
 
 #[tauri::command]
@@ -336,7 +347,7 @@ impl ComposeInput {
     }
 
     fn parse(raw: &str) -> Result<Self> {
-        if raw.len() > 256 * 1024 {
+        if raw.len() > 1024 * 1024 {
             return Err("ResourceLimit");
         }
         let request: Self = serde_json::from_str(raw).map_err(|_| "Unsupported")?;
@@ -393,6 +404,11 @@ async fn native_preview(
     let store = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let mut session = store.try_lock().map_err(|_| "Conflict")?;
+        // A rejected PDF.js preview is never reusable. The shared workspace
+        // serializes exports, so keep only one pending candidate per session.
+        for source in session.sources.values_mut() {
+            source.pending = None;
+        }
         let source = session.sources.get_mut(request.id()).ok_or("Conflict")?;
         source.prepare(&request, input).map(Response::new)
     })
@@ -433,12 +449,20 @@ async fn native_compose(
         }
         let source = session.sources.get(request.id()).ok_or("Conflict")?;
         source.check(&request, &input)?;
+        // Consume an accepted preview even on cancellation. A subsequent
+        // attempt must validate its own revision before publication.
+        let accepted = session
+            .sources
+            .get_mut(request.id())
+            .ok_or("Conflict")?
+            .accepted
+            .take();
         let dest = choose(true).ok_or("Cancelled")?;
         session.next += 1;
         session.uncertain = true;
         let source = session.sources.get(request.id()).ok_or("Conflict")?;
         // Publish exactly the verified bytes shown by PDF.js.
-        let bytes = source.accepted.as_ref().map_or(&source.bytes, |p| &p.bytes);
+        let bytes = accepted.as_ref().map_or(&source.bytes, |p| &p.bytes);
         let result = publication::publish(&dest, bytes, request.plan_revision, session.next);
         session.uncertain = matches!(result, Err("CommitUnknown"));
         result
@@ -545,6 +569,7 @@ mod tests {
                 can_delete: vec![true; 4],
                 controls: vec![],
                 can_duplicate: true,
+                can_reorder: true,
                 edit_error: None,
             },
             revision: 0,

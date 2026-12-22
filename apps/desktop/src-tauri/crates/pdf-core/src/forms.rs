@@ -14,6 +14,7 @@ pub struct Field {
     pub options: Vec<String>,
     pub read_only: bool,
     pub rect: [f32; 4],
+    pub widgets: Vec<[f32; 4]>,
 }
 
 fn string(obj: &PdfObject) -> Result<String> {
@@ -65,6 +66,7 @@ fn describe(widget: &PdfObject, field: &PdfObject) -> Result<Field> {
         .transpose()?
         .unwrap_or_default();
     let mut options = Vec::new();
+    let mut widgets = Vec::new();
     let mut locked = flags & 1 != 0 || integer(widget, "F")? & (1 | 2 | 32 | 64 | 128 | 512) != 0;
     for key in ["MK", "AA", "A", "RV", "MaxLen", "TI", "OptScripts"] {
         locked |= has(widget, key)? || has(field, key)?;
@@ -102,6 +104,7 @@ fn describe(widget: &PdfObject, field: &PdfObject) -> Result<Field> {
                     {
                         locked = true
                     }
+                    widgets.push(rect(&get(&child, "Rect")?)?);
                     let on = button(&child)?;
                     if string(&get(&child, "AS")?)? != (if on == value { &on } else { "Off" })
                         || options.contains(&on)
@@ -138,6 +141,7 @@ fn describe(widget: &PdfObject, field: &PdfObject) -> Result<Field> {
         options,
         read_only: locked,
         rect: r,
+        widgets,
     })
 }
 

@@ -4,6 +4,9 @@
 
 mod editing;
 mod forms;
+mod notes;
+pub use notes::Note;
+mod preserve;
 mod relations;
 mod text;
 pub use editing::{Edit, Mark};
@@ -12,10 +15,10 @@ use mupdf::pdf::{PdfDocument, PdfObject, PdfWriteOptions, Permission};
 use std::collections::BTreeSet;
 pub use text::Span;
 
-pub const MAX_BYTES: usize = 25 * 1024 * 1024;
-pub const MAX_PAGES: usize = 500;
+pub const MAX_BYTES: usize = 96 * 1024 * 1024;
+pub const MAX_PAGES: usize = 3000;
 pub const ENGINE_BUILD: &str = "mupdf-1.27.2-rs-0.8.0";
-const MAX_OBJECTS: usize = 10_000;
+const MAX_OBJECTS: usize = 150_000;
 const MAX_TREE_DEPTH: usize = 32;
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -41,6 +44,7 @@ type Result<T> = std::result::Result<T, Error>;
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum Access {
     Organize,
+    Preserve { reorder: bool },
     Protected,
     ReadOnly,
 }
@@ -62,6 +66,16 @@ struct Page {
 
 impl Document {
     pub fn open(bytes: &[u8]) -> Result<Self> {
+        Self::inspect(bytes, false)
+    }
+
+    /// The viewer may display a repaired cross-reference table only after
+    /// checking the tree, geometry and streams. Repairs never grant writes.
+    pub fn open_for_viewing(bytes: &[u8]) -> Result<Self> {
+        Self::inspect(bytes, true)
+    }
+
+    fn inspect(bytes: &[u8], viewing: bool) -> Result<Self> {
         if bytes.len() > MAX_BYTES {
             return Err(Error::Limit);
         }
@@ -69,7 +83,7 @@ impl Document {
         if document.needs_password()? {
             return Err(Error::Protected);
         }
-        if !document.can_be_saved_incrementally() {
+        if !viewing && !document.can_be_saved_incrementally() {
             // In 1.27.2 this is false for repaired files and after redaction.
             return Err(Error::Invalid);
         }
@@ -93,26 +107,39 @@ impl Document {
             | Permission::MODIFY
             | Permission::FORM
             | Permission::COPY;
-        let access = if encrypted
+        let mut access = if encrypted
             || !document.permissions().contains(rights)
             || has(&catalog, "Perms")?
             || has(&catalog, "AcroForm")? && has_signed_fields(&catalog)?
         {
             Access::Protected
-        } else if qualifies_catalog(&catalog)? && qualifies_pages(&pages)? {
-            match relations::inspect(&catalog, &pages) {
-                Ok(found) => {
-                    relations = found;
-                    Access::Organize
-                }
-                Err(_) => Access::ReadOnly,
-            }
         } else {
-            Access::ReadOnly
+            // Complete graph qualification is required only for destructive
+            // organization. A failure there does not rule out in-place edits.
+            let simple = qualifies_catalog(&catalog)? && qualifies_pages(&pages)?;
+            let graph = relations::inspect(&catalog, &pages);
+            if simple && graph.is_ok() {
+                relations = graph?;
+                Access::Organize
+            } else {
+                match preserve::inspect(&catalog, &pages) {
+                    Ok(reorder) => {
+                        // Only the original form checker may authorize writes
+                        // to fields. Other widgets remain untouched.
+                        relations.qualified_fields = graph.is_ok();
+                        Access::Preserve { reorder }
+                    }
+                    Err(Error::Protected) => Access::Protected,
+                    Err(_) => Access::ReadOnly,
+                }
+            }
         };
         // MuPDF can repair lazily while resolving objects.
         if !document.can_be_saved_incrementally() {
-            return Err(Error::Invalid);
+            if !viewing {
+                return Err(Error::Invalid);
+            }
+            access = Access::ReadOnly;
         }
         Ok(Self {
             pages,
@@ -137,6 +164,12 @@ impl Document {
             .map(|p| self.access == Access::Organize && !self.relations.required.contains(&p.id))
             .collect()
     }
+    pub fn can_reorder(&self) -> bool {
+        matches!(
+            self.access,
+            Access::Organize | Access::Preserve { reorder: true }
+        )
+    }
     pub fn can_duplicate(&self) -> bool {
         self.access == Access::Organize && !self.relations.annotated
     }
@@ -152,18 +185,44 @@ impl Document {
     pub fn organize(self, plan: &[(usize, usize, bool)]) -> Result<Vec<u8>> {
         self.edit(plan, &vec![Vec::new(); plan.len().min(MAX_PAGES)])
     }
+    pub fn notes(&self, index: usize) -> Result<Vec<Note>> {
+        if matches!(self.access, Access::Protected | Access::ReadOnly) {
+            return Err(Error::Unsupported);
+        }
+        notes::list(&self.pages.get(index).ok_or(Error::InvalidPlan)?.object)
+    }
     pub fn controls(&self, index: usize) -> Result<(Vec<Field>, Option<Span>)> {
-        if self.access != Access::Organize {
+        if matches!(self.access, Access::Protected | Access::ReadOnly) {
             return Err(Error::Unsupported);
         }
         let page = &self.pages.get(index).ok_or(Error::InvalidPlan)?.object;
-        Ok((forms::fields(page)?, text::span(page).ok()))
+        let fields = if self.access == Access::Organize || self.relations.qualified_fields {
+            forms::fields(page).unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        Ok((fields, text::span(page).ok()))
     }
     /// Each tuple is a source index, clockwise delta and blank-page flag.
     /// The private transaction is consumed even if one of the edits fails.
     pub fn edit(mut self, plan: &[(usize, usize, bool)], changes: &[Vec<Edit>]) -> Result<Vec<u8>> {
         match self.access {
             Access::Organize => {}
+            Access::Preserve { reorder } => {
+                if plan.len() != self.pages.len()
+                    || plan
+                        .iter()
+                        .enumerate()
+                        .any(|(i, &(source, _, blank))| blank || (!reorder && source != i))
+                    || (!self.relations.qualified_fields
+                        && changes
+                            .iter()
+                            .flatten()
+                            .any(|e| matches!(e, Edit::Field { .. })))
+                {
+                    return Err(Error::Unsupported);
+                }
+            }
             Access::Protected => return Err(Error::Protected),
             Access::ReadOnly => return Err(Error::Unsupported),
         }
@@ -175,7 +234,13 @@ impl Document {
             return Err(Error::InvalidPlan);
         }
         let mut seen = BTreeSet::new();
+        let same_order = plan.len() == self.pages.len()
+            && plan
+                .iter()
+                .enumerate()
+                .all(|(i, &(p, _, blank))| i == p && !blank);
         let mut selection = Vec::new();
+        let mut original_annotations = Vec::new();
         let mut kids = self.document.new_array_with_capacity(plan.len() as i32)?;
         for &(index, delta, blank) in plan {
             let original = self.pages.get(index).ok_or(Error::InvalidPlan)?;
@@ -198,16 +263,21 @@ impl Document {
             } else {
                 original.object.try_clone()?
             };
-            for key in ["Resources", "MediaBox", "CropBox"] {
-                if blank && key == "Resources" {
-                    continue;
+            original_annotations.push(preserve::annotation_ids(&page)?);
+            if !same_order {
+                for key in ["Resources", "MediaBox", "CropBox"] {
+                    if blank && key == "Resources" {
+                        continue;
+                    }
+                    if let Some(value) = original.object.get_dict_inheritable(key)? {
+                        page.dict_put(key, value)?;
+                    }
                 }
-                if let Some(value) = original.object.get_dict_inheritable(key)? {
-                    page.dict_put(key, value)?;
-                }
+                page.dict_put("Parent", self.root.try_clone()?)?;
             }
-            page.dict_put("Rotate", self.document.new_int(angle as i32)?)?;
-            page.dict_put("Parent", self.root.try_clone()?)?;
+            if delta != 0 || !same_order {
+                page.dict_put("Rotate", self.document.new_int(angle as i32)?)?;
+            }
             selection.push((page.as_indirect()?, angle));
             kids.array_push(page)?;
         }
@@ -220,9 +290,11 @@ impl Document {
                 editing::apply(&mut self.document, &mut page, edits)?;
             }
         }
-        self.root.dict_put("Kids", kids)?;
-        self.root
-            .dict_put("Count", self.document.new_int(plan.len() as i32)?)?;
+        if !same_order {
+            self.root.dict_put("Kids", kids)?;
+            self.root
+                .dict_put("Count", self.document.new_int(plan.len() as i32)?)?;
+        }
 
         let mut bytes = Vec::new();
         self.document
@@ -238,7 +310,7 @@ impl Document {
                 Error::Integrity
             }
         })?;
-        if output.access != Access::Organize
+        if matches!(output.access, Access::Protected | Access::ReadOnly)
             || !output
                 .pages
                 .iter()
@@ -247,7 +319,14 @@ impl Document {
         {
             return Err(Error::Integrity);
         }
-        for (page, edits) in output.pages.iter().zip(changes) {
+        for ((page, edits), before) in output.pages.iter().zip(changes).zip(original_annotations) {
+            let after = preserve::annotation_ids(&page.object)?;
+            if !after.starts_with(&before)
+                || after.len()
+                    != before.len() + edits.iter().filter(|e| matches!(e, Edit::Mark(_))).count()
+            {
+                return Err(Error::Integrity);
+            }
             editing::verify(&page.object, edits)?;
         }
         Ok(bytes)

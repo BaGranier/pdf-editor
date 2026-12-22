@@ -13,6 +13,10 @@ pub(super) struct Change {
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase", deny_unknown_fields)]
 enum Payload {
+    Note {
+        id: i32,
+        value: String,
+    },
     Field {
         name: String,
         value: String,
@@ -23,6 +27,12 @@ enum Payload {
     },
     Mark {
         kind: String,
+        #[serde(default)]
+        angle: f32,
+        #[serde(default)]
+        offset: [f32; 2],
+        #[serde(default)]
+        author: String,
         rect: [f32; 4],
         color: [u8; 3],
         opacity: f32,
@@ -43,6 +53,10 @@ pub(super) fn group(occurrences: &[Occurrence], changes: &[Change]) -> Result<Ve
             .position(|o| o.occurrence_id == change.occurrence_id)
             .ok_or("Conflict")?;
         groups[i].push(match &change.edit {
+            Payload::Note { id, value } => Edit::Note {
+                id: *id,
+                value: value.clone(),
+            },
             Payload::Field { name, value } => Edit::Field {
                 name: name.clone(),
                 value: value.clone(),
@@ -53,6 +67,9 @@ pub(super) fn group(occurrences: &[Occurrence], changes: &[Change]) -> Result<Ve
             },
             Payload::Mark {
                 kind,
+                angle,
+                offset,
+                author,
                 rect,
                 color,
                 opacity,
@@ -61,6 +78,9 @@ pub(super) fn group(occurrences: &[Occurrence], changes: &[Change]) -> Result<Ve
                 points,
             } => Edit::Mark(Mark {
                 kind: kind.clone(),
+                angle: *angle,
+                offset: *offset,
+                author: author.clone(),
                 rect: *rect,
                 color: *color,
                 opacity: *opacity,
@@ -82,11 +102,17 @@ pub(super) fn controls(doc: &Document, index: usize) -> Value {
         .map(|f| {
             json!({
                 "name":f.name,"fieldType":f.kind,"value":f.value,"readOnly":f.read_only,
-                "rect":f.rect,"options":f.options
+                "rect":f.rect,"options":f.options,"widgets":f.widgets
             })
         })
         .collect::<Vec<_>>();
-    json!({"fields":fields,"span":span.map(|s|json!({"text":s.text,"rect":s.rect}))})
+    let notes: Vec<_> = doc
+        .notes(index)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|n| json!({"id":n.id,"rect":n.rect,"content":n.content,"author":n.author}))
+        .collect();
+    json!({"notes":notes,"fields":fields,"span":span.map(|s|json!({"text":s.text,"rect":s.rect}))})
 }
 
 impl Change {
@@ -98,6 +124,9 @@ impl Change {
         let controls = controls.get(o.source_page_index).ok_or("Conflict")?;
         let allowed = match &self.edit {
             Payload::Mark { .. } => true,
+            Payload::Note { id, .. } => controls["notes"]
+                .as_array()
+                .is_some_and(|notes| notes.iter().any(|note| note["id"] == *id)),
             Payload::Field { name, .. } => controls["fields"].as_array().is_some_and(|fields| {
                 fields
                     .iter()

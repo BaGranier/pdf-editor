@@ -7,6 +7,7 @@ use std::fmt::Write;
 #[derive(Clone, Debug)]
 pub enum Edit {
     Mark(Mark),
+    Note { id: i32, value: String },
     Field { name: String, value: String },
     Replace { original: String, value: String },
 }
@@ -14,6 +15,9 @@ pub enum Edit {
 #[derive(Clone, Debug)]
 pub struct Mark {
     pub kind: String,
+    pub author: String,
+    pub angle: f32,
+    pub offset: [f32; 2],
     pub rect: [f32; 4],
     pub color: [u8; 3],
     pub opacity: f32,
@@ -89,11 +93,13 @@ fn add_mark(doc: &mut PdfDocument, page: &mut PdfObject, mark: &Mark) -> Result<
         || y < bottom
         || right > max_x
         || top > max_y
-        || w < 2.
-        || h < 2.
-        || !(0.05..=1.).contains(&mark.opacity)
+        || w < 1.
+        || h < 1.
+        || !(0.0..=1.).contains(&mark.opacity)
         || !(0.5..=96.).contains(&s)
-        || !ascii(&mark.text)
+        || (mark.kind != "comment" && !ascii(&mark.text))
+        || !(-180.0..=180.0).contains(&mark.angle)
+        || mark.offset.iter().any(|v| !(-0.4..=0.4).contains(v))
         || mark.points.len() > 2048
     {
         return Err(Error::InvalidPlan);
@@ -102,7 +108,8 @@ fn add_mark(doc: &mut PdfDocument, page: &mut PdfObject, mark: &Mark) -> Result<
     let text = matches!(kind, "text" | "watermark" | "comment");
     let ink = matches!(kind, "ink" | "signature");
     if text == mark.text.trim().is_empty()
-        || ink == mark.points.is_empty()
+        || (kind != "line" && ink == mark.points.is_empty())
+        || (kind == "line" && !matches!(mark.points.len(), 0 | 2))
         || (!text && s > w.min(h))
     {
         return Err(Error::InvalidPlan);
@@ -128,11 +135,31 @@ fn add_mark(doc: &mut PdfDocument, page: &mut PdfObject, mark: &Mark) -> Result<
             if s < 4. || s * 0.6 * mark.text.len() as f32 + 2. > w || s * 1.25 > h {
                 return Err(Error::Overflow);
             }
-            paint.push_str(&format!(
-                "BT /F0 {s:.4} Tf 1 {:.4} Td ({}) Tj ET",
-                h - s,
-                literal(&mark.text)
-            ));
+            if kind == "watermark" {
+                let (sin, cos) = mark.angle.to_radians().sin_cos();
+                let x = w * (0.5 + mark.offset[0]);
+                let y = h * (0.5 + mark.offset[1]);
+                writeln!(
+                    paint,
+                    "{cos:.6} {sin:.6} {:.6} {cos:.6} {x:.4} {y:.4} cm",
+                    -sin
+                )
+                .unwrap();
+                writeln!(
+                    paint,
+                    "BT /F0 {s:.4} Tf {:.4} {:.4} Td ({}) Tj ET",
+                    -s * 0.3 * mark.text.len() as f32,
+                    -s * 0.35,
+                    literal(&mark.text)
+                )
+                .unwrap();
+            } else {
+                paint.push_str(&format!(
+                    "BT /F0 {s:.4} Tf 1 {:.4} Td ({}) Tj ET",
+                    h - s,
+                    literal(&mark.text)
+                ));
+            }
             annot.dict_put("DA", doc.new_string(&format!("/F0 {s:.4} Tf {rgb} rg"))?)?;
             if kind == "text" {
                 "FreeText"
@@ -171,7 +198,11 @@ fn add_mark(doc: &mut PdfDocument, page: &mut PdfObject, mark: &Mark) -> Result<
         }
         "ink" | "signature" | "line" => {
             let line = [[0., 0.], [1., 1.]];
-            let points = if ink { mark.points.as_slice() } else { &line };
+            let points = if mark.points.is_empty() {
+                &line[..]
+            } else {
+                mark.points.as_slice()
+            };
             if points.len() < 2 {
                 return Err(Error::InvalidPlan);
             }
@@ -208,11 +239,15 @@ fn add_mark(doc: &mut PdfDocument, page: &mut PdfObject, mark: &Mark) -> Result<
     annot.dict_put("P", page.try_clone()?)?;
     annot.dict_put("Subj", doc.new_string(kind)?)?;
     if text {
-        annot.dict_put("Contents", doc.new_string(&mark.text)?)?;
+        annot.dict_put("Contents", notes::string(doc, &mark.text)?)?;
+        if !mark.author.is_empty() {
+            annot.dict_put("T", notes::string(doc, &mark.author)?)?;
+        }
     }
     annot.dict_put("AP", appearance(doc, w, h, mark.opacity, &paint)?)?;
     let mut annots = match page.get_dict("Annots")? {
         Some(a) if a.is_array()? => a.copy_array()?,
+        Some(a) if !a.is_null()? => return Err(Error::Unsupported),
         _ => doc.new_array()?,
     };
     annots.array_push(doc.add_object(&annot)?)?;
@@ -223,8 +258,12 @@ fn add_mark(doc: &mut PdfDocument, page: &mut PdfObject, mark: &Mark) -> Result<
 pub(super) fn apply(doc: &mut PdfDocument, page: &mut PdfObject, edits: &[Edit]) -> Result<()> {
     let mut names = BTreeSet::new();
     let mut replaced = false;
+    let mut updated = BTreeSet::new();
     for edit in edits {
         match edit {
+            Edit::Note { id, value } if updated.insert(*id) => {
+                notes::update(doc, page, *id, value)?
+            }
             Edit::Mark(m) => add_mark(doc, page, m)?,
             Edit::Field { name, value } if names.insert(name) => {
                 super::forms::set(doc, page, name, value)?
@@ -243,6 +282,14 @@ pub(super) fn verify(page: &PdfObject, edits: &[Edit]) -> Result<()> {
     let mut count = 0;
     for edit in edits.iter().rev() {
         match edit {
+            Edit::Note { id, value } => {
+                if !notes::list(page)?
+                    .iter()
+                    .any(|n| n.id == *id && n.content == *value)
+                {
+                    return Err(Error::Integrity);
+                }
+            }
             Edit::Mark(m) => {
                 count += 1;
                 let list = get(page, "Annots")?;
