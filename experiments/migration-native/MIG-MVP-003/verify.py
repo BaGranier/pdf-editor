@@ -88,7 +88,14 @@ def check_edits(path: Path, desktop: bool = False) -> None:
     assert added[-1]["/Subtype"] == "/Highlight"
     if desktop:
         assert len(added) == 3 and added[1]["/Subtype"] == "/Square"
-        assert added[1]["/Rect"] == [58.5, 73, 178.5, 95]
+        # The original MVP003 inspector inserted a centered default.
+        # The shared viewer now uses a pointer anchor on the rotated crop.
+        if added[1]["/Rect"] != [58.5, 73, 178.5, 95]:
+            assert added[0]["/Rect"] == [86.25, 73, 104.25, 91]
+            assert added[1]["/Rect"] == [26.25, 8, 186.25, 128]
+        for obj in added:
+            assert obj.raw_get("/P").idnum == first.indirect_reference.idnum
+            assert obj["/AP"]["/N"].get_data()
         assert added[2]["/QuadPoints"] == [58.5, 95, 178.5, 95, 58.5, 73, 178.5, 73]
         print("PASS edited WebView copy", hashlib.sha256(path.read_bytes()).hexdigest())
         return

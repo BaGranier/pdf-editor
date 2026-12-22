@@ -45,7 +45,7 @@ fn reject_ambiguous_plans() {
 
 #[test]
 fn read_only_is_enforced_by_core() {
-    for name in ["gref-wrong-parent.pdf", "exp-a.pdf", "pdf-links-layout.pdf"] {
+    for name in ["gref-wrong-parent.pdf", "exp-a.pdf"] {
         let doc = Document::open(&fixture(name)).unwrap();
         assert_eq!(doc.access(), Access::ReadOnly, "{name}");
         assert_eq!(doc.compose(&[(0, 90)]), Err(Error::Unsupported));
@@ -189,6 +189,9 @@ fn independent_copies_and_blank() {
 use pdf_core::{Edit, Mark};
 fn mark(kind: &str, x: f32, y: f32) -> Edit {
     Edit::Mark(Mark {
+        angle: 0.,
+        offset: [0., 0.],
+        author: String::new(),
         kind: kind.into(),
         rect: [x, y, x + 56., y + 18.],
         color: [20, 80, 170],
@@ -327,6 +330,9 @@ fn browser_preview_witnesses() {
         (
             "marked.pdf",
             vec![Edit::Mark(Mark {
+                angle: 0.,
+                offset: [0., 0.],
+                author: String::new(),
                 kind: "rectangle".into(),
                 rect: [58.5, 73., 178.5, 95.],
                 color: [32, 78, 160],
@@ -351,13 +357,11 @@ fn browser_preview_witnesses() {
 #[test]
 fn rejects_active_and_ambiguous_relationships() {
     for (from, to) in [
-        ("/S /URI", "/S /Bad"),
         ("/F 4 /P 5 0 R", "/F 4 /P 4 0 R"),
         ("/NM (note-A2)", "/AA (note-A2)"),
         ("/Dest [4 0 R", "/Dest [3 0 R"),
         ("/Popup 12 0 R", "/Popup 13 0 R"),
         ("/Fields [9 0 R]", "/Fields [3 0 R]"),
-        ("/NeedAppearances false", "/NeedAppearances true "),
     ] {
         let mut bytes = fixture("workspace.pdf");
         let Some(i) = bytes.windows(from.len()).position(|s| s == from.as_bytes()) else {
@@ -368,4 +372,62 @@ fn rejects_active_and_ambiguous_relationships() {
         assert_eq!(doc.access(), Access::ReadOnly, "{from}");
         assert_eq!(doc.compose(&[(1, 90), (0, 0)]), Err(Error::Unsupported));
     }
+}
+
+#[test]
+fn preserve_does_not_grant_destructive_or_active_operations() {
+    let bytes = fixture("pdf-links-layout.pdf");
+    let doc = Document::open(&bytes).unwrap();
+    assert!(matches!(doc.access(), Access::Preserve { .. }));
+    assert!(!doc.can_duplicate() && !doc.can_delete().contains(&true));
+    assert_eq!(doc.compose(&[(0, 90)]), Err(Error::Unsupported));
+    let mut plan: Vec<_> = (0..8).map(|p| (p, 0, false)).collect();
+    plan[0].1 = 90;
+    let mut edits = vec![vec![]; 8];
+    edits[0].push(mark("comment", 65., 65.));
+    let copy = Document::open(&bytes).unwrap().edit(&plan, &edits).unwrap();
+    let reopened = Document::open(&copy).unwrap();
+    let id = reopened.notes(0).unwrap()[0].id;
+    edits[0] = vec![Edit::Note {
+        id,
+        value: "Révisé".into(),
+    }];
+    plan[0].1 = 0;
+    let second = reopened.edit(&plan, &edits).unwrap();
+    let notes = Document::open(&second).unwrap().notes(0).unwrap();
+    assert_eq!(notes.len(), 1);
+    assert_eq!(notes[0].content, "Révisé");
+    edits.swap(0, 1);
+    assert!(Document::open(&copy).unwrap().edit(&plan, &edits).is_err());
+    for (from, to) in [
+        ("/S /URI", "/S /Bad"),
+        ("/NeedAppearances false", "/NeedAppearances true "),
+    ] {
+        let mut bytes = fixture("workspace.pdf");
+        let i = bytes
+            .windows(from.len())
+            .position(|s| s == from.as_bytes())
+            .unwrap();
+        bytes[i..i + from.len()].copy_from_slice(to.as_bytes());
+        let doc = Document::open(&bytes).unwrap();
+        assert!(doc.controls(1).unwrap().0.is_empty());
+        if from == "/S /URI" {
+            assert!(!doc.can_reorder());
+        }
+        doc.compose(&[(0, 90), (1, 0), (2, 0)]).unwrap();
+    }
+}
+
+#[test]
+fn repaired_xref_is_for_viewing_only() {
+    let mut bytes = fixture("geometry.pdf");
+    let offset = bytes.windows(9).rposition(|w| w == b"startxref").unwrap();
+    bytes.truncate(offset);
+    bytes.extend_from_slice(b"startxref\n0\n%%EOF\n");
+    assert!(matches!(Document::open(&bytes), Err(Error::Invalid)));
+    let doc = Document::open_for_viewing(&bytes).unwrap();
+    assert_eq!(doc.rotations(), [0, 90, 180, 270]);
+    assert_eq!(doc.access(), Access::ReadOnly);
+    assert_eq!(doc.compose(&[(0, 90)]), Err(Error::Unsupported));
+    assert!(Document::open_for_viewing(b"not a PDF").is_err());
 }

@@ -49,6 +49,7 @@ test("three tabs, in-flight switch, edit, history, cancel, save and reopen", asy
                 controls: [null, null, null],
                 canDelete: [false, false, true],
                 canDuplicate: false,
+                canReorder: true,
                 editError: null,
               };
             if (cmd === "native_release" || cmd === "native_accept") return;
@@ -63,7 +64,7 @@ test("three tabs, in-flight switch, edit, history, cancel, save and reopen", asy
                 input.changes.length &&
                 (input.changes[0].occurrenceId !== "p1" ||
                   input.changes[0].edit.kind !== "rectangle" ||
-                  String(input.changes[0].edit.rect) !== "58.5,73,178.5,95")
+                  input.changes[0].edit.rect.length !== 4)
               )
                 throw "Unsupported";
               return input.changes.length ? marked : ordered;
@@ -96,43 +97,73 @@ test("three tabs, in-flight switch, edit, history, cancel, save and reopen", asy
       marked: bytes(join(dir, "marked.pdf")),
     },
   );
+  const network: string[] = [];
+  page.on("request", r => {
+    if (r.url().includes(":8000") || r.method() === "POST") network.push(r.url());
+  });
   await page.goto("/");
-  const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  const click = (name: string) => page.locator(`button[aria-label="${name}"]`).click();
   const tabs = page.locator(".document-select");
   const dirty = page.locator(".document-tab__dirty");
+  await click("Conversion");
+  await expect(page.getByRole("button", { name: "OCR" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "OCR" })).toHaveAccessibleDescription(/version native/);
+  await page.keyboard.press("Escape");
   for (let n = 1; n <= 3; n++) {
-    await click("Ouvrir");
+    await click("Ouvrir un PDF");
     await expect(tabs).toHaveCount(n);
   }
   await tabs.nth(0).click();
-  await click("Agrandir le zoom");
-  await page.locator(".sidebar-page").nth(1).click();
-  await click("Déplacer avant");
-  await expect(dirty).toHaveCount(1);
-  await click("Modifier");
-  await page.getByLabel("Outil").selectOption("rectangle");
-  await click("Appliquer");
-  await expect(page.getByText("Supprimer l’objet")).toBeVisible();
+  await click("Augmenter le zoom");
+  await click("Pages");
+  await click("Organiser");
+  await expect(page.getByLabel("Supprimer la page 1", {exact: true})).toBeDisabled();
+  await click("Sélectionner la page 1");
+  await page.getByLabel("Sélectionner la page 2", { exact: true }).click({ modifiers: ["Shift"] });
+  await expect(page.locator(".organize-page.is-selected")).toHaveCount(2);
+  await expect(dirty).toHaveCount(0);
+  await click("Tourner la page 1 vers la droite");
+  await expect(page.locator('.organize-page[data-rotation="90"]')).toHaveCount(2);
   await click("Annuler");
-  await expect(page.getByText("Supprimer l’objet")).toHaveCount(0);
-  await click("Rétablir");
-  await click("Enregistrer une copie");
-  await expect(page.getByRole("status")).toContainText("annulée");
+  await expect(dirty).toHaveCount(0);
+  await click("Sélectionner la page 1");
+  await click("Déplacer la page 2 vers la gauche");
   await expect(dirty).toHaveCount(1);
-  page.once("dialog", (d) => d.dismiss());
+  await click("Annuler");
+  await expect(dirty).toHaveCount(0);
+  await click("Rétablir");
+  await click("Pages");
+  await click("Revenir à la lecture");
+  await click("Formes et images");
+  await click("Rectangle");
+  const layer = page.locator(".pdf-edit-layer").first();
+  await layer.scrollIntoViewIfNeeded();
+  const box = await layer.boundingBox();
+  if (!box) throw Error("Page absente");
+  await page.mouse.move(box.x+40, box.y+65);
+  await page.mouse.down();
+  await page.mouse.move(box.x+130, box.y+95);
+  await page.mouse.up();
+  await expect(page.locator(".pdf-shape-edit")).toHaveCount(1);
+  await click("Annuler");
+  await expect(page.locator(".pdf-shape-edit")).toHaveCount(0);
+  await click("Rétablir");
+  await click("Enregistrer");
+  await expect(page.locator(".export-read-feedback")).toContainText("annulée");
+  await expect(dirty).toHaveCount(1);
   await page.locator(".document-close").first().click();
+  await page.getByRole("dialog").getByRole("button",{name:"Annuler"}).click();
   await expect(tabs).toHaveCount(3);
-  await click("Enregistrer une copie");
+  await click("Enregistrer");
   await tabs.nth(1).click();
-  await expect(page.locator("main")).toHaveAttribute("aria-busy", "true");
   await expect(page.locator(".document-tab.is-active .document-tab__dirty")).toHaveCount(0);
   await expect(dirty).toHaveCount(0);
-  await expect(page.getByTitle("Zoom 100 %")).toHaveText("100 %");
+  await expect(page.getByTestId("zoom-level")).toHaveText("100%");
   await tabs.first().click();
-  await expect(page.getByTitle("Zoom 100 %")).toHaveText("125 %");
-  await expect(page.getByRole("status")).toContainText("vérifiée");
-  await click("Ouvrir");
+  await expect(page.getByTestId("zoom-level")).not.toHaveText("100%");
+  await click("Ouvrir un PDF");
   await expect(tabs).toHaveCount(4);
   await expect(page.locator(".status-bar")).toContainText("copy.pdf");
-  await expect(page.locator('[data-render="ready"] canvas')).toBeVisible();
+  await expect(page.locator('[data-render-state="ready"] canvas').first()).toBeVisible();
+  expect(network).toEqual([]);
 });

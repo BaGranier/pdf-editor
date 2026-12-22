@@ -57,7 +57,7 @@ describe("native single-document history", () => {
     });
     await expect(save(pages, 3)).rejects.toBe("CommitUnknown");
     expect(message("CommitUnknown")).toContain("incertaine");
-    expect(message("Unsupported")).toContain("formulaires");
+    expect(message("Unsupported")).toContain("cette page");
     expect(message("Cancelled")).toContain("annulée");
   });
 });

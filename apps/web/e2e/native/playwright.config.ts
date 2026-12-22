@@ -10,7 +10,7 @@ export default defineConfig({
     deviceScaleFactor: 2,
     screenshot: "only-on-failure",
   },
-  webServer: {
+  webServer: process.env.QA_SKIP_WEBSERVERS === "1" ? undefined : {
     cwd: process.cwd(),
     command: "npm run dev",
     url: "http://127.0.0.1:5173",
