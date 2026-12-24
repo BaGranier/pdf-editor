@@ -83,22 +83,26 @@ def check_edits(path: Path, desktop: bool = False) -> None:
     assert items[3]["/Parent"]["/V"] == "BRAVO"
     assert b"(BRAVO)" in items[3]["/AP"]["/N"].get_data()
     added = items[len(original["/Annots"]) :]
-    assert added[0]["/Subtype"] == "/Text"
-    assert added[0]["/Contents"] == ("QA COMMENT" if desktop else "QA (1)")
-    assert added[-1]["/Subtype"] == "/Highlight"
     if desktop:
-        assert len(added) == 3 and added[1]["/Subtype"] == "/Square"
-        # The original MVP003 inspector inserted a centered default.
-        # The shared viewer now uses a pointer anchor on the rotated crop.
-        if added[1]["/Rect"] != [58.5, 73, 178.5, 95]:
-            assert added[0]["/Rect"] == [86.25, 73, 104.25, 91]
-            assert added[1]["/Rect"] == [26.25, 8, 186.25, 128]
+        assert len(added) == 3
+        assert list(first.cropbox) == [12, 8, 225, 160]
+        assert first.indirect_reference.idnum == original.indirect_reference.idnum
+        assert len(second.get("/Annots", [])) == len(before.pages[0].get("/Annots", []))
+        note, = (a for a in added if a["/Subtype"] == "/Text")
+        square, = (a for a in added if a["/Subtype"] == "/Square")
+        highlight, = (a for a in added if a["/Subtype"] == "/Highlight")
+        assert note["/Contents"] == "QA COMMENT"
+        assert note["/Rect"] == [86.25, 73, 104.25, 91]
+        assert square["/Rect"] == [26.25, 8, 186.25, 128]
+        assert highlight["/Rect"] == [58.5, 73, 178.5, 95]
         for obj in added:
             assert obj.raw_get("/P").idnum == first.indirect_reference.idnum
             assert obj["/AP"]["/N"].get_data()
-        assert added[2]["/QuadPoints"] == [58.5, 95, 178.5, 95, 58.5, 73, 178.5, 73]
+        assert highlight["/QuadPoints"] == [58.5, 95, 178.5, 95, 58.5, 73, 178.5, 73]
         print("PASS edited WebView copy", hashlib.sha256(path.read_bytes()).hexdigest())
         return
+    assert added[0]["/Subtype"] == "/Text" and added[0]["/Contents"] == "QA (1)"
+    assert added[-1]["/Subtype"] == "/Highlight"
     assert added[0]["/Rect"] == [160, 60, 216, 78]
     assert added[1]["/QuadPoints"] == [36, 148, 92, 148, 36, 130, 92, 130]
     marks = [ref.get_object() for ref in second["/Annots"]]

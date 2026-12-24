@@ -124,7 +124,11 @@ export function PdfEditLayer({
     event: ReactPointerEvent<HTMLDivElement>,
   ): { x: number; y: number } => {
     const bounds = event.currentTarget.getBoundingClientRect();
-    return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+    // Position in PDF.js viewport pixels, independent of CSS scaling and canvas DPR.
+    return {
+      x: (event.clientX - bounds.left) * (bounds.width ? viewport.width / bounds.width : 1),
+      y: (event.clientY - bounds.top) * (bounds.height ? viewport.height / bounds.height : 1),
+    };
   };
 
   const finishCreation = (event: ReactPointerEvent<HTMLDivElement>) => {

@@ -94,13 +94,26 @@
     step=11;
     await tool("Annotations","Commentaire");
     const layer=one(".pdf-edit-layer");
-    const bounds=layer.getBoundingClientRect();
-    layer.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,button:0,clientX:bounds.left+65,clientY:bounds.top+75}));
+    // GREF A2: CropBox [12 8 225 160], clockwise quarter-turn. Choose
+    // PDF targets before dispatch. WebKit truncates synthetic clientY to
+    // whole CSS pixels, Chromium preserves fractions only for PointerEvent.
+    const at = (type, x, y) => {
+      const bounds=layer.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) throw new Error();
+      const EventType=type==="click" ? MouseEvent : PointerEvent;
+      const event=new EventType(type,{bubbles:true,button:0,detail:0});
+      Object.defineProperties(event,{
+        clientX:{value:bounds.left+(y-8)*bounds.width/152},
+        clientY:{value:bounds.top+(x-12)*bounds.height/213},
+      });
+      layer.dispatchEvent(event);
+    };
+    at("pointerdown",86.25,73);
     await until(() => one(".comment-dialog textarea"));
     await fill(one(".comment-dialog textarea"),"QA COMMENT");
     await click(all(".comment-dialog button").find(b=>b.textContent.trim()==="Ajouter"));
     await tool("Formes et images","Rectangle");
-    layer.dispatchEvent(new MouseEvent("click",{bubbles:true,detail:0,clientX:bounds.left+15,clientY:bounds.top+15}));
+    at("click",26.25,23); // Default 160 × 120 box, clamped to crop bottom.
     await until(() => one(".pdf-shape-edit"));
     await click(label("Sélection"));
     // Supply a deterministic selection rectangle for the rotated fixture.
