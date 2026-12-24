@@ -130,6 +130,7 @@ Le coordinateur ajoute une ligne lors du passage à IN_PROGRESS, dans le même c
 | MIG-MVP-002 | 5e3efc65c74e2a14cb06cdab6a92e1527ba2782e | Codex | Mainteneur (recette Windows et revue) | 1b525cfbfaf6 Debian 12 x86_64 | 2026-12-20T23:22:32Z/2026-12-21T07:22:32Z | aucun | Reprise E0425 sur agent/20261220T232232228955Z · apps/desktop, profil et tests MIG-MVP-002, .gitattributes, scripts, docs, .cache/mvp002-msvc | Codex GPT-6 de la session, variante et effort non exposés |
 | MIG-MVP-003 | 4ca1ca2441dcd4d55cbd9f7e08933dcbe45b3220 | Codex | Mainteneur (recette Windows et revue) | 915f930769aa Debian 12 x86_64 | 2026-12-21T11:37:40Z/2026-12-21T23:59:59Z | Vite QA 5173 | apps/desktop, apps/web, docs, scripts, expériences MIG-MVP-003, .cache/m3 et sorties QA | Codex GPT-6 de la session, effort non exposé |
 | MIG-MVP-003-REWORK-001 | e4773484d107a3d9c2722c1a9d4ec3a2dd67f40d | Codex | Mainteneur (recette et revue) | 33992421faaa Debian 12 x86_64 | 2026-12-22T09:55:00Z/2026-12-22T23:59:59Z | Vite 5173/5174, QA historique 8000 | apps/web, apps/desktop, scripts, docs, expériences migration, .cache/rework et sorties QA | Codex GPT-6, effort non exposé |
+| MIG-MVP-003-REWORK-002 | 869245657273b8ac15ff455a0483cdd73c0297a6 | Codex | Mainteneur (recette et revue) | d91ed038f79b Debian 12 x86_64 | 2026-12-24T09:51:00Z/2026-12-24T23:59:59Z | Vite 5173/5174 et référence QA 8000 | apps/web, apps/desktop, scripts, docs, expériences migration, .cache/r2 et sorties QA | Codex GPT-6, effort non exposé |
 
 ## Mission transversale du 20 décembre 2026
 
@@ -141,3 +142,4 @@ Chaque mission correspond au mandat direct du mainteneur sur la branche de sa se
 | [MIG-MVP-002](tickets/MIG-MVP-002_MUPDF_NATIVE_BACKEND.md) | Codex | PARTIAL | agent/20261220T232232228955Z |
 | [MIG-MVP-003](tickets/MIG-MVP-003_RESTAURATION_FONCTIONNALITES.md) | Codex | PARTIAL | agent/20261221T113740370277Z |
 | [MIG-MVP-003-REWORK-001](tickets/MIG-MVP-003-REWORK-001_PARITE_INTERFACE_ET_COMPATIBILITE_PDF.md) | Codex | PARTIAL | agent/20261222T095330104845Z |
+| [MIG-MVP-003-REWORK-002](tickets/MIG-MVP-003-REWORK-002_STABILISATION_GEOMETRIE_TEXTE_FORMULAIRES.md) | Codex | IN_PROGRESS | agent/20261224T094914173094Z |
