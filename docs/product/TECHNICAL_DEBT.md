@@ -1,5 +1,15 @@
 # Dette technique
 
+## Correctif du 24 décembre 2026
+
+[Qualification ciblée](../migration-native/tickets/MIG-MVP-003-REWORK-002_STABILISATION_GEOMETRIE_TEXTE_FORMULAIRES.md#exécution-du-24-décembre-2026). Le lecteur peut substituer
+sa police à Courier. L’avance et la ligne de base sont fixées, le dessin des glyphes
+peut varier. Les lecteurs tiers peuvent ranger FreeText parmi leurs annotations.
+L’édition d’un bloc après export ne fait pas partie du contrat de réouverture.
+Le verrouillage des valeurs exige un graphe passif qualifié, sans XFA, signature,
+action ou surcharge ambiguë sur les widgets. L’édition structurelle reste hors périmètre.
+La recette mainteneur T1–T6 et MSVC/WebView2 restent ouvertes. MIG-001 reste BLOCKED.
+
 ## Correctif du 22 décembre 2026
 
 [Résultats et restrictions actuels](../migration-native/tickets/MIG-MVP-003-REWORK-001_PARITE_INTERFACE_ET_COMPATIBILITE_PDF.md#exécution-du-22-décembre-2026).

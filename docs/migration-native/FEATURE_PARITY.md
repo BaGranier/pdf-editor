@@ -1,5 +1,16 @@
 # Parité observable et écarts historiques
 
+## Correctif du 24 décembre 2026
+
+[Preuves et limites](tickets/MIG-MVP-003-REWORK-002_STABILISATION_GEOMETRIE_TEXTE_FORMULAIRES.md#exécution-du-24-décembre-2026) · PARTIAL, Windows et T1–T6 à rejouer.
+
+| Parcours | Résultat Linux sur témoins |
+|---|---|
+| Ancrage et sélection | CropBox décalée, rotation 90°, zoom 50/100/150 %, DPR 1/2 en Chromium. Rectangles exacts sur la copie Tauri. |
+| Texte ajouté et note | Cadre et avance Courier en points, rejet local des dépassements. FreeText affiché après réouverture, note Text modifiable séparément. |
+| Formulaires | Cadenas temporaire distinct de la demande d’export. ReadOnly sur les parents et champs fusionnés qualifiés. Radio contrôlé dans Tauri et PDF.js autonome. |
+| Refus | Suppression GREF bloquée avant mutation, rotation permise. D08 conserve ses labels et refuse le changement d’ordre. |
+
 ## Interface commune du 22 décembre 2026
 
 [Preuves comparatives, documents et limites](tickets/MIG-MVP-003-REWORK-001_PARITE_INTERFACE_ET_COMPATIBILITE_PDF.md#exécution-du-22-décembre-2026).

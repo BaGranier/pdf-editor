@@ -245,3 +245,268 @@ Exécuter les suites réellement disponibles et pertinentes, `git diff --check`,
 Ajouter les commandes exactes, résultats (nombre de tests, codes de sortie, versions, dates, chemins des preuves), oracles avant/après, limites de tolérance éventuelles et leur justification, flags effectifs du PDF exporté, cas non qualifiés, tests Windows/WSL exécutés ou non, recette mainteneur restant à effectuer, fichiers de documentation modifiés, hash/message de chaque commit, état du worktree, aucun push. Ne pas effacer le cahier initial. Les preuves synthétiques, observations du mainteneur et preuves du vrai desktop doivent rester identifiées séparément.
 
 **Consigne finale :** implémenter les corrections concrètes. Ne pas produire une simple analyse, ne pas relancer une refonte et ne pas déclarer MIG-MVP-003 terminé sur le seul résultat des tests Linux. Corriger le comportement observable, les garanties d’intégrité et les oracles plutôt que faire disparaître les symptômes des tests.
+
+## Exécution du 24 décembre 2026
+
+**PARTIAL · GO WITH CONDITIONS** pour la revue des quatre lots sur les témoins qualifiés.
+Windows x64 MSVC/WebView2 et la revalidation manuelle WSL/Windows restent **NOT_RUN**
+sur ce correctif. MIG-MVP-003 et REWORK-001 restent PARTIAL. **NO GO redistribution**,
+MIG-001 BLOCKED. Les cases bloquantes initiales restent à la disposition du mainteneur.
+
+### Traçabilité
+
+- Branche de session unique `agent/20261224T094914173094Z`, départ propre
+  `869245657273b8ac15ff455a0483cdd73c0297a6`, également tête locale de
+  `migration/python-to-native`. Dernier SHA de réalisation testé
+  `f5774b2b9875ee2ec1b2797551a812279fddbd81`. Aucun changement de branche,
+  worktree ajouté, push ou changement de lockfile.
+- `main` absent. `git rev-parse v0.2.0^{}` donne
+  `6f7ad881c9c6084d225e5a1d19b5435e306035b5`. Lecture par `git show` et diff
+  ciblé de l’interface et du moteur. La référence distingue l’ajout au contenu
+  (`_insert_text_best_effort`), la note et le remplacement. Le cadenas local
+  reste hors historique. Le second bouton demande `_apply_acroform_read_only_lock`
+  qui ajoute le bit 1 sans régénérer les apparences.
+- Le contrôle initial de session a signalé le ticket fourni mais non enregistré.
+  Le premier commit inscrit cette mission directe dans le registre et la liste
+  vérifiée par `check.py`. Aucun assouplissement du contrôle ni modification du DAG.
+- Debian 12 x86-64, Node 22.22.0, Chromium 151.0.7922.34, WebKitGTK 2.50.6,
+  rustc/cargo 1.100.1, MuPDF-rs 0.8.0 et MuPDF C 1.27.2, Python 3.12.16,
+  pypdf 6.14.2, QPDF 11.3.0, Poppler 22.12.0, Pillow 13.0.0.
+  Outils locaux, caches et journaux sous `/workspace/.cache/r2` (ci-dessous M).
+  Aucune dépendance runtime Python ajoutée.
+
+### Observations et résultats
+
+Les **22/23** contrôles WSL rapportés concernent REWORK-001. R1, R2, R3, R5, R6
+et trois cases de R4 ont été cochés. Le refus local était à vérifier. Le parcours
+Windows antérieur atteignait l’étape 15 puis échouait dans pypdf. Les répertoires
+`desktop-sYauqY` et `windows-20261224T090805850Z` ne sont pas dans ce clone.
+Les valeurs Windows proviennent du mainteneur. Sa copie radio n’a pas été inspectée.
+
+| Anomalie | Diagnostic, correction et preuve | Résultat agent |
+|---|---|---|
+| A | Les événements synthétiques ne restituent pas tous la fraction de pixel. Le pilote vise des points PDF fixés avant export. Le calque normalise les dimensions CSS et le marqueur tourne autour de son origine. Vérification stricte des quatre côtés et identification unique par type, contenu et page. | PASS Linux, à confirmer dans WebView2 |
+| B1 | Les deux plans étaient déjà distincts dans le Core. Une annotation FreeText peut apparaître dans les annotations d’un autre logiciel. Aucune conversion en note reproduite dans PDF Editor. Sélection, propriétés, contenu et liste à la réouverture vérifiés séparément. | PASS sur les témoins Linux, présentation du lecteur du mainteneur à confirmer |
+| B2 | Une zone HTML multiligne pouvait accepter une chaîne refusée par le Core. Mesure Courier en points commune à la saisie et au plan, aperçu SVG, erreur accessible, création et redimensionnement bornés à 96 pt. | PASS Linux, Chromium DPR 1/2 et copie Tauri |
+| C | Seul le verrou temporaire était actif au natif. La demande persistante était désactivée, sans traitement IPC/Core. Le plan transmet le verrou lié à la source. Le Core remplit puis écrit ReadOnly, relit les identités et les flags avant publication. | PASS Linux, radio réellement rouvert dans Tauri et PDF.js autonome |
+| D | Sur GREF, la suppression interdite indique sa raison. Le clic laisse les deux pages, leur ordre, rotations, historique et état propre intacts. Rotation, déplacement, annotations et export restent disponibles. | PASS Linux, contrôle complémentaire D08 |
+
+#### A · Origine de la translation
+
+GREF A2 a pour MediaBox `[0,0,240,180]` et CropBox `[12,8,225,160]`. À 90° et
+100 %, le viewport est de 152 × 213 pixels CSS. Le geste fournit des coordonnées client.
+On soustrait l’origine du calque et on applique le rapport viewport/rectangle CSS,
+sans multiplier par le DPR. Ici `xPDF = 12 + yLocal`, `yPDF = 8 + xLocal`.
+Le modèle construit la note de 18 × 18 pt. Le plan transmet le rectangle non tourné
+sur l’occurrence p1. La rotation de page est appliquée une seule fois.
+
+Sonde avec les constructeurs du pilote initial, `clientY = top + 75` pour PointerEvent
+et `top + 15` pour MouseEvent. À `top = 148.75`, WebKitGTK renvoie 223 et 163,
+Chromium 223,75 et 163. Le premier donne donc x = 86,25, le second x = 87.
+Avec l’origine de démonstration 148,5875, Chromium donne aussi x = 26,4125 pour
+le rectangle. Les origines sont des entrées expérimentales. On ne connaît pas
+le top mesuré sur le PC Windows. Le pilote de debug fournit désormais les coordonnées
+client fractionnaires des cibles PDF via les événements DOM. Aucun décalage correctif
+dans le produit, aucune tolérance ajoutée à l’oracle PDF.
+
+| Objet ajouté en page 1 | Ancienne mesure Windows | Copie Tauri Linux, attente exacte |
+|---|---|---|
+| /Text QA COMMENT, objet 18 | [87, 73, 105, 91] | [86.25, 73, 104.25, 91] |
+| /Square, objet 20 | [26.4125, 8, 186.4125, 128] | [26.25, 8, 186.25, 128] |
+| /Highlight, objet 22 | [58.5, 73, 178.5, 95] | [58.5, 73, 178.5, 95], QuadPoints conservés |
+| /FreeText QA TEXT, objet 24 | absent de l’ancien parcours | [12, 82, 225, 154] |
+
+Le vérificateur de bureau cible le parcours courant. La dérogation historique pour
+un carré centré qui sautait le contrôle de position a été retirée. Les identifiants
+ci-dessus sont observés dans la copie, jamais utilisés pour trouver les ajouts.
+Sur quatre duplicatas temporaires de même longueur, QPDF accepte la structure,
+puis pypdf rejette chacune des mutations de contrôle. X translaté de +0,75 puis
++10 pt, bord droit seul à 107,25, et `/Ff 32769` remplacé par `/Ff 32768`.
+Reproduction locale dans `$M/negative.py`, résultats `$M/replayed.log`.
+
+#### B · Mesures du texte
+
+Reproduction Chromium avec le CSS de départ, Courier 10 px, bloc 38 × 50 px,
+`ABC DEF`. Dimensions client et défilables identiques à 38 × 50, alors que le
+Core exige 44 pt à 100 % (`$M/oldText.log`). Pour n caractères à s points,
+l’avance vaut 0,6 × s × n, avec 1 pt de chaque côté. Ligne de base à s du haut,
+réserve de 0,25 × s pour les descendantes. Le cadre décrit la zone disponible,
+pas le contour de l’encre. En test, six caractères à 10 pt passent à 38 × 12,5,
+échouent à 37,99 × 12,5 et 38 × 12,49. Refus avant IPC des entrées hors limites,
+des sauts de ligne et des glyphes non ASCII. 256 caractères imprimables maximum,
+Courier normal, inspecteur 6–96 pt, Core 4–96 pt. Aucune promesse de police universelle.
+
+Le parcours réel ajoute texte et note ensemble, passe de 60 pt refusés à 12 pt
+acceptés, annule et rétablit. La copie contient un flux Courier avec BBox
+`[0,0,213,72]`, `1 60.0000 Td (QA TEXT) Tj`. Poppler à 144 ppp, comparaison
+avec une référence en mémoire privée uniquement de cet ajout, donne l’encre
+`(264,2,286,98)` dans la ligne prévue. PDF Editor retrouve une seule note
+éditable et le texte reste visible sur la page, sans bloc local rééditable.
+L’original, les liens, l’image, le champ, la note masquée et le remplacement
+`EDIT 2` font l’objet de contrôles séparés. Une substitution locale de police
+peut modifier les contours. Le profil natif conserve FreeText avec apparence,
+distinct de l’insertion dans le contenu du moteur historique.
+
+#### C · Valeurs et flags relus indépendamment
+
+| Témoin | /Ff initial → final | Contrôle |
+|---|---|---|
+| radio, parent 4, enfants 5 et 6 | 32768 → 32769 | /V /B, /AS /Off et /B, /Parent et /Kids conservés, aucune surcharge enfant, flux /AP identiques |
+| GREF code, parent 9 | 2 → 3 | BRAVO dans /V et l’apparence, obligatoire conservé |
+| person.name, person.notes, document.reference | 2 → 3, 4096 → 4097, 1 → 1 | Ada, multiligne passif préservé, champ initialement verrouillé intact |
+| options.newsletter, person.country, person.interests | 0 → 1, 131072 → 131073, 0 → 1 | Off, Suisse, OCR, index et apparences conservés |
+
+Entre exemplaires remplis et verrouillés de radio et pdf-acroform, Poppler donne
+zéro pixel différent. Dans le lecteur PDF.js autonome sans React ni IPC, le clic
+change A en B sur la source. Sur les copies Core et Tauri, les deux boutons sont
+désactivés et le clic sur A laisse B sélectionné. Même contrôle dans le bureau.
+Le brouillon conserve le choix et la demande de verrouillage après annulation du
+dialogue. Une publication vérifiée rétablit l’état propre. Aucun aplatissement,
+chiffrement ou changement des permissions globales. La commande porte sur le
+remplissage normal, sans garantie contre l’édition de structure. Les champs
+ambigus, XFA, signatures et scripts ne sont pas qualifiés. Voir le
+[contrat](../NATIVE_API.md#texte-notes-et-verrouillage-du-formulaire).
+
+#### D · Témoins réels et intégrité
+
+Deux PDF publics IRS retrouvés avec les SHA-256 exacts de D07 et D08 de la
+[campagne précédente](../../../experiments/migration-native/MIG-MVP-003-REWORK-001/resultats.jsonl).
+D07 p15, 60 pages et 563 annotations, rotation, permutation et annotation vérifiées.
+D08 p17, 142 pages, 2 958 annotations et PageLabels, permutation refusée avec
+`Unsupported`, rotation et annotation vérifiées. Cinq copies contrôlées,
+originaux inchangés. Aucun PDF du corpus ajouté à Git. Les autres témoins publics
+du 22 décembre n’ont pas été rejoués dans cette campagne ciblée.
+
+### Commandes et preuves Linux
+
+Résultats finaux du 24 décembre, code 0 sauf indication explicite. Les journaux
+et sorties mentionnés sont locaux et ignorés. Reproduction hors conteneur dans
+le [guide de développement](../../getting-started/DEVELOPMENT.md#vérifier-le-profil-natif).
+Les outils du conteneur sont isolés par `source /workspace/.cache/r2/env`.
+Les bibliothèques GTK et libclang ont été extraites localement. Les premiers
+essais manquaient de libclang puis de fichiers pkg-config. Les builds suivants
+ont abouti sans modifier le registre Cargo ni le profil MuPDF.
+
+| Commande ou groupe | Résultat et journal sous M |
+|---|---|
+| `npm ci` dans apps/web et apps/desktop, `uv sync --locked` dans services/pdf-engine | PASS, web.log, npm.log, engine.log |
+| `node experiments/migration-native/MIG-MVP-002/check-alignment.mjs` | PASS, alignements 8 et 16 acceptés, 32 rejeté avec E0080 |
+| Rust, commandes ci-dessous | 37 tests (16 + 12 + 9), fmt et deux Clippy PASS, fullRust.log, clippy.log, clippyqa.log |
+| Dans apps/web, `npm test -- --run --maxWorkers=4`, `npm run lint`, `npm run typecheck:e2e`, `npm run build` | 482 tests dans 86 fichiers, contrôles et build PASS. Avertissement de taille des bundles, unitfinal.log, lint.log, e2e-type.log, build.log |
+| Playwright Chromium historique | 12 PASS avec backend local, historical.log |
+| Playwright Chromium natif | 4 PASS, pwfull.log. Trois parcours avec IPC simulée, dont cadre, déplacement, redimensionnement, taille, saisie, annulation et zoom sur page tournée, et un lecteur autonome. Test lecteur répété sur la dernière copie, readerfinal.log |
+| Référence Python | 80 tests ciblés PASS, cinq avertissements SWIG, Ruff PASS, pytest.log, ruff.log |
+| Build normal et build QA | Profils et archives MuPDF vérifiés, normal.log et qabuild.log. `native:start` a chargé le binaire normal, arrêt volontaire par timeout à 18 s, code 124, launch.log. Test de démarrage uniquement |
+| Desktop réel Linux, Xvfb et WebKitGTK, dialogues instrumentés | PASS step=15 et fermeture propre, tauri.log. Un premier essai intermédiaire a échoué à l’étape 11 pendant la modification du pilote et des assets. Les builds cohérents ont ensuite réussi, dont deux passages finaux |
+| Oracles MVP002 et MVP003, code du guide | PASS sur les témoins Core et sur les trois sorties du bureau. full.log, last.log, replayed.log. Les deux derniers passages donnent les mêmes SHA pour les copies texte et radio |
+| Campagne publique ciblée | PASS pour les cinq sorties attendues et refus de l’autre opération, campaign.log |
+| `python -B docs/migration-native/check.py`, `python -B -m unittest discover -s docs/migration-native -p 'test_session.py'`, `sha256sum --quiet -c docs/migration-native/fixtures.sha256` | PASS, 71 tickets, 104 arêtes, six tests de session, empreintes intactes |
+| `python -B scripts/check-doc-links.py` | FAIL code 1, seul lien cassé dans `apps/desktop/src-tauri/vendor/mupdf-0.8.0/README.md:121` vers `examples/shape_demo.rs`, absent dès la base. Fournisseur inchangé |
+
+Commandes principales depuis la racine. Les chemins fixes identifient cette
+exécution. Pour relancer les tests Rust, prendre un répertoire neuf avec
+`mktemp -d` comme dans le guide, les témoins sont créés en mode exclusif.
+
+```bash
+export PDF_CORE_QA_DIR="$PWD/data/output/MIG-MVP-003/core-eZNElg"
+export PDF_DESKTOP_QA_DIR="$PWD/data/output/MIG-MVP-002/desktop-CmG5y6"
+(
+  cd apps/desktop/src-tauri
+  export TAURI_CONFIG="$(cat tauri.native.conf.json)"
+  cargo fmt --all -- --check
+  cargo test --workspace --locked --features native-mvp
+  cargo clippy --workspace --locked --features native-mvp --all-targets -- -D warnings
+  cargo clippy --locked --features native-qa --bin pdf-studio-local -- -D warnings
+)
+(
+  cd services/pdf-engine
+  "$M/engine/bin/python" -B -m pytest -q tests/{test_export_organize,test_forms,test_native_text_edit,test_text_markup_export,test_text_position_fidelity}.py
+  "$M/engine/bin/ruff" check .
+)
+# Référence seule, dans deux terminaux distincts pendant les 12 tests
+(cd services/pdf-engine && "$M/engine/bin/python" -B -m uvicorn app.main:app --host 127.0.0.1 --port 8000)
+(cd apps/web && VITE_PDF_ENGINE_URL=http://127.0.0.1:8000 npm run dev -- --host 127.0.0.1 --port 5174)
+(cd apps/web && QA_SKIP_WEBSERVERS=1 QA_BASE_URL=http://127.0.0.1:5174 ./node_modules/.bin/playwright test --project=chromium --workers=1 e2e/specs/{text-editing,comments,pdf-forms,organize-pages,native-text-editing}.spec.ts)
+(cd apps/web && ./node_modules/.bin/playwright test -c e2e/native/playwright.config.ts)
+(cd apps/desktop/src-tauri && cargo build -p pdf-core --locked --example campaign)
+"$M/engine/bin/python" -B experiments/migration-native/MIG-MVP-003-REWORK-001/campaign.py "$M/corpus" --core "$M/target/debug/examples/campaign"
+npm --prefix apps/desktop run native:build
+timeout -k 3 18 env npm_config_script_shell="$M/npm-shell" npm --prefix apps/desktop run native:start
+npm --prefix apps/desktop run native:build -- --qa
+bash "$M/launch"
+```
+
+Le dernier lancement a eu lieu après arrêt d’Uvicorn et Vite. Le lanceur local
+exécute le binaire debug dans un répertoire neuf avec PATH limité à ce répertoire,
+sous PRoot pour localiser les bibliothèques WebKitGTK extraites dans la session,
+avec une limite de 90 s. Le binaire QA est `apps/desktop/build/native-qa-yFTU5i/pdf-studio-local`
+et le normal `apps/desktop/build/native-mvp-7xyE3L/pdf-studio-local`. Sur système
+équipé, utiliser directement `npm --prefix apps/desktop run native:qa`.
+Aucune exécution de serveur dans le profil natif.
+
+```bash
+for source in complex geometry pages
+do
+  "$M/engine/bin/python" -B experiments/migration-native/MIG-MVP-002/verify.py --source "$source" "$PDF_CORE_QA_DIR/$source.pdf"
+done
+"$M/engine/bin/python" -B experiments/migration-native/MIG-MVP-003/verify.py "$PDF_CORE_QA_DIR"
+"$M/engine/bin/python" -B experiments/migration-native/MIG-MVP-002/verify.py --source complex "$PDF_DESKTOP_QA_DIR/copy.pdf"
+"$M/engine/bin/python" -B experiments/migration-native/MIG-MVP-003/verify.py --desktop "$PDF_DESKTOP_QA_DIR/edited/copy.pdf"
+"$M/engine/bin/python" -B experiments/migration-native/MIG-MVP-003/visual.py "$PDF_CORE_QA_DIR" --desktop "$PDF_DESKTOP_QA_DIR/edited/copy.pdf"
+(cd apps/web && ./node_modules/.bin/playwright test -c e2e/native/playwright.config.ts reader)
+```
+
+Dernier passage bureau, répertoire `data/output/MIG-MVP-002/desktop-CmG5y6`.
+
+| Copie | SHA-256 |
+|---|---|
+| copy.pdf | `9db4b7a10d4dfe090ace39e483585c0184042d497b23237ed9e958810e76129c` |
+| edited/copy.pdf | `4f20d4d7f5bcffb39f986368f575e16f76f9adf25c5eac490c669d1d3883df1b` |
+| radio/copy.pdf | `d3e4ec6cf3829567ffcd4d8a58423a41069552f35cb6f702e3a521b43f9a870d` |
+
+### Recette mainteneur restante, 10 à 20 minutes hors compilation
+
+| Contrôle sur cette version | WSL | Windows |
+|---|---|---|
+| T1 · Note à 50, 100 et 150 %, rotation, copie réouverte et oracle | NOT_RUN | NOT_RUN |
+| T2 · Cadre de texte et note sur la même page, propriétés, modification, suppression puis Annuler, export | NOT_RUN | NOT_RUN |
+| T3 · Bloc étroit, modifier taille et contenu, agrandir après avertissement, tourner, exporter | NOT_RUN | NOT_RUN |
+| T4 · radio.pdf, B, cadenas puis Verrouiller le PDF pour l’export, confirmer, Enregistrer sous, tenter A dans les deux lecteurs | NOT_RUN | NOT_RUN |
+| T5 · pdf-acroform.pdf, remplir, verrouiller, annuler, rétablir. Sur GREF, tenter de supprimer la première page puis tourner la deuxième | NOT_RUN | NOT_RUN |
+| T6 · Miniatures, onglets, copie, SHA source, fermeture et relance | NOT_RUN | NOT_RUN |
+
+Sous WSL, `df -h .`, `git rev-parse HEAD`, une compilation normale
+`npm --prefix apps/desktop run native:build`, puis `npm --prefix apps/desktop run native:start`.
+Pour les copies instrumentées, suivre le guide ci-dessus.
+Sous Windows, depuis Developer PowerShell x64 avec les prérequis MVP002, lancer
+la recette complète ci-dessous. Le script délégué conserve le cache
+`.cache/mvp003/windows-msvc`, contrôle le profil et l’alignement, compile le normal
+et le pilote, exécute les tests et relit les trois sorties par QPDF/pypdf.
+Conserver le transcript `data/output/MIG-MVP-003/windows-*/smoke.txt`, le SHA et
+le chemin `desktop-*` affiché. Reprendre aussi R1–R6 Windows. Le dernier lancement
+réutilise le binaire normal de confiance. Aucun PASS Windows déduit de Chromium Linux.
+
+```powershell
+git rev-parse HEAD
+Get-PSDrive C
+Test-Path (Join-Path $env:LIBCLANG_PATH 'libclang.dll')
+qpdf --version
+python -c "import pypdf; print(pypdf.__version__)"
+.\scripts\windows-mig-mvp-003.ps1
+npm.cmd --prefix apps/desktop run native:start
+```
+
+### Commits locaux et transmission
+
+- `5624cc8115bacafe5208ffa74fa6f96d5858fe02` · docs(migration): réserver MIG-MVP-003-REWORK-002 sur la branche de session
+- `addbff6ce63d1f0855af83582bb3f61d180c66ee` · Stabiliser les gestes sur CropBox tournée et contrôler les rectangles exacts
+- `3ec294967e74c733459d62f37b9b77a8bcb8757f` · Aligner aperçu et validation Courier sur le Core et distinguer FreeText des notes
+- `fd711a31805b306758a5337d8ab0d809f4017cc6` · Persister ReadOnly sur les AcroForm qualifiés et vérifier les copies dans des lecteurs indépendants
+- `f5774b2b9875ee2ec1b2797551a812279fddbd81` · Vérifier le refus local, les gestes au zoom et les copies du parcours Windows
+
+Arbre propre au dernier commit de réalisation, `git diff --check` sans erreur.
+Le commit documentaire suivant porte ce rapport, les compléments des deux tickets,
+TICKET_REGISTRY, NATIVE_API, FEATURE_PARITY, DEVELOPMENT, TECHNICAL_DEBT et MVP_STATUS.
+Son SHA et son message se lisent sans autoréférence avec
+`git log -1 --format="%H %s" -- docs/migration-native/tickets/MIG-MVP-003-REWORK-002*.md`.
+Transmission au mainteneur pour revue, sans intégration ni push.

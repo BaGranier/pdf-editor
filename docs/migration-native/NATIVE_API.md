@@ -1,6 +1,6 @@
 # Faisabilité Rust et C au 15 décembre 2026
 
-## Contrat du profil natif au 22 décembre 2026
+## Contrat du profil natif au 24 décembre 2026
 
 Le reste du document conserve l’étude de faisabilité initiale. La réalisation locale est dans
 `apps/desktop/src-tauri/crates/pdf-core`, `src/native` du shell et `apps/web/src/native`.
@@ -32,6 +32,33 @@ sélectionnables. Limites de 12 sources et 192 Mio d’originaux cumulés, 96 Mi
 et les aperçus s’ajoutent aux sources. Les refus comprennent `Unsupported`, `PermissionDenied`,
 `ResourceLimit`, `Conflict`, `IntegrityFailed` et l’erreur locale `TextOverflow`.
 [Restrictions détaillées](../product/TECHNICAL_DEBT.md#prototype-mig-mvp-003).
+
+### Texte, notes et verrouillage du formulaire
+
+Les coordonnées CSS du geste sont rapportées aux dimensions du viewport avant
+`convertToPdfPoint`. Le DPR concerne le canvas. `mark.kind=text` crée un
+`/FreeText`, distinct de `comment` (`/Text`) et de `replace`. Courier normal, une
+ligne ASCII imprimable non vide de 256 caractères au plus. Pour n caractères et
+une taille s en points (Core 4–96, inspecteur 6–96), largeur minimale 2 + 0,6 × s × n,
+hauteur minimale 1,25 × s, ligne de base à s du haut et retrait gauche de 1 pt.
+L’aperçu SVG et la validation utilisent les dimensions PDF avant rotation et la
+précision f32 du Core. La copie réouverte conserve l’apparence de texte. Seules
+les notes simples admissibles alimentent l’inspecteur de commentaires natifs.
+
+`native_info.formLocked` vaut null si le verrouillage est indisponible, false si
+possible et true si tous les champs portent déjà ReadOnly. L’état temporaire du
+cadenas reste propre à l’onglet. La commande persistante ajoute une mutation
+documentaire à l’historique. Elle transmet `plan.formLocks` avec une seule entrée
+`{sourceDocumentId, locked: true}`, identique de l’aperçu à la publication. Le shell
+refuse les doublons, les autres sources, false et une mutation sans préparation.
+
+Après remplissage, le Core écrit `Ff | 1` sur les champs terminaux qualifiés
+(y compris le parent radio), puis vérifie leurs identifiants et flags à la relecture.
+Le graphe passif complet est requis, avec 1 à 256 champs, types et bits admis,
+sans redéfinition de Ff ou V dans les widgets enfants. Une zone multiligne passive
+peut être verrouillée sans devenir éditable. Le retrait d’une demande en cours
+ne supprime jamais les flags initiaux. ReadOnly concerne le remplissage ordinaire.
+Il ne chiffre pas le document et ne protège pas sa structure contre un éditeur PDF.
 
 ### Autorisations du workspace commun
 

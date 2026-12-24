@@ -421,3 +421,12 @@ comparaison impraticable. Les réussites techniques Linux du 21 décembre resten
 acquises sur leurs témoins. Le [correctif et sa campagne](MIG-MVP-003-REWORK-001_PARITE_INTERFACE_ET_COMPATIBILITE_PDF.md#exécution-du-22-décembre-2026)
 reprennent l’interface commune et les capacités par opération. Windows et la nouvelle
 recette personnelle R1–R6 sont NOT_RUN. Aucune clôture ni redistribution.
+
+## Complément du 24 décembre 2026
+
+Retour mainteneur sur REWORK-001 sous WSL, **22/23**. R1, R2, R3, R5, R6 et trois
+points de R4 cochés. Le refus local reste à confirmer. Sous Windows, WebView2 a atteint
+l’étape 15 puis l’oracle a échoué sur la note translatée de 0,75 pt. Recette manuelle
+Windows NOT_RUN. Le [correctif ciblé](MIG-MVP-003-REWORK-002_STABILISATION_GEOMETRIE_TEXTE_FORMULAIRES.md#exécution-du-24-décembre-2026) traite aussi la confusion texte/note,
+le cadre et les erreurs de taille, ainsi que le verrouillage radio après export.
+Résultats Linux séparés de la recette mainteneur. **PARTIAL**, sans clôture de MIG-MVP-003.

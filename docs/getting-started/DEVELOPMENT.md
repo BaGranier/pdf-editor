@@ -41,6 +41,18 @@ local. À l’enregistrement, le Core recompose depuis l’original, puis PDF.js
 la copie avant le dialogue de destination. Si une opération est refusée, corriger ou
 annuler le geste. Après réouverture, les notes texte simples restent modifiables.
 
+Pour ajouter du texte, tracer un cadre avec **Texte → Ajouter du texte**.
+Saisir une ligne ASCII imprimable en Courier, 256 caractères maximum. Si le texte
+dépasse, élargir le cadre ou réduire la taille. Après export, le texte est visible
+dans une annotation FreeText distincte des commentaires.
+
+Sur `experiments/migration-native/MIG-MVP-003/fixtures/radio.pdf`, choisir B.
+Le cadenas **Verrouiller** évite les changements accidentels dans cet onglet.
+Pour la copie, choisir **Verrouiller le PDF pour l'export** et confirmer.
+Annuler puis rétablir, enregistrer sous un nouveau nom, rouvrir dans l’application
+et dans un autre lecteur. B doit rester sélectionné et A inaccessible en remplissage
+normal. Un éditeur de structure peut changer ReadOnly.
+
 Pour relancer sans reconstruire, exécuter `npm --prefix apps/desktop run native:start`
 depuis la racine. Le lanceur prend le fichier exécutable le plus récent par date
 de modification sous `build/native-mvp-*` et ignore les répertoires QA. Conserver les
@@ -72,15 +84,24 @@ npm --prefix apps/desktop run native:qa
 
 Playwright requiert Chromium installé et simule l’IPC. Le dernier lancement utilise
 Tauri et des choix de fichiers instrumentés. Pour la ligne `native-qa PASS step=15 output=...`,
-affecter le chemin affiché à `copy`, puis contrôler les **deux** sorties.
+affecter le chemin affiché à `copy`, puis contrôler les **trois** sorties. Le vérificateur de la copie éditée vérifie aussi `radio/copy.pdf`.
 
 ```bash
 python -B experiments/migration-native/MIG-MVP-002/verify.py --source complex "$copy"
 python -B experiments/migration-native/MIG-MVP-003/verify.py --desktop "$(dirname "$copy")/edited/copy.pdf"
+export PDF_DESKTOP_QA_DIR="$(dirname "$copy")"
+python -B experiments/migration-native/MIG-MVP-003/visual.py "$PDF_CORE_QA_DIR" --desktop "$PDF_DESKTOP_QA_DIR/edited/copy.pdf"
+(cd apps/web && ./node_modules/.bin/playwright test -c e2e/native/playwright.config.ts reader)
 ```
 
+Le test `reader` charge les PDF directement dans la couche de formulaire PDF.js autonome
+et essaie de changer le choix. Il utilise aussi la copie du bureau quand la variable
+`PDF_DESKTOP_QA_DIR` est définie.
+
 Sous Windows, suivre les prérequis MVP002 puis lancer `.\scripts\windows-mig-mvp-003.ps1`
-depuis Developer PowerShell x64. [Recette R1–R6](../migration-native/tickets/MIG-MVP-003-REWORK-001_PARITE_INTERFACE_ET_COMPATIBILITE_PDF.md#recette-à-rejouer).
+depuis Developer PowerShell x64. Conserver le transcript et les trois copies.
+Relancer le binaire normal avec `npm.cmd --prefix apps/desktop run native:start`.
+[Recette T1–T6](../migration-native/tickets/MIG-MVP-003-REWORK-002_STABILISATION_GEOMETRIE_TEXTE_FORMULAIRES.md#exécution-du-24-décembre-2026) · [Recette R1–R6](../migration-native/tickets/MIG-MVP-003-REWORK-001_PARITE_INTERFACE_ET_COMPATIBILITE_PDF.md#recette-à-rejouer).
 
 ### Campagne sur des copies de test choisies explicitement
 

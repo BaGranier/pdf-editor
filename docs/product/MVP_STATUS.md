@@ -1,7 +1,14 @@
 # PDF Editor — MVP Status
 
-Dernière mise à jour : 2026-12-22
+Dernière mise à jour : 2026-12-24
 Version cible : MVP Preview Windows x64 / Tauri
+
+## MIG-MVP-003-REWORK-002 — 24 décembre 2026
+
+- Gestes stabilisés sur la page tournée, rectangles PDF exacts dans la copie Linux.
+- Texte Courier validé à la saisie et séparé des notes dans l’éditeur.
+- ReadOnly persistant vérifié sur radio, texte, case et choix. Refus local testé.
+- [Correctif PARTIAL](../migration-native/tickets/MIG-MVP-003-REWORK-002_STABILISATION_GEOMETRIE_TEXTE_FORMULAIRES.md#exécution-du-24-décembre-2026). T1–T6 et WebView2 à rejouer. Redistribution bloquée.
 
 ## MIG-MVP-003-REWORK-001 — 22 décembre 2026
 
