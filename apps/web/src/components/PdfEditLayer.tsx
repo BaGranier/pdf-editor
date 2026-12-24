@@ -1,3 +1,4 @@
+import { native } from "../native/profile";
 import { useLocale } from "../viewer/locale";
 import { isEditableKeyboardTarget } from "../commands/appShortcuts";
 import { DEFAULT_TILE } from "../editing/watermarkTiling";
@@ -309,7 +310,7 @@ export function PdfEditLayer({
                 const previousHeight = previousRect.y1 - previousRect.y0;
                 const nextHeight = rect.y1 - rect.y0;
                 const fontSize = Math.round(
-                  Math.min(144, Math.max(6, edit.style.fontSize * (nextHeight / previousHeight))),
+                  Math.min(native ? 96 : 144, Math.max(6, edit.style.fontSize * (nextHeight / previousHeight))),
                 );
                 onUpdate({ ...edit, rect, style: { ...edit.style, fontSize } });
               }}

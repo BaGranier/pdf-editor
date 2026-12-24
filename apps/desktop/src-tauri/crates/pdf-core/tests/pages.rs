@@ -431,3 +431,26 @@ fn repaired_xref_is_for_viewing_only() {
     assert_eq!(doc.compose(&[(0, 90)]), Err(Error::Unsupported));
     assert!(Document::open_for_viewing(b"not a PDF").is_err());
 }
+
+#[test]
+fn courier_fit_and_note_are_distinct_on_rotated_crop() {
+    let source = fixture("gref-a.pdf");
+    for (width, height) in [(38., 12.5), (37.99, 12.5), (38., 12.49)] {
+        let Edit::Mark(mut text) = mark("text", 12., 8.) else {
+            unreachable!()
+        };
+        text.rect = [12., 8., 12. + width, 8. + height];
+        let out = Document::open(&source).unwrap().edit(
+            &[(1, 90, false), (0, 0, false)],
+            &[vec![Edit::Mark(text), mark("comment", 86.25, 73.)], vec![]],
+        );
+        if width < 38. || height < 12.5 {
+            assert_eq!(out, Err(Error::Overflow));
+        } else {
+            let reopened = Document::open(&out.unwrap()).unwrap();
+            let notes = reopened.notes(0).unwrap();
+            assert_eq!(notes.len(), 1);
+            assert_eq!(notes[0].rect, [86.25, 73., 142.25, 91.]);
+        }
+    }
+}

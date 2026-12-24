@@ -3751,7 +3751,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
         style: {
           ...DEFAULT_TEXT_STYLE,
           ...(native ? {fontFamily: "Courier", fontRef: "pdf-standard:courier:400:normal"} : {}),
-          fontSize: Math.min(144, Math.max(6, Math.round((rect.y1 - rect.y0) * 0.48))),
+          fontSize: Math.min(native ? 96 : 144, Math.max(6, Math.round((rect.y1 - rect.y0) * 0.48))),
         },
         autoSize: true,
       };

@@ -1,3 +1,5 @@
+import { native } from "../native/profile";
+import { textLayout } from "../native/textLayout";
 import { useLocale } from "../viewer/locale";
 import {
   useCallback,
@@ -59,7 +61,7 @@ export function TextEditBlock({
   const [tooltipOffscreen, setTooltipOffscreen] = useState(false);
   const [draftText, setDraftText] = useState(edit.text);
   const [draftRect, setDraftRect] = useState(edit.rect);
-  const [hasOverflow, setHasOverflow] = useState(false);
+  const [domOverflow, setHasOverflow] = useState(false);
   const draftTextRef = useRef(edit.text);
   const committedTextRef = useRef(edit.text);
   const textDirtyRef = useRef(false);
@@ -75,6 +77,9 @@ export function TextEditBlock({
   const interactionRectRef = useRef(edit.rect);
   const style = pdfRectToViewportStyle(viewport, draftRect);
   const minimumSize = getMinimumTextRectSize(edit.style.fontSize);
+  const scale = Math.hypot(viewport.transform[0], viewport.transform[1]);
+  const layout = native ? textLayout({ text: draftText, rect: draftRect, style: edit.style }) : null;
+  const hasOverflow = layout ? Boolean(layout.error && draftText.length) : domOverflow;
   const showTooltip = hasOverflow && (selected || hovered);
   useEffect(() => { if (!showTooltip) setTooltipOffscreen(false); }, [showTooltip]);
   useFloatingPosition(showTooltip, blockRef, tooltipRef, "top-center");
@@ -125,7 +130,7 @@ export function TextEditBlock({
 
   const measureOverflow = useCallback(() => {
     const input = inputRef.current;
-    if (input) {
+    if (!native && input) {
       const nextHasOverflow = textAreaHasOverflow(input);
       setHasOverflow((currentHasOverflow) =>
         currentHasOverflow === nextHasOverflow
@@ -141,7 +146,7 @@ export function TextEditBlock({
 
   useEffect(() => {
     const input = inputRef.current;
-    if (!input) {
+    if (native || !input) {
       return;
     }
 
@@ -277,6 +282,9 @@ export function TextEditBlock({
       <textarea
         ref={inputRef}
         aria-label={localize("Texte ajouté page {0}", edit.page)}
+        aria-invalid={hasOverflow || undefined}
+        aria-describedby={showTooltip ? overflowTooltipId : undefined}
+        wrap={native ? "off" : undefined}
         value={draftText}
         placeholder={localize("Saisissez votre texte")}
         spellCheck
@@ -285,6 +293,14 @@ export function TextEditBlock({
           fontFamily: edit.style.fontFamily,
           fontSize: `${Math.round(edit.style.fontSize * Math.hypot(viewport.transform[0], viewport.transform[1]) * 1_000) / 1_000}px`,
           fontWeight: edit.style.bold ? 700 : 400,
+          ...(layout && {
+            fontFamily: 'Courier, "Courier New", monospace',
+            lineHeight: "1.25",
+            paddingInline: layout.inset * scale,
+            boxSizing: "border-box",
+            caretColor: edit.style.color,
+            ...(!layout.error && { color: "transparent", overflow: "hidden", background: "transparent" }),
+          }),
         }}
         onChange={(event) => {
           const text = event.target.value;
@@ -305,6 +321,16 @@ export function TextEditBlock({
         }}
         onMouseDown={(event) => event.stopPropagation()}
       />
+      {layout && !layout.error && (
+        <svg aria-hidden="true" width="100%" height="100%"
+          viewBox={`0 0 ${draftRect.x1 - draftRect.x0} ${draftRect.y1 - draftRect.y0}`}
+          style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+          <text x={layout.inset} y={layout.size} fill={edit.style.color}
+            fontFamily='Courier, "Courier New", monospace' fontSize={layout.size}
+            textLength={layout.advance} lengthAdjust="spacingAndGlyphs"
+            style={{ whiteSpace: "pre" }}>{draftText}</text>
+        </svg>
+      )}
       {showTooltip ? createPortal(
         <span
           ref={tooltipRef}
@@ -313,7 +339,7 @@ export function TextEditBlock({
           className="floating-surface pdf-text-edit__overflow-tooltip"
           role="tooltip"
         >
-          {localize("Le texte dépasse de cette zone. Agrandissez la zone ou réduisez la taille du texte.")}
+          {layout?.error ?? localize("Le texte dépasse de cette zone. Agrandissez la zone ou réduisez la taille du texte.")}
         </span>, floatingPortalTarget(blockRef.current),
       ) : null}
       {selected

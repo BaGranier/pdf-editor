@@ -1,3 +1,4 @@
+import { textLayout } from "./textLayout";
 import type { PdfEdit, PdfRect, SignatureImage } from "../editing/types";
 import type { OrganizedPage } from "../organize/pagePlan";
 import type { OpenPdfDocument } from "../pdf/documentLifecycle";
@@ -66,10 +67,11 @@ function convert(edit: PdfEdit, images: Record<string, SignatureImage>): Edit[] 
       return [{ ...mark("comment", edit.rects?.length ? {
         ...box, x0: Math.max(box.x0, box.x1 - 18), y0: Math.max(box.y0, box.y1 - 18),
       } : box, "#f5b618", 2), text: edit.content, author: edit.author }];
-    case "add_text":
-      if (!edit.text.trim()) throw new Error("Complétez ou supprimez le bloc de texte vide.");
-      if (/[^ -~]/.test(edit.text)) throw new Error("Texte ajouté · Utilisez une ligne de caractères ASCII.");
+    case "add_text": {
+      const { error } = textLayout(edit);
+      if (error) throw new Error(error);
       return [{ ...mark("text", box, edit.style.color, edit.style.fontSize), text: edit.text }];
+    }
     case "text_markup":
       return edit.rects.map(r => mark(edit.kind, r, edit.color, 1, edit.kind === "highlight" ? 0.35 : 1));
     case "signature": {

@@ -84,13 +84,20 @@ def check_edits(path: Path, desktop: bool = False) -> None:
     assert b"(BRAVO)" in items[3]["/AP"]["/N"].get_data()
     added = items[len(original["/Annots"]) :]
     if desktop:
-        assert len(added) == 3
+        assert len(added) == 4
         assert list(first.cropbox) == [12, 8, 225, 160]
         assert first.indirect_reference.idnum == original.indirect_reference.idnum
         assert len(second.get("/Annots", [])) == len(before.pages[0].get("/Annots", []))
         note, = (a for a in added if a["/Subtype"] == "/Text")
         square, = (a for a in added if a["/Subtype"] == "/Square")
         highlight, = (a for a in added if a["/Subtype"] == "/Highlight")
+        text, = (a for a in added if a["/Subtype"] == "/FreeText")
+        assert text["/Contents"] == "QA TEXT" and text["/Subj"] == "text"
+        assert text["/Rect"] == [12, 82, 225, 154]
+        ap = text["/AP"]["/N"]
+        assert ap["/BBox"] == [0, 0, 213, 72]
+        assert ap["/Resources"]["/Font"]["/F0"]["/BaseFont"] == "/Courier"
+        assert b"/F0 12.0000 Tf 1 60.0000 Td (QA TEXT) Tj ET" in ap.get_data()
         assert note["/Contents"] == "QA COMMENT"
         assert note["/Rect"] == [86.25, 73, 104.25, 91]
         assert square["/Rect"] == [26.25, 8, 186.25, 128]

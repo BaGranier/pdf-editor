@@ -18,7 +18,7 @@ export function TextEditToolbar({ edit, onUpdate, onDelete, onLibraryChange }: T
   const supportsVariants = fontRef.startsWith("pdf-standard:");
   return (
     <section className="text-edit-toolbar" aria-label={edit.type === "native_text" ? localize("Propriétés du texte PDF") : localize("Propriétés du texte ajouté")}>
-      {native && <p role="status">{edit.type === "native_text" ? "Helvetica · Majuscules latines, chiffres et espaces dans la largeur d’origine." : "Courier · Une ligne de caractères ASCII, jusqu’à 96 pt."}</p>}
+      {native && <p role="status">{edit.type === "native_text" ? "Helvetica · Majuscules latines, chiffres et espaces dans la largeur d’origine." : "Texte ajouté · Courier, une ligne de 256 caractères ASCII maximum, jusqu’à 96 pt."}</p>}
       <FontSelector
         style={edit.style}
         documentFontName={edit.type === "native_text" ? edit.source.sourceFontName : undefined}

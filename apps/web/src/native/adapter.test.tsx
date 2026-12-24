@@ -71,3 +71,31 @@ describe("shared desktop workspace", () => {
     expect(redo.t).toBe(other.t);
   });
 });
+
+describe("native Courier layout in PDF points", () => {
+  const block = {
+    type: "add_text" as const, id: "txt", page: 2, text: "QA (1)",
+    rect: { x0: 12, y0: 8, x1: 50, y1: 20.5 },
+    style: { fontFamily: "Courier", fontSize: 10, color: "#112233", bold: false },
+  };
+  it("exports a distinct one-line text object at the exact fit boundary alongside a note", () => {
+    const local = { ...note, nativeNote: undefined, source: "local" as const };
+    const items = itemsFor(plan.pages, [block, local], {});
+    expect(items.map(i => i.edit)).toMatchObject([
+      { kind: "text", size: 10, rect: [12, 8, 50, 20.5], text: "QA (1)" },
+      { kind: "comment", text: "Initial" },
+    ]);
+    const long = { ...block, text: "x".repeat(256), rect: { ...block.rect, x1: 1600 } };
+    expect(itemsFor(plan.pages, [long], {})).toHaveLength(1);
+    expect(() => itemsFor(plan.pages, [{ ...long, text: long.text + "x" }], {})).toThrow(/256/);
+  });
+  it("rejects wrapping, unsupported glyphs, fonts and insufficient room before IPC", () => {
+    for (const patch of [
+      { rect: { ...block.rect, x1: 49.99 } }, { rect: { ...block.rect, y1: 20.49 } },
+      { style: { ...block.style, fontSize: 11 } }, { text: "QA (1) " },
+    ]) expect(() => itemsFor(plan.pages, [{ ...block, ...patch }], {})).toThrow(/dépasse/);
+    for (const text of ["é", "a\nb"])
+      expect(() => itemsFor(plan.pages, [{ ...block, text }], {})).toThrow(/ASCII/);
+    expect(() => itemsFor(plan.pages, [{ ...block, style: { ...block.style, bold: true } }], {})).toThrow(/Courier/);
+  });
+});
