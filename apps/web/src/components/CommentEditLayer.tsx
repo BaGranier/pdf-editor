@@ -1,3 +1,4 @@
+import { native } from "../native/profile";
 import { ToolbarIcon } from "./ToolbarIcon";
 import { useLocale } from "../viewer/locale";
 import type { PageViewport } from "pdfjs-dist";
@@ -32,7 +33,11 @@ export function CommentEditMarker({ edit, viewport, selected, onSelect }: {
       type="button"
       className={`pdf-comment-marker${anchor ? " pdf-comment-marker--anchored" : edit.source === "local" ? " pdf-comment-marker--local" : ""}${selected ? " is-selected" : ""}`}
       data-comment-id={edit.id}
-      style={position}
+      style={native && !anchor ? {
+        ...position, transformOrigin: "0 0", minWidth: 0, minHeight: 0,
+        // The reopened icon is already painted by PDF.js.
+        ...(edit.nativeNote && { padding: 0, border: 0, background: "transparent", boxShadow: "none" }),
+      } : position}
       aria-label={t("{0} page {1}: {2}", t("Commentaire"), edit.page, edit.content)}
       title={edit.content}
       onPointerDown={(event) => event.stopPropagation()}

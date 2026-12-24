@@ -49,7 +49,11 @@ try {
     Invoke-Checked node @('experiments/migration-native/MIG-MVP-002/check-alignment.mjs')
     Invoke-Checked npm.cmd @('ci', '--prefix', 'apps/web')
     Invoke-Checked npm.cmd @('ci', '--prefix', 'apps/desktop')
-    Invoke-Checked npm.cmd @('--prefix', 'apps/web', 'test', '--', '--run', 'src/native/native.test.ts')
+    if ($Mvp003) {
+        Invoke-Checked npm.cmd @('--prefix', 'apps/web', 'test', '--', '--run', 'src/native', 'src/editing/state.test.ts', 'src/components/FormLockToolbar.test.tsx')
+    } else {
+        Invoke-Checked npm.cmd @('--prefix', 'apps/web', 'test', '--', '--run', 'src/native/native.test.ts')
+    }
     $priorBuilds = @(Get-ChildItem 'apps/desktop/build' -Directory -Filter 'native-mvp-*' -Name -ErrorAction SilentlyContinue)
     Invoke-Checked npm.cmd @('--prefix', 'apps/desktop', 'run', 'native:build')
     $builds = @(Get-ChildItem 'apps/desktop/build' -Directory -Filter 'native-mvp-*' |
@@ -83,7 +87,9 @@ try {
     if ($Mvp003) {
         $edited = Join-Path $qaRun.FullName 'edited/copy.pdf'
         Invoke-Checked python @('-B', 'experiments/migration-native/MIG-MVP-003/verify.py', '--desktop', $edited)
+        # verify.py reads both siblings and compares the radio parent, kids and appearances.
         Get-FileHash $edited -Algorithm SHA256 | Format-List
+        Get-FileHash (Join-Path $qaRun.FullName 'radio/copy.pdf') -Algorithm SHA256 | Format-List
         Write-Host "MIG-MVP-003 WebView2 copies: $($qaRun.FullName)"
     }
     Write-Host "PASS build x64 MSVC, archives MuPDF, suites Rust/TS, WebView2 et oracles. Preuves $proof"

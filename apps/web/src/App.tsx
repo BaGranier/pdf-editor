@@ -2425,6 +2425,9 @@ function OrganizePages({
           {plan.pages.map((page, index) => {
             const grouped = inRange(index);
             const selected = grouped || page.id === selectedPageId;
+            const deleteReason = plan.pages.length === 1
+              ? "Gardez au moins une page."
+              : "Suppression indisponible pour préserver les destinations, champs et relations.";
             const deleteLocked = source && (grouped ? rangeLocked : !source.canDelete[page.sourcePageIndex] || plan.pages.length === 1);
             const pageLabel = `Page ${page.displayPageNumber}`;
             const sourceDocument = documents.find((openDocument) => openDocument.id === page.sourceDocumentId);
@@ -2531,7 +2534,9 @@ function OrganizePages({
                       if (selectedPageId) onToggleSelection(selectedPageId);
                     }}
                     aria-label={localize("Supprimer la page {0}", page.displayPageNumber)}
-                    disabled={deleteLocked} title={deleteLocked ? "Gardez au moins une page et préservez les destinations, champs et relations." : localize("Retirer du plan d'organisation")}
+                    disabled={deleteLocked}
+                    aria-description={deleteLocked ? deleteReason : undefined}
+                    title={deleteLocked ? deleteReason : localize("Retirer du plan d'organisation")}
                   >
                     <OrganizeIcon name="trash" />
                   </button>

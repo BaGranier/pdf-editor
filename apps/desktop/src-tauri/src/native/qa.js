@@ -86,7 +86,13 @@
     step=9;
     await open(3);
     await organize();
-    if (!label("Supprimer la page 1").disabled || !label("Dupliquer la page 2").disabled) throw new Error();
+    const remove=label("Supprimer la page 1");
+    if (!remove.disabled || !remove.title.includes("destinations") || !label("Dupliquer la page 2").disabled) throw new Error();
+    const plan=() => all(".organize-page").map(p=>[p.dataset.rotation,p.querySelector(".organize-page__source").title]);
+    const before=JSON.stringify(plan());
+    remove.click();
+    await sleep(100);
+    if (JSON.stringify(plan())!==before || dirty() || !label("Annuler").disabled || !label("Rétablir").disabled) throw new Error();
     await click(label("Tourner la page 2 vers la droite"));
     await click(label("Déplacer la page 2 vers la gauche"));
     await read();
