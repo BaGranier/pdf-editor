@@ -263,3 +263,44 @@ pub(super) fn set(doc: &mut PdfDocument, page: &PdfObject, name: &str, value: &s
     }
     Ok(())
 }
+
+// Called only after relations::inspect qualified the full passive graph.
+// A field is either a merged widget or the sole owner of its widget kids.
+// Refuse shadowed flags rather than guessing which reader wins.
+pub(super) fn lock_targets(doc: &PdfDocument) -> Result<Vec<(PdfObject, i32)>> {
+    let list = get(&get(&doc.catalog()?, "AcroForm")?, "Fields")?;
+    if list.len()? == 0 || list.len()? > 256 {
+        return Err(Error::Unsupported);
+    }
+    let mut targets = Vec::new();
+    for field in list.array_iter()? {
+        let field = field?;
+        let flags = integer(&field, "Ff")?;
+        let allowed = match get(&field, "FT")?.as_name()?.as_slice() {
+            b"Tx" => 7 | 4096, // passive multiline can be locked without editing it
+            b"Btn" => 7 | 16384 | 32768,
+            b"Ch" => 7 | 131072,
+            _ => return Err(Error::Unsupported),
+        };
+        if flags & !allowed != 0 {
+            return Err(Error::Unsupported);
+        }
+        if let Some(kids) = field.get_dict("Kids")? {
+            for kid in kids.array_iter()? {
+                let kid = kid?;
+                if has(&kid, "Ff")? || has(&kid, "V")? {
+                    return Err(Error::Unsupported);
+                }
+            }
+        }
+        targets.push((field, flags));
+    }
+    Ok(targets)
+}
+
+pub(super) fn flags(doc: &PdfDocument) -> Result<Vec<(i32, i32)>> {
+    lock_targets(doc)?
+        .into_iter()
+        .map(|(field, flags)| Ok((field.as_indirect()?, flags)))
+        .collect()
+}

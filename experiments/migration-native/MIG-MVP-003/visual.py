@@ -71,7 +71,27 @@ def verify(root: Path) -> None:
     assert outside.getbbox() is None
     text = subprocess.check_output(["pdftotext", "-layout", str(edited), "-"]).decode()
     assert "EDIT 2" in text and "BRAVO" in text and "GREF A2" not in text
-    print("PASS Poppler appearance and extraction checks")
+    for name in ("radio.pdf", "pdf-acroform.pdf"):
+        assert changed(render(root / name, 1), render(root / ("locked-" + name), 1)) == 0
+    print("PASS Poppler appearance, locked fields and extraction checks")
+
+
+def check_desktop(path: Path) -> None:
+    # Render the copy with and without just the added FreeText, keeping
+    # every other mark and the original content. 90° maps (x,y) to (y-8,x-12).
+    writer = PdfWriter(clone_from=path)
+    refs = writer.pages[0]["/Annots"]
+    text, = (ref for ref in refs if ref.get_object()["/Subtype"] == "/FreeText")
+    refs.remove(text)
+    reference = BytesIO()
+    writer.write(reference)
+    delta = ImageChops.difference(render(path, 1), render(reference.getvalue(), 1))
+    x0, y0, x1, y1 = delta.getbbox()
+    # Ink must fit the 12 pt line, from a 1 pt inset over 7 Courier advances.
+    assert 2 * (154 - 15 - 8) <= x0 < x1 <= 2 * (154 - 8)
+    assert 2 <= y0 < y1 <= 2 * (1 + 7 * 12 * 0.6)
+    assert y1 - y0 > 6 * 12 * 0.6 * 2
+    print("PASS Poppler desktop FreeText ink", delta.getbbox())
 
 
 if __name__ == "__main__":
@@ -79,4 +99,8 @@ if __name__ == "__main__":
         raise RuntimeError("Run with assertions enabled")
     parser = argparse.ArgumentParser()
     parser.add_argument("root", type=Path)
-    verify(parser.parse_args().root)
+    parser.add_argument("--desktop", type=Path)
+    args = parser.parse_args()
+    verify(args.root)
+    if args.desktop:
+        check_desktop(args.desktop)

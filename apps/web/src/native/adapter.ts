@@ -125,10 +125,14 @@ export function itemsFor(pages: OrganizedPage[], edits: PdfEdit[], images: Recor
 
 export async function publish(source: Source, pages: OrganizedPage[], edits: PdfEdit[], images: Record<string, SignatureImage>) {
   if (source.editError) throw source.editError;
-  const items = itemsFor(pages, edits, images);
+  // form_lock is a document edit. Its placeholder page may have been removed.
+  const lockForm = edits.some(edit => edit.type === "form_lock");
+  if (lockForm && (source.formLocked !== false || !pages.length ||
+      pages.some(page => page.sourceDocumentId !== source.id))) throw "Unsupported";
+  const items = itemsFor(pages, edits.filter(edit => edit.type !== "form_lock"), images);
   const revision = source.revision + 1;
-  const checked = await preview(source, pages, revision, items);
+  const checked = await preview(source, pages, revision, items, lockForm);
   source.revision = revision;
   await checked.task.destroy();
-  await save(pages, revision, items);
+  await save(pages, revision, items, lockForm);
 }

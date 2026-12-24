@@ -24,8 +24,12 @@ pub fn choose(save: bool) -> Option<PathBuf> {
         match SAVES.fetch_add(1, Ordering::Relaxed) {
             0 => return None,
             1 => (),
-            2 => {
-                let folder = OUTPUT.get()?.parent()?.join("edited");
+            3 => return None,
+            n @ (2 | 4) => {
+                let folder = OUTPUT
+                    .get()?
+                    .parent()?
+                    .join(if n == 2 { "edited" } else { "radio" });
                 std::fs::create_dir(&folder).ok()?;
                 return Some(folder.join("copy.pdf"));
             }
@@ -51,7 +55,9 @@ pub fn choose(save: bool) -> Option<PathBuf> {
             2 => Some(root.join("experiments/migration-native/MIG-003/fixtures/gref-a.pdf")),
             3 => OUTPUT.get().cloned(),
             4 => Some(OUTPUT.get()?.parent()?.join("edited/copy.pdf")),
-            5 => {
+            5 => Some(root.join("experiments/migration-native/MIG-MVP-003/fixtures/radio.pdf")),
+            6 => Some(OUTPUT.get()?.parent()?.join("radio/copy.pdf")),
+            7 => {
                 Some(root.join(
                     "experiments/migration-native/MIG-003/fixtures/signature-placeholder.pdf",
                 ))
@@ -73,6 +79,7 @@ pub fn native_qa_result(
         success
             && step == 15
             && p.is_file()
+            && p.with_file_name("radio").join("copy.pdf").is_file()
             && p.with_file_name("edited").join("copy.pdf").is_file()
     }) {
         eprintln!("native-qa dialog steps (step, ms) {timings:?}");

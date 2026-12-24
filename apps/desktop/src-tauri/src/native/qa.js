@@ -39,6 +39,11 @@
     el.dispatchEvent(new Event("input",{bubbles:true}));
     await sleep(90);
   };
+  const lockForm = async () => {
+    await click(one(".pdf-form-lock-control"));
+    await click(one(".pdf-form-lock-popover__persistent button"));
+    await click(one('[aria-labelledby="form-lock-title"] button:last-child'));
+  };
   const report = success => window.__TAURI_INTERNALS__.invoke("native_qa_result", {step, success, timings});
   try {
     step=1;
@@ -125,6 +130,7 @@
     }}));
     await until(() => label("Surligner"));
     await click(label("Surligner"));
+    step=111;
     await tool("Texte","Ajouter du texte");
     at("click",12,154);
     await until(() => one(".pdf-text-edit textarea"));
@@ -133,8 +139,10 @@
     text.blur();
     await until(() => one(".text-edit-toolbar"));
     const size=one('input[aria-label="Taille du texte"]');
+    step=112;
     await fill(size,"60");
     await until(() => text.getAttribute("aria-invalid")==="true");
+    step=113;
     await fill(size,"12");
     await until(() => one(".pdf-text-edit svg text")?.textContent==="QA TEXT");
     await click(label("Annuler"));
@@ -152,6 +160,8 @@
     await click(label("Annuler"));
     await click(label("Rétablir"));
     step=13;
+    await lockForm();
+    if (!one('[data-form-field="code"]').readOnly) throw new Error();
     await click(label("Enregistrer"));
     await until(() => !dirty() && one(".export-read-feedback")?.textContent.includes("vérifiée"));
     await click(label("Annuler"));
@@ -162,6 +172,7 @@
     await open(4);
     await until(() => one('[data-form-field="code"]')?.value==="BRAVO");
     if (all('[data-comment-id^="note-"]').length!==1) throw new Error();
+    if (!one('[data-form-field="code"]').readOnly) throw new Error();
     await click(one('[data-comment-id^="note-"]'));
     const message = one(".comment-inspector textarea");
     if (!message || message.readOnly || message.value!=="QA COMMENT") throw new Error();
@@ -175,6 +186,35 @@
     await until(() => label("Modifier le texte « EDIT 2 »"));
     await click(one(".document-tab.is-active .document-close"));
     if (tab(3)) throw new Error();
+    step=141;
+    await open(4);
+    const radios=() => all('[data-form-field="plan"]');
+    await until(() => radios().length===2);
+    if (!radios()[0].checked || dirty()) throw new Error();
+    await click(radios()[1]);
+    await lockForm();
+    if (!radios()[1].checked || !radios().every(b=>b.disabled) || dirty()!==1) throw new Error();
+    await click(label("Annuler"));
+    if (!radios()[1].checked || radios()[1].disabled || dirty()!==1) throw new Error();
+    await click(label("Annuler"));
+    if (!radios()[0].checked || dirty()) throw new Error();
+    await click(label("Rétablir"));
+    await click(label("Rétablir"));
+    if (!radios()[1].disabled || !radios()[1].checked || dirty()!==1) throw new Error();
+    step=142;
+    await click(label("Enregistrer"));
+    await until(() => one(".export-read-feedback")?.textContent.includes("annulée"));
+    if (!radios()[1].disabled || !radios()[1].checked || dirty()!==1) throw new Error();
+    await click(label("Enregistrer"));
+    await until(() => !dirty() && one(".export-read-feedback")?.textContent.includes("vérifiée"));
+    step=143;
+    await open(5);
+    await until(() => radios().length===2);
+    radios()[0].click();
+    await sleep(100);
+    if (!radios().every(b=>b.disabled) || !radios()[1].checked || dirty()) throw new Error();
+    await click(one(".document-tab.is-active .document-close"));
+    await click(one(".document-tab.is-active .document-close"));
     step=15;
     await open(4);
     await until(() => one(".status-bar").textContent.includes("Lecture seule"));

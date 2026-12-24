@@ -44,6 +44,7 @@ export function composeInput(
   pages: OrganizedPage[],
   revision: number,
   items: Item[] = [],
+  lockForm = false,
 ): ComposeInput & { changes: { occurrenceId: string; edit: Item["edit"] }[] } {
   return {
     changes: items.map(({ pageId, edit }) => {
@@ -54,6 +55,7 @@ export function composeInput(
     planRevision: revision,
     plan: {
       schemaVersion: 2,
+      ...(lockForm && { formLocks: [{ sourceDocumentId: pages[0].sourceDocumentId, locked: true }] }),
       saveToOutputDir: false,
       exportOptions: null,
       pages: pages.map(({ sourceDocumentId, sourcePageIndex, rotation }) => ({
@@ -72,10 +74,10 @@ export function composeInput(
   };
 }
 
-export async function save(pages: OrganizedPage[], revision: number, items: Item[] = []) {
+export async function save(pages: OrganizedPage[], revision: number, items: Item[] = [], lockForm = false) {
   const { primary, secondary } = await invoke<Publications>("native_compose", {
     ipc: [1, 1],
-    input: JSON.stringify(composeInput(pages, revision, items)),
+    input: JSON.stringify(composeInput(pages, revision, items, lockForm)),
   });
   if (
     secondary?.state !== "none" ||
@@ -104,11 +106,12 @@ export async function open() {
   try {
     task = loadPdfDocument(new Uint8Array(await file.arrayBuffer()));
     const pdf = await task.promise;
-    const { rotations, canReorder, editError, canDelete, canDuplicate, controls } = await invoke<{
+    const { rotations, canReorder, editError, canDelete, canDuplicate, controls, formLocked } = await invoke<{
       rotations: number[];
       canReorder: boolean;
       canDelete: boolean[];
       canDuplicate: boolean;
+      formLocked: boolean | null;
       controls: (Controls | null)[];
       editError: "Unsupported" | "PermissionDenied" | null;
     }>("native_info", { id });
@@ -126,6 +129,7 @@ export async function open() {
       rotations,
       canDelete,
       canDuplicate,
+      formLocked,
       controls,
       editError,
       name: file.name,
@@ -139,8 +143,8 @@ export async function open() {
 
 export type Source = Exclude<Awaited<ReturnType<typeof open>>, { existing: string }>;
 
-export async function preview(source: Source, pages: OrganizedPage[], revision: number, items: Item[] = []) {
-  const input = JSON.stringify(composeInput(pages, revision, items));
+export async function preview(source: Source, pages: OrganizedPage[], revision: number, items: Item[] = [], lockForm = false) {
+  const input = JSON.stringify(composeInput(pages, revision, items, lockForm));
   const frame = await invoke<ArrayBuffer | number[]>("native_preview", { input });
   const task = loadPdfDocument(new Uint8Array(frame));
   try {

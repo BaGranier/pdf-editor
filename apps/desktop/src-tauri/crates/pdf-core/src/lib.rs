@@ -205,7 +205,29 @@ impl Document {
     }
     /// Each tuple is a source index, clockwise delta and blank-page flag.
     /// The private transaction is consumed even if one of the edits fails.
-    pub fn edit(mut self, plan: &[(usize, usize, bool)], changes: &[Vec<Edit>]) -> Result<Vec<u8>> {
+    pub fn edit(self, plan: &[(usize, usize, bool)], changes: &[Vec<Edit>]) -> Result<Vec<u8>> {
+        self.edit_with_lock(plan, changes, false)
+    }
+
+    /// None means no qualified form. Only Some(false) admits a new lock.
+    pub fn form_locked(&self) -> Option<bool> {
+        if self.access != Access::Organize && !self.relations.qualified_fields {
+            return None;
+        }
+        Some(
+            forms::flags(&self.document)
+                .ok()?
+                .iter()
+                .all(|(_, flags)| flags & 1 != 0),
+        )
+    }
+
+    pub fn edit_with_lock(
+        mut self,
+        plan: &[(usize, usize, bool)],
+        changes: &[Vec<Edit>],
+        lock_form: bool,
+    ) -> Result<Vec<u8>> {
         match self.access {
             Access::Organize => {}
             Access::Preserve { reorder } => {
@@ -225,6 +247,9 @@ impl Document {
             }
             Access::Protected => return Err(Error::Protected),
             Access::ReadOnly => return Err(Error::Unsupported),
+        }
+        if lock_form && self.form_locked() != Some(false) {
+            return Err(Error::Unsupported);
         }
         if plan.is_empty()
             || plan.len() > MAX_PAGES
@@ -296,6 +321,16 @@ impl Document {
                 .dict_put("Count", self.document.new_int(plan.len() as i32)?)?;
         }
 
+        // Fill first, then set ReadOnly on the original terminal fields.
+        let mut locked = Vec::new();
+        if lock_form {
+            for (mut field, flags) in forms::lock_targets(&self.document)? {
+                locked.push((field.as_indirect()?, flags | 1));
+                if flags & 1 == 0 {
+                    field.dict_put("Ff", self.document.new_int(flags | 1)?)?;
+                }
+            }
+        }
         let mut bytes = Vec::new();
         self.document
             .write_to_with_options(&mut bytes, PdfWriteOptions::default())
@@ -310,6 +345,12 @@ impl Document {
                 Error::Integrity
             }
         })?;
+        if lock_form
+            && (output.form_locked() != Some(true)
+                || forms::flags(&output.document).map_err(|_| Error::Integrity)? != locked)
+        {
+            return Err(Error::Integrity);
+        }
         if matches!(output.access, Access::Protected | Access::ReadOnly)
             || !output
                 .pages

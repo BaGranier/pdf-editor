@@ -46,6 +46,7 @@ impl Source {
             }
         } else if self.revision != 0
             || !request.changes.is_empty()
+            || !request.plan.form_locks.is_empty()
             || request
                 .occurrences
                 .iter()
@@ -69,6 +70,9 @@ impl Source {
         }
         if let Some(error) = self.info.edit_error {
             return Err(error);
+        }
+        if !request.plan.form_locks.is_empty() && self.info.form_locked != Some(false) {
+            return Err("Unsupported");
         }
         for change in &request.changes {
             change.authorize(&request.occurrences, &self.info.controls)?;
@@ -94,6 +98,7 @@ impl Source {
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SourceInfo {
+    form_locked: Option<bool>,
     rotations: Vec<usize>,
     can_delete: Vec<bool>,
     controls: Vec<Value>,
@@ -208,6 +213,7 @@ async fn native_open(window: WebviewWindow, state: State<'_, Store>) -> Result<R
         let rotations = document.rotations();
         let mut budget = 256 * 1024usize;
         let info = SourceInfo {
+            form_locked: document.form_locked(),
             controls: (0..rotations.len())
                 .map(|i| {
                     if budget == 0 {
@@ -298,7 +304,15 @@ struct ComposeInput {
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct FormLock {
+    source_document_id: String,
+    locked: bool,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Plan {
+    #[serde(default)]
+    form_locks: Vec<FormLock>,
     schema_version: u8,
     pages: Vec<Page>,
     export_options: (),
@@ -342,7 +356,7 @@ impl ComposeInput {
             .collect();
         let changes = edits::group(&self.occurrences, &self.changes)?;
         Document::open(bytes)
-            .and_then(|d| d.edit(&plan, &changes))
+            .and_then(|d| d.edit_with_lock(&plan, &changes, !self.plan.form_locks.is_empty()))
             .map_err(code)
     }
 
@@ -361,6 +375,14 @@ impl ComposeInput {
             || plan.pages.len() != request.occurrences.len()
         {
             return Err("ProtocolError");
+        }
+        if plan.form_locks.len() > 1
+            || plan
+                .form_locks
+                .iter()
+                .any(|lock| !lock.locked || lock.source_document_id != request.id())
+        {
+            return Err("Unsupported");
         }
         let mut ids = std::collections::BTreeSet::new();
         for (page, occ) in plan.pages.iter().zip(&request.occurrences) {
@@ -556,6 +578,28 @@ mod tests {
     }
 
     #[test]
+    fn lock_is_source_bound_and_cannot_clear_flags() {
+        let mut body = input();
+        let lock = json!({"sourceDocumentId":"s1", "locked":true});
+        body["plan"]["formLocks"] = json!([lock]);
+        let request = ComposeInput::parse(&body.to_string()).unwrap();
+        let bytes = include_bytes!(
+            "../../../../../experiments/migration-native/MIG-MVP-003/fixtures/radio.pdf"
+        );
+        let copy = request.compose(bytes).unwrap();
+        assert_eq!(Document::open(&copy).unwrap().form_locked(), Some(true));
+        for invalid in [
+            json!([lock, lock]),
+            json!([{"sourceDocumentId":"s2","locked":true}]),
+            json!([{"sourceDocumentId":"s1","locked":false}]),
+            json!([{"locked":true}]),
+        ] {
+            body["plan"]["formLocks"] = invalid;
+            assert!(ComposeInput::parse(&body.to_string()).is_err());
+        }
+    }
+
+    #[test]
     fn revisions_are_exclusive_and_bound_to_the_prepared_plan() {
         let bytes = include_bytes!(
             "../../../../../experiments/migration-native/MIG-MVP-002/fixtures/pages.pdf"
@@ -565,6 +609,7 @@ mod tests {
             bytes,
             path: "a.pdf".into(),
             info: SourceInfo {
+                form_locked: None,
                 rotations: vec![0; 4],
                 can_delete: vec![true; 4],
                 controls: vec![],

@@ -1,4 +1,4 @@
-import { unsupported } from "../native/profile";
+import { native } from "../native/profile";
 import { useLocale } from "../viewer/locale";
 import { useLayoutEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -16,12 +16,14 @@ function LockIcon({ locked }: { locked: boolean }) {
 }
 
 export function FormLockToolbar({
+  sourceLocked,
   uiLocked,
   pdfLocked,
   onSetUiLocked,
   onRequestPdfLock,
   onUnlockPdf,
 }: {
+  sourceLocked?: boolean | null;
   uiLocked: boolean;
   pdfLocked: boolean;
   onSetUiLocked: (locked: boolean) => void;
@@ -32,11 +34,13 @@ export function FormLockToolbar({
   const [isOpen, setIsOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const unavailable = native && sourceLocked == null
+    ? "Verrouillage PDF indisponible pour cette structure de formulaire." : undefined;
   const effectiveLocked = uiLocked || pdfLocked;
   const stateLabel = pdfLocked
-    ? "Formulaire verrouillé dans le PDF"
+    ? native && !sourceLocked ? "Verrouillage prévu à l’export" : "Formulaire verrouillé dans le PDF"
     : effectiveLocked
-      ? "Formulaire verrouillé"
+      ? native ? "Formulaire verrouillé dans l’application uniquement" : "Formulaire verrouillé"
       : "Formulaire modifiable";
 
   const panelId = useId();
@@ -85,12 +89,15 @@ export function FormLockToolbar({
             </button>
           </div>
           <div className="pdf-form-lock-popover__persistent">
-            {pdfLocked ? (
+            {sourceLocked ? (
+              <p>Les champs sont en lecture seule dans le fichier source.</p>
+            ) : pdfLocked ? (
               <button type="button" onClick={() => { onUnlockPdf(); setIsOpen(false); }}>{localize("Déverrouiller le PDF")}</button>
             ) : (
-              <button type="button" {...unsupported} onClick={() => { onRequestPdfLock(); setIsOpen(false); }}>{localize("Verrouiller le PDF pour l'export")}</button>
+              <button type="button" disabled={Boolean(unavailable)} title={unavailable} aria-description={unavailable} onClick={() => { onRequestPdfLock(); setIsOpen(false); }}>{localize("Verrouiller le PDF pour l'export")}</button>
             )}
           </div>
+          {unavailable && <p>{unavailable}</p>}
         </div>,
         floatingPortalTarget(triggerRef.current),
       ) : null}

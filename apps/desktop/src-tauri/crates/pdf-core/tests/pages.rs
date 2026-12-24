@@ -275,6 +275,25 @@ fn form_states() {
         let doc = Document::open(&fixture(name)).unwrap();
         let out = doc.edit(&[(0, 0, false)], &[edits]).unwrap();
         save_evidence(name, &out);
+        let doc = Document::open(&out).unwrap();
+        assert_eq!(doc.form_locked(), Some(false));
+        let copy = doc
+            .edit_with_lock(&[(0, 0, false)], &[vec![]], true)
+            .unwrap();
+        save_evidence(&format!("locked-{name}"), &copy);
+        let reopened = Document::open(&copy).unwrap();
+        assert_eq!(reopened.form_locked(), Some(true));
+        let (fields, _) = reopened.controls(0).unwrap();
+        assert!(!fields.is_empty() && fields.iter().all(|f| f.read_only));
+        let change = if name == "radio.pdf" {
+            field("plan", "A")
+        } else {
+            field("person.name", "Other")
+        };
+        assert_eq!(
+            reopened.edit(&[(0, 0, false)], &[vec![change]]),
+            Err(Error::Unsupported)
+        );
     }
 }
 
@@ -411,6 +430,15 @@ fn preserve_does_not_grant_destructive_or_active_operations() {
         bytes[i..i + from.len()].copy_from_slice(to.as_bytes());
         let doc = Document::open(&bytes).unwrap();
         assert!(doc.controls(1).unwrap().0.is_empty());
+        assert_eq!(doc.form_locked(), None);
+        assert_eq!(
+            Document::open(&bytes).unwrap().edit_with_lock(
+                &[(0, 90, false), (1, 0, false), (2, 0, false)],
+                &[vec![], vec![], vec![]],
+                true
+            ),
+            Err(Error::Unsupported)
+        );
         if from == "/S /URI" {
             assert!(!doc.can_reorder());
         }

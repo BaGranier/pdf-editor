@@ -164,3 +164,21 @@ describe("native editing", () => {
     ).toThrow();
   });
 });
+
+it("binds the whole-form lock to the source even without page one, including cancelled saves", async () => {
+  const { publish } = await import("./adapter");
+  const source = { id: "s1", rotations: [0, 0, 0], revision: 0, formLocked: false } as Source;
+  const lock = { id: "form-lock", type: "form_lock" as const, page: 1, locked: true as const,
+    rect: { x0: 0, y0: 0, x1: 1, y1: 1 } };
+  vi.mocked(invoke).mockClear().mockResolvedValueOnce([1]).mockResolvedValueOnce(undefined).mockRejectedValueOnce("Cancelled");
+  vi.mocked(loadPdfDocument).mockReturnValueOnce({
+    promise: Promise.resolve({ numPages: 1, getPage: async () => ({ rotate: 0 }) }), destroy: vi.fn(),
+  } as never);
+  await expect(publish(source, [pages[2]], [lock], {})).rejects.toBe("Cancelled");
+  expect(invoke).toHaveBeenCalledTimes(3);
+  const input = JSON.stringify(composeInput([pages[2]], 1, [], true));
+  expect(JSON.parse(input).plan.formLocks).toEqual([{ sourceDocumentId: "s1", locked: true }]);
+  for (const [, args] of vi.mocked(invoke).mock.calls) expect(args).toMatchObject({ input });
+  await expect(publish({ ...source, formLocked: null }, pages, [lock], {})).rejects.toBe("Unsupported");
+  expect(invoke).toHaveBeenCalledTimes(3);
+});

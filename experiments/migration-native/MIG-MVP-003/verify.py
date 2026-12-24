@@ -84,6 +84,8 @@ def check_edits(path: Path, desktop: bool = False) -> None:
     assert b"(BRAVO)" in items[3]["/AP"]["/N"].get_data()
     added = items[len(original["/Annots"]) :]
     if desktop:
+        assert items[3]["/Parent"]["/Ff"] == 3 and "/Ff" not in items[3]
+        assert items[3].raw_get("/Parent").idnum == original["/Annots"][3].get_object().raw_get("/Parent").idnum
         assert len(added) == 4
         assert list(first.cropbox) == [12, 8, 225, 160]
         assert first.indirect_reference.idnum == original.indirect_reference.idnum
@@ -140,6 +142,60 @@ def check_edits(path: Path, desktop: bool = False) -> None:
     assert marks[3]["/Subj"] == "signature" and marks[7]["/Subj"] == "watermark"
 
 
+def check_lock(before: PdfReader, after: PdfReader, *, radio=False) -> None:
+    """Compare terminal dictionaries and widget appearances to a filled witness."""
+    def fields(reader):
+        return {r.idnum: r.get_object() for r in reader.root_object["/AcroForm"]["/Fields"]}
+
+    def appearances(widget):
+        normal = widget["/AP"]["/N"]
+        if hasattr(normal, "get_data"):
+            return normal.get_data()
+        return {key: normal[key].get_data() for key in normal}
+
+    original, locked = fields(before), fields(after)
+    assert original and original.keys() == locked.keys()
+    for number, old in original.items():
+        new = locked[number]
+        assert new["/Ff"] == (old.get("/Ff", 0) | 1)
+        for key in ("/T", "/FT", "/V", "/I", "/Opt"):
+            assert new.get(key) == old.get(key)
+        assert [r.idnum for r in new.get("/Kids", [])] == [r.idnum for r in old.get("/Kids", [])]
+        for ref in new.get("/Kids", []):
+            child = ref.get_object()
+            assert child.raw_get("/Parent").idnum == number
+            assert "/Ff" not in child and child["/Parent"]["/Ff"] & 1
+        print("ReadOnly", new["/T"], old.get("/Ff", 0), "->", new["/Ff"])
+    for src, dst in zip(before.pages, after.pages, strict=True):
+        assert src.indirect_reference.idnum == dst.indirect_reference.idnum
+        for a, b in zip(src["/Annots"], dst["/Annots"], strict=True):
+            left, right = a.get_object(), b.get_object()
+            assert a.idnum == b.idnum and right["/Subtype"] == "/Widget"
+            assert left["/Rect"] == right["/Rect"]
+            assert left.get("/AS") == right.get("/AS")
+            assert appearances(left) == appearances(right)
+    if radio:
+        parent, = locked.values()
+        assert parent["/T"] == "plan" and parent["/Ff"] == 32769
+        assert parent["/V"] == "/B"
+        assert [r.get_object()["/AS"] for r in parent["/Kids"]] == ["/Off", "/B"]
+
+
+def check_desktop_radio(path: Path) -> None:
+    # Fill the expected values in memory only, retaining the original
+    # streams and identities. The actual copy is produced by the WebView.
+    from pypdf.generic import NameObject
+
+    source = PdfReader(HERE / "fixtures/radio.pdf", strict=True)
+    field = source.root_object["/AcroForm"]["/Fields"][0].get_object()
+    assert field["/Ff"] == 32768 and field["/V"] == "/A"
+    field[NameObject("/V")] = NameObject("/B")
+    for kid, state in zip(field["/Kids"], ["/Off", "/B"], strict=True):
+        kid.get_object()[NameObject("/AS")] = NameObject(state)
+    check_lock(source, read(path), radio=True)
+    print("PASS radio WebView", hashlib.sha256(path.read_bytes()).hexdigest())
+
+
 def check_fields(root: Path) -> None:
     after = read(root / FORM.name)
     fields = {a.get_object()["/T"]: a.get_object() for a in after.pages[0]["/Annots"]}
@@ -166,6 +222,8 @@ def check_fields(root: Path) -> None:
     for a in parent["/Kids"]:
         widget = a.get_object()
         assert widget["/AS"] in widget["/AP"]["/N"]
+    check_lock(after, read(root / "locked-pdf-acroform.pdf"))
+    check_lock(radio, read(root / "locked-radio.pdf"), radio=True)
     print("PASS values, appearances, radio parent and untouched fields")
 
 
@@ -202,5 +260,6 @@ if __name__ == "__main__":
     print("PASS SHA-256 des quatre sources")
     if args.desktop:
         check_edits(args.desktop, True)
+        check_desktop_radio(args.desktop.parents[1] / "radio/copy.pdf")
     if args.root:
         verify(args.root)

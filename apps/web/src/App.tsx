@@ -377,6 +377,7 @@ type PdfPageCanvasProps = {
   selectedEditId: string | null;
   activeTool: EditingTool;
   controls?: import("./native/edits").Controls | null;
+  sourceFormLocked?: boolean | null;
   nativeTextRuntimeActive: boolean;
   formRuntimeActive: boolean;
   formOrganizationUnsupported: boolean;
@@ -438,6 +439,7 @@ function PdfPageCanvas({
   nativeTextRuntimeActive,
   formRuntimeActive,
   formOrganizationUnsupported,
+  sourceFormLocked,
   formUiLocked,
   pdfFormLocked,
   freehandStyle,
@@ -987,6 +989,7 @@ function PdfPageCanvas({
             uiLocked={formUiLocked || formOrganizationUnsupported}
             pdfLocked={pdfFormLocked}
             onChange={(field, value) => {
+              if (field.readOnly || pdfFormLocked || formUiLocked || formOrganizationUnsupported) return;
               const existing = edits.find((edit): edit is PdfFormEdit => edit.type === "form_field" && edit.fieldName === field.name);
               const next: PdfFormEdit = existing ?? { id: `form-${field.pageIndex}-${field.name}`, type: "form_field", page: sourcePageNumber, rect: field.rect, fieldName: field.name, value };
               onUpdateEdit({ ...next, value }, `form-${field.pageIndex}-${field.name}:value`);
@@ -994,6 +997,7 @@ function PdfPageCanvas({
             onFinish={(field) => onFinishEditCoalescing(`form-${field.pageIndex}-${field.name}`, "value")}
           />
           {formOrganizationUnsupported ? <p className="native-text-layer__error" role="status">{localize("Formulaires après organisation — WIP. L’édition des champs est désactivée. Rétablissez l’organisation source pour modifier le formulaire.")}</p> : <FormLockToolbar
+            sourceLocked={sourceFormLocked}
             uiLocked={formUiLocked}
             pdfLocked={pdfFormLocked}
             onSetUiLocked={onSetFormUiLock}
@@ -1849,6 +1853,7 @@ function PdfViewer({
               selectedEditId={viewerMode === "presentation" ? null : selectedEditId}
               activeTool={viewerMode === "presentation" ? "select" : isActiveDocumentSource ? activeTool : "select"}
               controls={document.nativeSource?.controls[page.sourcePageIndex]}
+              sourceFormLocked={document.nativeSource?.formLocked}
               nativeTextRuntimeActive={nativeTextRuntimeActive}
               formRuntimeActive={formRuntimeActive}
               formOrganizationUnsupported={!native && isPlanModified(pagePlan, document.pageCount)}
@@ -3020,7 +3025,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
   const activePdfFormLock = activePdfEdits.find(
     (edit): edit is PdfFormLockEdit => edit.type === "form_lock",
   ) ?? null;
-  const isActivePdfFormLocked = Boolean(activePdfFormLock);
+  const isActivePdfFormLocked = Boolean(activePdfFormLock || activeDocument?.nativeSource?.formLocked);
   const isActiveFormUiLocked = activeDocument
     ? Boolean(formUiLockedByDocument[activeDocument.id])
     : false;
@@ -4090,7 +4095,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
   }, [activeDocument]);
 
   const lockActivePdfForm = useCallback(() => {
-    if (!activeDocument || isActivePdfFormLocked) return;
+    if (!activeDocument || isActivePdfFormLocked || (native && activeDocument.nativeSource?.formLocked !== false)) return;
     const lock: PdfFormLockEdit = {
       id: "form-lock",
       type: "form_lock",
