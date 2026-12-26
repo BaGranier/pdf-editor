@@ -183,7 +183,7 @@ import {
   pdfEditsReducer,
   type PdfEditsByDocument,
 } from "./editing/state";
-import { getSuggestedPdfSaveName } from "./saving/fileName";
+import { getSuggestedPdfSaveName, NATIVE_COPY_NAME, validateNativePdfName } from "./saving/fileName";
 import { downloadPdfToBrowser } from "./saving/destination";
 import { buildPdfExportPayload, getRedactedOutputPages } from "./saving/exportPayload";
 import { executePdfExport } from "./saving/exportRequest";
@@ -2222,12 +2222,12 @@ function OrganizePages({
         </div>
         <div className="organize-export-bar" aria-label={localize("Plan d'export")}>
           <label className="organize-export-name">
-            <span>{localize("Nom final")}</span>
+            <span>{localize(native ? "Nom du fichier" : "Nom final")}</span>
             <input
               type="text"
-              {...unsupported} value={outputName}
+              disabled={isExporting} value={outputName}
               onChange={(event) => onOutputNameChange(event.target.value)}
-              aria-label={localize("Nom du PDF exporté")}
+              aria-label={localize(native ? "Nom du fichier" : "Nom du PDF exporté")}
               placeholder="document-modifie.pdf"
             />
           </label>
@@ -2942,6 +2942,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
     setSelectedPageIdsByDocument({});
   }, [workspaceMode]);
   const [outputName, setOutputName] = useState("");
+  const [nativeNames, setNativeNames] = useState<Record<string, string>>({});
   const [saveToOutputDir, setSaveToOutputDir] = useState(false);
   const [exportPhase, setExportPhase] = useState<"preparing" | "writing" | null>(null);
   const exportInProgress = useRef(false);
@@ -4442,6 +4443,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
         );
       });
       removeOrganizationPlan(documentId);
+      setNativeNames(({ [documentId]: _closed, ...remaining }) => remaining);
       setActiveDocumentId((currentActiveId) => {
         if (currentActiveId !== documentId) {
           return nextDocuments.some((document) => document.id === currentActiveId)
@@ -4932,6 +4934,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
     setPendingCloseDocumentId(null);
     setCloseAfterSaveDocumentId(null);
     setOutputName("");
+    setNativeNames({});
     setSaveToOutputDir(false);
     setPendingBrowserSaves({});
     setExportFeedback(null);
@@ -5125,7 +5128,9 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
       if (native) {
         if (!document?.nativeSource || operation === "print") throw "Unsupported";
         const plan = savedState.plan ?? createInitialPagePlan(document.id, document.fileName, document.pageCount);
-        await publish(document.nativeSource, plan.pages, savedState.edits, signatureImages);
+        const name = requestedOutputName === undefined ? undefined : validateNativePdfName(requestedOutputName);
+        if (name?.error) throw new Error(name.error);
+        await publish(document.nativeSource, plan.pages, savedState.edits, signatureImages, name?.fileName ?? undefined);
         if (getDocumentEditingState(latestPdfEdits.current, documentId).revision === savedState.revision)
           dispatchPdfEdits({ type: "mark_saved", documentId, revision: savedState.revision, edits: savedState.edits });
         setExportFeedback({ kind: "success", message: `Copie de ${document.fileName} enregistrée et vérifiée.` });
@@ -5347,8 +5352,9 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
     if (!activeDocument) {
       return;
     }
-    void generatePdfForDocument(activeDocument.id, "export", undefined, compressionOptions(quality));
-  }, [activeDocument, generatePdfForDocument]);
+    void generatePdfForDocument(activeDocument.id, "export",
+      native ? nativeNames[activeDocument.id] ?? NATIVE_COPY_NAME : undefined, compressionOptions(quality));
+  }, [activeDocument, generatePdfForDocument, nativeNames]);
 
   const printActiveDocument = useCallback(async () => {
     if (!activeDocument || isExporting) return;
@@ -5403,9 +5409,9 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
       return;
     }
 
-    if (native) { if (!activeDocument.nativeSource?.editError) void generatePdfForDocument(activeDocument.id, "save_as"); return; }
+    if (native && activeDocument.nativeSource?.editError) return;
     openSaveAsDialog(activeDocument.id);
-  }, [activeDocument, isExporting, openSaveAsDialog, generatePdfForDocument]);
+  }, [activeDocument, isExporting, openSaveAsDialog]);
 
   const saveActiveDocument = useCallback(() => {
     if (!activeDocument || !isActiveDocumentDirty || isExporting) {
@@ -5984,8 +5990,10 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
 
       {saveAsDocument ? (
         <SaveAsDialog
+          key={saveAsDocument.id}
           desktop={isDesktopRuntime()}
-          suggestedName={getSuggestedPdfSaveName(
+          native={native}
+          suggestedName={native ? nativeNames[saveAsDocument.id] ?? NATIVE_COPY_NAME : getSuggestedPdfSaveName(
             saveAsDocument.fileName,
             saveAsDocument.workingSaveName,
           )}
@@ -5996,7 +6004,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
           ).length > 0}
           onAbort={abortPreparingExport}
           errorMessage={
-            exportFeedback?.kind === "error" ? exportFeedback.message : null
+            exportFeedback && (exportFeedback.kind === "error" || native && exportFeedback.kind === "warning") ? exportFeedback.message : null
           }
           onCancel={cancelSaveAsDialog}
           onSave={saveDocumentAs}
@@ -6282,7 +6290,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
             documents={documents}
             plan={activeOrganizationPlan}
             selectedPageId={selectedOrganizedPageId}
-            outputName={outputName}
+            outputName={native ? nativeNames[activeDocument.id] ?? NATIVE_COPY_NAME : outputName}
             saveToOutputDir={!activeDocument.sessionOnly && saveToOutputDir}
             isExporting={isExporting}
             secureExport={secureExport}
@@ -6297,7 +6305,8 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
             onReset={resetActiveOrganizationPlan}
             onOutputNameChange={(nextOutputName) => {
               setExportFeedback(null);
-              setOutputName(nextOutputName);
+              if (native) setNativeNames(current => ({ ...current, [activeDocument.id]: nextOutputName }));
+              else setOutputName(nextOutputName);
             }}
             onSaveToOutputDirChange={(shouldSaveToOutputDir) => {
               setExportFeedback(null);

@@ -3,13 +3,14 @@ import { type ExportQuality } from "../saving/exportOptions";
 import { SecureExportNotice } from "./SecureExportNotice";
 import { useLocale } from "../viewer/locale";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { normalizePdfFileName } from "../saving/fileName";
+import { normalizePdfFileName, validateNativePdfName } from "../saving/fileName";
 
 type SaveAsDialogProps = {
   suggestedName: string;
   isSaving: boolean;
   secureExport?: boolean;
   desktop: boolean;
+  native?: boolean;
   onAbort?: () => void;
   errorMessage: string | null;
   onCancel: () => void;
@@ -21,6 +22,7 @@ export function SaveAsDialog({
   isSaving,
   secureExport,
   desktop,
+  native,
   onAbort,
   errorMessage,
   onCancel,
@@ -47,14 +49,14 @@ export function SaveAsDialog({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const normalized = normalizePdfFileName(fileName);
+    const normalized = native ? validateNativePdfName(fileName) : normalizePdfFileName(fileName);
 
     if (!normalized.fileName) {
       setValidationError(normalized.error);
       return;
     }
 
-    setFileName(normalized.fileName);
+    if (!native) setFileName(normalized.fileName);
     setValidationError(null);
     await onSave(normalized.fileName, quality);
   }
@@ -92,12 +94,14 @@ export function SaveAsDialog({
             setValidationError(null);
           }}
           aria-describedby={displayedError ? errorId : undefined}
-          aria-invalid={displayedError ? "true" : undefined}
+          aria-invalid={(native ? validationError : displayedError) ? "true" : undefined}
           autoFocus
           disabled={isSaving}
         />
-        <ExportQualitySelect value={quality} onChange={setQuality} disabled={isSaving} />
-        <ExportQualityHelp secureExport={secureExport} />
+        {!native && <>
+          <ExportQualitySelect value={quality} onChange={setQuality} disabled={isSaving} />
+          <ExportQualityHelp secureExport={secureExport} />
+        </>}
         {displayedError ? (
           <p id={errorId} className="save-as-dialog__error" role="alert">
             {localize(displayedError)}

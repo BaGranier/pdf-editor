@@ -123,7 +123,7 @@ export function itemsFor(pages: OrganizedPage[], edits: PdfEdit[], images: Recor
     .flatMap(e => convert(e, images).map(edit => ({ id: e.id, pageId: page.id, edit }))));
 }
 
-export async function publish(source: Source, pages: OrganizedPage[], edits: PdfEdit[], images: Record<string, SignatureImage>) {
+export async function publish(source: Source, pages: OrganizedPage[], edits: PdfEdit[], images: Record<string, SignatureImage>, outputName?: string) {
   if (source.editError) throw source.editError;
   // form_lock is a document edit. Its placeholder page may have been removed.
   const lockForm = edits.some(edit => edit.type === "form_lock");
@@ -131,8 +131,8 @@ export async function publish(source: Source, pages: OrganizedPage[], edits: Pdf
       pages.some(page => page.sourceDocumentId !== source.id))) throw "Unsupported";
   const items = itemsFor(pages, edits.filter(edit => edit.type !== "form_lock"), images);
   const revision = source.revision + 1;
-  const checked = await preview(source, pages, revision, items, lockForm);
+  const checked = await preview(source, pages, revision, items, lockForm, outputName);
   source.revision = revision;
   await checked.task.destroy();
-  await save(pages, revision, items, lockForm);
+  await save(pages, revision, items, lockForm, outputName);
 }

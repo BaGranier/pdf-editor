@@ -70,7 +70,8 @@ test("three tabs, in-flight switch, edit, history, cancel, save and reopen", asy
               return input.changes.length ? marked : ordered;
             }
             if (cmd === "native_compose") {
-              if (!saves++) throw "Cancelled";
+              document.body.dataset.suggestion = input.plan.outputName ?? "copie.pdf";
+              if (saves++ < 2) throw "Cancelled";
               await new Promise((resolve) => setTimeout(resolve, 700));
               return {
                 secondary: { state: "none" },
@@ -154,8 +155,31 @@ test("three tabs, in-flight switch, edit, history, cancel, save and reopen", asy
   await page.locator(".document-close").first().click();
   await page.getByRole("dialog").getByRole("button",{name:"Annuler"}).click();
   await expect(tabs).toHaveCount(3);
-  await click("Enregistrer");
+  const openSaveAs = async () => {
+    await page.locator(".file-menu > button").click();
+    await page.getByRole("menuitem", { name: /Enregistrer sous/ }).click();
+  };
+  await openSaveAs();
+  const dialog = page.getByRole("dialog");
+  const name = dialog.getByLabel("Nom du fichier");
+  const submit = dialog.getByRole("button", { name: "Enregistrer", exact: true });
+  await expect(name).toHaveValue("copie.pdf");
+  await name.fill("../Autre.pdf");
+  await submit.click();
+  await expect(dialog.getByRole("alert")).toContainText("invalide");
+  await expect(page.locator("body")).toHaveAttribute("data-suggestion", "copie.pdf");
+  await name.fill("Épreuve été.PDF");
+  await submit.click();
+  await expect(page.locator("body")).toHaveAttribute("data-suggestion", "Épreuve été.PDF");
+  await expect(dialog.getByRole("alert")).toContainText("annulée");
+  await expect(name).toHaveValue("Épreuve été.PDF");
+  await expect(dirty).toHaveCount(1);
+  await submit.click();
+  await expect(dialog).toHaveCount(0);
   await tabs.nth(1).click();
+  await openSaveAs();
+  await expect(name).toHaveValue("copie.pdf");
+  await dialog.getByRole("button", { name: "Annuler" }).click();
   await expect(page.locator(".document-tab.is-active .document-tab__dirty")).toHaveCount(0);
   await expect(dirty).toHaveCount(0);
   await expect(page.getByTestId("zoom-level")).toHaveText("100%");

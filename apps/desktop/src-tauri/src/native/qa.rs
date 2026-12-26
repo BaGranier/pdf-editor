@@ -15,15 +15,16 @@ static OUTPUT: OnceLock<PathBuf> = OnceLock::new();
 static OPENS: AtomicUsize = AtomicUsize::new(0);
 static SAVES: AtomicUsize = AtomicUsize::new(0);
 
-pub fn choose(save: bool) -> Option<PathBuf> {
+pub fn choose(suggestion: Option<&str>) -> Option<PathBuf> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../..")
         .canonicalize()
         .ok()?;
-    if save {
+    if let Some(name) = suggestion {
+        eprintln!("native-qa dialog suggestion: {name}");
         match SAVES.fetch_add(1, Ordering::Relaxed) {
-            0 => return None,
-            1 => (),
+            0 if name == "Épreuve QA.PDF" => return None,
+            1 if name == "Épreuve QA.PDF" => (),
             3 => return None,
             n @ (2 | 4) => {
                 let folder = OUTPUT

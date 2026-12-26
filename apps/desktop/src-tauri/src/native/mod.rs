@@ -166,13 +166,48 @@ fn read_pdf(path: &std::path::Path) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
+const DEFAULT_COPY_NAME: &str = "copie.pdf";
+
+fn valid_pdf_suggestion(name: &str) -> bool {
+    let (Some(stem), Some(suffix)) = (
+        name.get(..name.len().saturating_sub(4)),
+        name.get(name.len().saturating_sub(4)..),
+    ) else {
+        return false;
+    };
+    let device = stem.split('.').next().unwrap_or("").trim_end_matches(' ');
+    let device = device.to_ascii_uppercase();
+    let numbered_device = device
+        .strip_prefix("COM")
+        .or_else(|| device.strip_prefix("LPT"))
+        .is_some_and(|number| {
+            matches!(
+                number,
+                "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+            )
+        });
+    suffix.eq_ignore_ascii_case(".pdf")
+        && !stem.trim().is_empty()
+        && !stem.starts_with(' ')
+        && !stem.ends_with(['.', ' '])
+        && name.len() <= 255
+        && !name
+            .chars()
+            .any(|c| c.is_control() || "<>:\"/\\|?*".contains(c))
+        && !matches!(
+            device.as_str(),
+            "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+        )
+        && !numbered_device
+}
+
 #[cfg(not(feature = "native-qa"))]
-fn choose(save: bool) -> Option<std::path::PathBuf> {
+fn choose(suggestion: Option<&str>) -> Option<std::path::PathBuf> {
     let dialog = rfd::FileDialog::new().add_filter("PDF", &["pdf", "PDF"]);
-    if save {
+    if let Some(name) = suggestion {
         dialog
             .set_title("Enregistrer une nouvelle copie")
-            .set_file_name("copie.pdf")
+            .set_file_name(name)
             .save_file()
     } else {
         dialog.set_title("Ouvrir un PDF").pick_file()
@@ -187,7 +222,7 @@ async fn native_open(window: WebviewWindow, state: State<'_, Store>) -> Result<R
     let store = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let mut session = store.try_lock().map_err(|_| "Conflict")?;
-        let path = choose(false).ok_or("Cancelled")?;
+        let path = choose(None).ok_or("Cancelled")?;
         if !path.symlink_metadata().is_ok_and(|m| m.is_file()) {
             return Err("Io");
         }
@@ -314,6 +349,7 @@ struct Plan {
     #[serde(default)]
     form_locks: Vec<FormLock>,
     schema_version: u8,
+    output_name: Option<String>,
     pages: Vec<Page>,
     export_options: (),
     save_to_output_dir: bool,
@@ -375,6 +411,13 @@ impl ComposeInput {
             || plan.pages.len() != request.occurrences.len()
         {
             return Err("ProtocolError");
+        }
+        if plan
+            .output_name
+            .as_deref()
+            .is_some_and(|name| !valid_pdf_suggestion(name))
+        {
+            return Err("InvalidFileName");
         }
         if plan.form_locks.len() > 1
             || plan
@@ -479,7 +522,14 @@ async fn native_compose(
             .ok_or("Conflict")?
             .accepted
             .take();
-        let dest = choose(true).ok_or("Cancelled")?;
+        let dest = choose(Some(
+            request
+                .plan
+                .output_name
+                .as_deref()
+                .unwrap_or(DEFAULT_COPY_NAME),
+        ))
+        .ok_or("Cancelled")?;
         session.next += 1;
         session.uncertain = true;
         let source = session.sources.get(request.id()).ok_or("Conflict")?;
@@ -574,6 +624,40 @@ mod tests {
             let mut body = input();
             body["plan"][field] = json!([{}]);
             assert!(ComposeInput::parse(&body.to_string()).is_err());
+        }
+    }
+
+    #[test]
+    fn output_name_is_a_portable_dialog_suggestion() {
+        for name in ["Dossier été.PDF", "資料 📝.pdf", "a.b.pdf"] {
+            let mut body = input();
+            body["plan"]["outputName"] = json!(name);
+            let request = ComposeInput::parse(&body.to_string()).unwrap();
+            assert_eq!(request.plan.output_name.as_deref(), Some(name));
+        }
+        for name in [
+            "",
+            ".pdf",
+            "x",
+            "../x.pdf",
+            "c:x.pdf",
+            "a\\b.pdf",
+            "COM¹.txt.pdf",
+            "nul.pdf",
+            "CONOUT$.pdf",
+            "x .pdf",
+            "x..pdf",
+            "x\u{0085}.pdf",
+        ] {
+            let mut body = input();
+            body["plan"]["outputName"] = json!(name);
+            assert!(
+                matches!(
+                    ComposeInput::parse(&body.to_string()),
+                    Err("InvalidFileName")
+                ),
+                "{name}"
+            );
         }
     }
 

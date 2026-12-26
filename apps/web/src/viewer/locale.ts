@@ -9,6 +9,8 @@ export const LocaleContext = createContext<Locale | null>(null);
 const english: Record<string, string> = {
   "Orientation du texte": "Text orientation",
   "Déplacez le bloc vers le centre de la page avant de le tourner.": "Move the text box towards the centre of the page before rotating it.",
+  "Nom de fichier PDF invalide. Saisissez un nom local valide, sans dossier ni nom réservé.": "Invalid PDF filename. Enter a valid local filename without folders or reserved names.",
+  "Nom de fichier PDF invalide.": "Invalid PDF filename.",
   "Outils": "Tools", "Paramètres": "Settings", "Général": "General", "Apparence": "Appearance", "Langue de l’interface": "Interface language",
   "Fermer les paramètres": "Close settings", "Sélection": "Select", "Outils d'édition": "Editing tools",
   "Texte": "Text", "Ajouter du texte": "Add text", "Modifier le texte existant": "Edit existing text", "Lien": "Link",

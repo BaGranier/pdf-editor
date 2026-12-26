@@ -22,6 +22,7 @@ export function message(error: unknown): string {
     Cancelled: "Opération annulée.",
   };
   if (error === "TextOrientation") return "Le texte ajouté accepte les orientations par quarts de tour.";
+  if (error === "InvalidFileName") return "Nom de fichier PDF invalide.";
   return messages[error as Failure["code"]] ?? "Échec du moteur natif ou de la vérification PDF.js.";
 }
 
@@ -46,6 +47,7 @@ export function composeInput(
   revision: number,
   items: Item[] = [],
   lockForm = false,
+  outputName?: string,
 ): ComposeInput & { changes: { occurrenceId: string; edit: Item["edit"] }[] } {
   return {
     changes: items.map(({ pageId, edit }) => {
@@ -57,6 +59,7 @@ export function composeInput(
     plan: {
       schemaVersion: 2,
       ...(lockForm && { formLocks: [{ sourceDocumentId: pages[0].sourceDocumentId, locked: true }] }),
+      ...(outputName !== undefined && { outputName }),
       saveToOutputDir: false,
       exportOptions: null,
       pages: pages.map(({ sourceDocumentId, sourcePageIndex, rotation }) => ({
@@ -75,10 +78,10 @@ export function composeInput(
   };
 }
 
-export async function save(pages: OrganizedPage[], revision: number, items: Item[] = [], lockForm = false) {
+export async function save(pages: OrganizedPage[], revision: number, items: Item[] = [], lockForm = false, outputName?: string) {
   const { primary, secondary } = await invoke<Publications>("native_compose", {
     ipc: [1, 1],
-    input: JSON.stringify(composeInput(pages, revision, items, lockForm)),
+    input: JSON.stringify(composeInput(pages, revision, items, lockForm, outputName)),
   });
   if (
     secondary?.state !== "none" ||
@@ -144,8 +147,8 @@ export async function open() {
 
 export type Source = Exclude<Awaited<ReturnType<typeof open>>, { existing: string }>;
 
-export async function preview(source: Source, pages: OrganizedPage[], revision: number, items: Item[] = [], lockForm = false) {
-  const input = JSON.stringify(composeInput(pages, revision, items, lockForm));
+export async function preview(source: Source, pages: OrganizedPage[], revision: number, items: Item[] = [], lockForm = false, outputName?: string) {
+  const input = JSON.stringify(composeInput(pages, revision, items, lockForm, outputName));
   const frame = await invoke<ArrayBuffer | number[]>("native_preview", { input });
   const task = loadPdfDocument(new Uint8Array(frame));
   try {
