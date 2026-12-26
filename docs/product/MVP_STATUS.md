@@ -129,6 +129,13 @@ MVP-004 reste une référence historique.
 
 ## Journal MVP
 
+### 2026-12-26 — MIG-MVP-003-REWORK-003
+
+- Texte ajouté orientable aux quarts de tour avec apparence FreeText vérifiée par Poppler.
+- Nom de copie éditable avant destination système et zoom molette ancré dans le lecteur.
+- Rendu PDF.js au DPR courant, avec annulation des rendus dépassés et plafonds conservés.
+- Qualification Windows et WSLg ouverte. [Rapport et recettes](../migration-native/tickets/MIG-MVP-003-REWORK-003_QUALITE_AFFICHAGE_ET_EXPERIENCE_UTILISATEUR.md#exécution-du-26-décembre-2026).
+
 ### 2026-12-04 — PDF-EDITOR-ARCH-005
 
 - Pilote Rust intégré à l’ouverture native et à la file « Ouvrir avec ».

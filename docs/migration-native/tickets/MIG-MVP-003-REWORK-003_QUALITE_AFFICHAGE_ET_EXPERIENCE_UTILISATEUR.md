@@ -266,3 +266,196 @@ Adapter les commandes de test aux scripts réellement présents ; ne jamais inve
 - Mode opératoire pour une nouvelle compilation / qualification et pour relancer le dernier exécutable sans rebuild ; recette manuelle U1–U5 en deux exemplaires.
 - Restrictions restantes, dette, fichiers documentés ; recommandation motivée de passage ou non à MIG-MVP-004.
 - Commits locaux, HEAD final, état du worktree ; push : non effectué.
+
+## Exécution du 26 décembre 2026
+
+**Statut proposé · PARTIAL.** Réalisation locale sur la branche `agent/20261226T212953589860Z`. La recette U1–U5 du mainteneur et les qualifications matérielles Windows et WSLg restent ouvertes. Le passage à MIG-MVP-004 est à différer jusqu’à ce visa, en particulier sur la livraison du geste et la netteté sur les écrans concernés.
+
+### Base Git et visa REWORK-002
+
+L’arbre initial était propre, au commit `aec2a9d09e8a2bbbe62f0644ee34080da660e2fb`, également tête locale de `migration/python-to-native`. Les corrections de géométrie, de texte, de verrouillage et de QA `9420169`, `ffda733`, `eaa22b6`, `08f6491` et leur rapport `f12e611` sont présentes dans son ascendance. Le SHA `7330fec` mentionné dans le visa est absent du clone. Le mainteneur confirme sa recette T1–T6 sur Windows et WSL ainsi que la recette automatisée Windows de REWORK-002. Le refus localisé de R1–R6 est couvert par T5 selon ce visa. Les journaux historiques restent consultables dans le [rapport REWORK-002](MIG-MVP-003-REWORK-002_STABILISATION_GEOMETRIE_TEXTE_FORMULAIRES.md#exécution-du-24-décembre-2026).
+
+Le clone ne contient pas `main`. La comparaison Git en lecture seule utilise le tag vérifié `v0.2.0` à `6f7ad881c9c6084d225e5a1d19b5435e306035b5`. Le workspace React conserve ses panneaux, outils désactivés et modes historiques. Le canvas historique utilisait déjà PDF.js, un bitmap intermédiaire et l’échelle de sortie. Le lock installé fixe PDF.js à **6.2.108** et le PDF Core reste MuPDF-rs **0.8.0** avec MuPDF C **1.27.2**. Le profil desktop de cette branche charge ses assets embarqués et communique par IPC Tauri.
+
+| Lot | Cause et changement | Conclusion |
+|---|---|---|
+| A · Texte | Le texte suivait systématiquement l’axe PDF +X. L’insertion adopte l’axe horizontal affiché et l’inspecteur pilote une rotation indépendante. L’apparence FreeText contient la transformation effective. | PASS automatisé et contrôle Poppler/QPDF. U1 à qualifier sur les deux postes. |
+| B · Nom | Le shell proposait toujours `copie.pdf`. Le dialogue historique Enregistrer sous et la barre d’organisation permettent de le modifier avant le sélecteur système. | PASS Playwright et Tauri Linux pour la suggestion et l’annulation instrumentées. Sélecteur système réel U2 à qualifier. |
+| C · Zoom | Les événements modifiés déclenchaient un pas fixe sans ancrage. La position du document sous le pointeur est conservée lorsque le scroll le permet. | PARTIAL. PASS pour Ctrl+molette, flux simulé, bornes, ancrage et isolation en Chromium. Pincement physique NOT_RUN. |
+| D · Rendu | Le DPR observé manquait aux dépendances de rendu et le zoom réduit suréchantillonnait même à DPR 1. Le canvas final suit la densité effective et remplace l’aperçu transitoire après stabilisation. | PASS sur les mesures synthétiques avec Poppler. PARTIAL pour le rendu et la mémoire sur les deux plateformes mainteneur. |
+
+### Coordonnées et comportement
+
+- L’orientation canonique est un angle antihoraire de **0°, 90°, 180° ou 270° dans le repère PDF non tourné**. Un objet ancien sans propriété conserve 0° dans ce repère. La valeur de l’inspecteur vaut `rotation totale de la page − orientation PDF` modulo 360°. La rotation totale comprend le `/Rotate` initial et le delta du plan. Une rotation ultérieure de la page conserve l’angle canonique et transforme le bloc avec la page.
+- PDF.js inverse le geste depuis le viewport CSS réel. Le rectangle enregistré est l’emprise alignée sur les axes PDF, avec la CropBox et l’origine de la page. Pour un quart de tour impair, largeur et hauteur locales correspondent respectivement à la hauteur et à la largeur de l’emprise. Un changement d’orientation conserve le centre, les dimensions locales, la police et la couleur. Une orientation dont l’emprise sortirait de la page est refusée dans l’inspecteur. Le redimensionnement utilise les poignées locales et conserve la taille de police dans le profil natif. L’état d’édition enregistre l’angle et le rectangle en une transaction.
+- Le Core écrit directement dans le repère PDF la `/Rect`, la `/BBox` et la matrice orthogonale du flux `/AP`. La construction d’objets PDF existante ne passe pas par un second adaptateur de coordonnées MuPDF. Courier, validation locale du dépassement et distinction `/FreeText` / `/Text` sont préservés. Les quatre témoins Poppler ont un `/Rotate` final de 90°, avec des rotations intrinsèques et des deltas différents, une CropBox `[-12,-5,184,149]` et `/UserUnit 2`. Le Core conserve l’orientation même après réouverture dans un lecteur indépendant.
+- L’angle libre reste en dette. Un flux PDF peut contenir une matrice oblique, comme le filigrane existant. Le contrat FreeText qualifié exige en plus un rectangle de sélection et une zone locale dont les dimensions restent indépendantes, une détection de dépassement, un redimensionnement et une apparence interopérable sur des pages déjà tournées. Seuls les quarts de tour disposent de ces garanties ici.
+- Le champ de nom accepte les basenames Unicode portables et les espaces internes. Les suffixes PDF adjacents sont ramenés à un seul, avec la casse du premier suffixe. Les chemins, noms DOS réservés, contrôles et ponctuations interdites sont rejetés, avec une limite de 255 octets UTF‑8. Le nom proposé est vérifié par Rust. Le chemin explicitement retourné par le sélecteur détermine la publication. Le protocole de prévisualisation, confirmation, publication exclusive et contrôle après écriture reste en place. Le pilote Linux transmet deux fois `Épreuve QA.PDF`, annule la première tentative, puis choisit `copy.pdf` comme destination et relit cette copie.
+- Un seul écouteur `wheel` dans le lecteur traite Ctrl ou Cmd et laisse le défilement habituel suivre son chemin. Les champs sont exclus. Les deltas sont regroupés par frame, avec bornes de 25 à 400 %. L’ancrage utilise la position réelle de la surface PDF avant et après le changement de layout. Le zoom manuel quitte l’ajustement automatique du document. La Présentation conserve son ajustement initial et restaure le zoom précédent en sortant. Le zoom manuel durant la présentation est transitoire.
+- Chromium offre un événement `wheel` annulable pour le pincement de pavé tactile et WebView2 distingue la magnification de la page du zoom de layout. Le test Chromium a relevé un événement modifié annulable, suivi d’un zoom local sans variation de `visualViewport.scale`. Debian/Xvfb ne fournit ni trackpad ni WSLg. La session ne conclut donc rien sur les événements effectivement livrés par le matériel Windows ou WSLg. [Code Chromium](https://chromium.googlesource.com/chromium/src/+/HEAD/content/browser/renderer_host/input/) · [Propriété WebView2](https://learn.microsoft.com/ja-jp/microsoft-edge/webview2/reference/winrt/microsoft_web_webview2_core/corewebview2settings?view=webview2-winrt-1.0.992.28#ispinchzoomenabled) · [API de magnification WebKitGTK](https://bugs.webkit.org/show_bug.cgi?id=317322).
+
+### Rendu · protocole et mesures
+
+La reproduction initiale a précédé toute modification de PDF.js ou des règles de rasterisation. Les quatre premiers témoins sont versionnés. Le cinquième sert à la mesure multi-onglets.
+
+| Témoin | Pages et contrôles |
+|---|---|
+| `apps/web/e2e/fixtures/pdf-render-sharpness.pdf` | Page 1, 600 × 800 pt, petits glyphes et traits fins. Tous les couples 50/100/150/200 % et DPR 1/1,25/1,5/2. |
+| `apps/web/e2e/fixtures/conversion-scan.pdf` | Page 1, scan, 100/200 % aux quatre DPR. |
+| `experiments/migration-native/MIG-MVP-002/fixtures/complex.pdf` | Page 1, document complexe de quatre pages, 100/200 %, widgets et annotations conservés dans le fichier. |
+| `apps/web/e2e/fixtures/pdf-landscape-portrait.pdf` | Page 1 portrait et page 2 paysage, ajustement, redimensionnement et Présentation. |
+| `apps/web/e2e/fixtures/pdf-multipage-250.pdf` | Page 1 d’un document de 250 pages, quatre autres onglets ouverts, 100/200 % aux quatre DPR. |
+
+Le banc Chromium utilise de vrais PDF et le workspace en profil natif avec IPC simulée. DPR simulés sur Debian 12 x86-64, Chromium **151.0.7922.34**. Le test de transition modifie uniquement le DPR à CSS constant via CDP. Pour chaque niveau, la mesure relève le rectangle CSS du canvas et des couches, les dimensions du bitmap et les coefficients de `page.render()`. Le plafond par bitmap reste de **8 192 px par axe et 16 777 216 px**. Le stockage RGBA d’un bitmap peut donc atteindre 64 Mio, avec un second bitmap temporaire pendant le rendu d’une page. Le lecteur garde sa fenêtre de rendu bornée, efface les bitmaps détachés et annule les tâches devenues obsolètes. Les zooms successifs attendent une pause de 75 ms avant d’allouer le nouveau bitmap. Le changement de densité ne recrée pas la couche texte. Un observateur de densité partagé dispose d’une vérification de secours toutes les 250 ms pour les hôtes qui ne notifient pas le changement.
+
+Firefox Playwright 153 s’arrête à l’ouverture de la page dans cette session. Poppler **22.12.0** est le comparateur indépendant. Ses témoins sont rasterisés à `72 × zoom réel × DPR` ppp, puis recadrés sur la même grille, sans redimensionnement. Le rapport `contrast.json` mesure la somme des gradients entre pixels voisins normalisée par l’encre sur les petits glyphes, ainsi que l’assombrissement maximal moyen des lignes sur le premier trait fin. Ces indicateurs dépendent de l’antialiasing et de la phase de la grille sur un trait sous-pixel. Ils complètent les dimensions et les captures, avec des seuils géométriques indépendants pour les annotations. La netteté d’un scan reste limitée par l’image source.
+
+Extrait des 61 relevés de chaque passe, avant → après. La latence part du dernier clic du lot ou du changement de densité détecté et inclut l’attente du canvas final. RSS est la somme `VmRSS` des processus Chromium énumérés par CDP, avec les pages mémoire partagées éventuellement comptées plusieurs fois. RGBA compte les bitmaps des canvas montés au moment du relevé. Ces valeurs ne représentent ni un pic de mémoire ni une mesure du Core natif.
+
+| Témoin, page | Zoom réel | DPR | CSS px | Bitmap px avant → après | Stabilisation ms | RGBA Mio | RSS Mio |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Vectoriel p1 | 50 % | 1 | 300 × 400 | 600 × 800 → 300 × 400 | 51 → 115 | 1,9 → 0,6 | 475 → 464 |
+| Vectoriel p1 | 100 % | 1 | 600 × 800 | 600 × 800 → 600 × 800 | 30 → 116 | 1,9 → 1,9 | 484 → 473 |
+| Vectoriel p1 | 150 % | 1 | 900 × 1200 | 900 × 1200 → 900 × 1200 | 56 → 122 | 4,2 → 4,2 | 493 → 485 |
+| Vectoriel p1 | 200 % | 1 | 1200 × 1600 | 1200 × 1600 → 1200 × 1600 | 51 → 105 | 7,4 → 7,4 | 508 → 496 |
+| Vectoriel p1, changement DPR | 200 % | 2 | 1200 × 1600 | 1200 × 1600 → 2400 × 3200 | > 1 250 → 194 | 7,4 → 29,7 | 518 → 582 |
+| 250 pages p1, 5 onglets | 200 % | 1 | 680 × 960 | 680 × 960 → 680 × 960 | 83 → 100 | 7,7 → 7,7 | 739 → 717 |
+| Vectoriel p1 | 50 % | 1,25 | 300 × 400 | 600 × 800 → 375 × 500 | 35 → 107 | 2,0 → 0,9 | 484 → 479 |
+| Vectoriel p1 | 100 % | 1,25 | 600 × 800 | 750 × 1000 → 750 × 1000 | 35 → 103 | 3,0 → 3,0 | 495 → 489 |
+| Vectoriel p1 | 150 % | 1,25 | 900 × 1200 | 1125 × 1500 → 1125 × 1500 | 61 → 115 | 6,6 → 6,6 | 513 → 505 |
+| Vectoriel p1 | 200 % | 1,25 | 1200 × 1600 | 1500 × 2000 → 1500 × 2000 | 96 → 165 | 11,6 → 11,6 | 534 → 520 |
+| 250 pages p1, 5 onglets | 200 % | 1,25 | 680 × 960 | 850 × 1200 → 850 × 1200 | 103 → 115 | 12,1 → 12,1 | 726 → 726 |
+| Vectoriel p1 | 50 % | 1,5 | 300 × 400 | 600 × 800 → 450 × 600 | 51 → 96 | 2,1 → 1,3 | 477 → 470 |
+| Vectoriel p1 | 100 % | 1,5 | 600 × 800 | 900 × 1200 → 900 × 1200 | 37 → 108 | 4,4 → 4,4 | 493 → 482 |
+| Vectoriel p1 | 150 % | 1,5 | 900 × 1200 | 1350 × 1800 → 1350 × 1800 | 48 → 117 | 9,5 → 9,5 | 523 → 508 |
+| Vectoriel p1 | 200 % | 1,5 | 1200 × 1600 | 1800 × 2400 → 1800 × 2400 | 65 → 179 | 16,7 → 16,7 | 559 → 537 |
+| 250 pages p1, 5 onglets | 200 % | 1,5 | 680 × 960 | 1020 × 1440 → 1020 × 1440 | 113 → 111 | 17,4 → 17,4 | 775 → 723 |
+| Vectoriel p1 | 50 % | 2 | 300 × 400 | 600 × 800 → 600 × 800 | 28 → 106 | 2,3 → 2,3 | 487 → 477 |
+| Vectoriel p1 | 100 % | 2 | 600 × 800 | 1200 × 1600 → 1200 × 1600 | 32 → 101 | 7,7 → 7,7 | 519 → 492 |
+| Vectoriel p1 | 150 % | 2 | 900 × 1200 | 1800 × 2400 → 1800 × 2400 | 50 → 132 | 16,9 → 16,9 | 566 → 536 |
+| Vectoriel p1 | 200 % | 2 | 1200 × 1600 | 2400 × 3200 → 2400 × 3200 | 64 → 159 | 29,7 → 29,7 | 627 → 587 |
+| Paysage p2, resize | 82 % | 2 | 590,39 × 295,19 | 1180 × 590 → 1180 × 590 | — | 3,5 → 3,5 | 1024 → 632 |
+| Paysage p2, Présentation | 164 % | 2 | 1180,8 × 590,39 | 2361 × 1180 → 2361 × 1180 | — | 10,6 → 10,6 | 1055 → 648 |
+| 250 pages p1, 5 onglets | 200 % | 2 | 680 × 960 | 1360 × 1920 → 1360 × 1920 | 109 → 160 | 30,9 → 30,9 | 899 → 778 |
+
+À DPR fixe, les zones déjà rasterisées à la bonne taille restent stables. À 50 % et DPR 1, supprimer la réduction du bitmap fait passer le pic de contraste du premier trait de **52 à 103** sur 255. Poppler donne 204 sur ce trait. Après le changement simulé de DPR à 200 %, l'indice de contours des petits glyphes passe de **0,644 à 0,809**. Celui de Poppler est de 0,791. La capture finale obtient les mêmes mesures que le lancement direct à DPR 2 et les glyphes de 6 pt retrouvent des bords nets. Le contraste maximal du trait reste à 103 dans Chromium à cette échelle, avec une répartition différente sur les lignes de pixels. La bordure du canvas, le texte sélectionnable et l’overlay d’édition partagent le même viewport CSS. Au DPR 2, le mode Présentation obtient son bitmap 2 361 × 1 180 px après l’ajustement final.
+
+La latence médiane des zooms du témoin vectoriel est de **50,5 → 115 ms** sur une passe par phase. L’aperçu reste visible pendant la temporisation de 75 ms qui évite de lancer tous les rendus intermédiaires. Le PDF de 250 pages à 200 % et DPR 2 conserve **30,9 Mio** de bitmaps visibles dans le workspace multi-onglets. Le surcoût après changement de densité de 7,4 à 29,7 Mio sur la page vectorielle correspond aux quatre fois plus de pixels requis pour le DPR 2. Le RSS observé du cas à cinq onglets ne dépasse pas le relevé initial aux mêmes paramètres. Le RSS dépend aussi du recyclage des processus Chromium et du moment de la mesure. La mémoire des vrais WebView2 et WebKitGTK sous charge reste à mesurer en U4.
+
+Les PNG versionnés sont les mêmes recadrages des glyphes de 6 et 8 pt à **700 × 155 pixels physiques**, sans rééchantillonnage. [Avant](../../../experiments/migration-native/MIG-MVP-003-REWORK-003/dpr-avant.png) · [Après](../../../experiments/migration-native/MIG-MVP-003-REWORK-003/dpr-apres.png) · [Poppler](../../../experiments/migration-native/MIG-MVP-003-REWORK-003/dpr-poppler.png).
+
+Les 53 captures d’origine par passe, dont `vector-live-dpr-200-2.png` à 1 240 × 1 520 px, les références raster, les relevés CSS/bitmap/transformation et `contrast.json` sont sous `/workspace/.cache/rework-003/{before-final,after-final}`. Le banc recalcule les 17 comparaisons Poppler de chaque passe.
+
+### Exécutions et contrôles
+
+Environnement du 26 décembre · Debian 12 x86-64, Node 22.22.0, Rust/Cargo 1.101.0, Python 3.12.16, WebKitGTK 2.50.6, pypdf 6.14.2, QPDF 11.3.0 et Poppler 22.12.0. Dépendances d’outillage installées localement sous `.cache/rework-003`. Les profils Tauri ont été vérifiés avec Xvfb, PRoot, un bus de session, rendu logiciel et le bac WebKit désactivé pour ce banc isolé de documents synthétiques. Le profil de production reste celui du dépôt.
+
+| Contrôle | Résultat et preuve |
+|---|---|
+| Web · `npm --prefix apps/web run lint`, `run typecheck:e2e`, `run build`, `run test:run -- --maxWorkers=3` | PASS, compilation historique et **498/498** Vitest dans 88 fichiers. Vite signale la taille du worker PDF.js. |
+| Rust · `cargo test --workspace --locked --features native-mvp` | PASS, **40 tests** (17 PDF Core, 12 lib shell, 11 binaire natif). Témoins `.cache/rework-003/final-core.kUze`. |
+| Rust · `cargo clippy --workspace --locked --features native-mvp --all-targets -- -D warnings`, `cargo clippy --locked --features native-qa --bin pdf-studio-local -- -D warnings`, `cargo fmt --all -- --check` | PASS avec `TAURI_CONFIG` natif, après build du frontend. Un premier Clippy QA avait démarré pendant le remplacement des assets. |
+| Contrats historiques · `python -B -m pytest -q tests/{test_export_organize,test_forms,test_native_text_edit,test_text_markup_export,test_text_position_fidelity}.py` et `ruff check .` depuis `services/pdf-engine` | PASS, **80 pytest**, cinq avertissements PyMuPDF/SWIG. Ruff du nouvel oracle également PASS. |
+| Playwright · `./node_modules/.bin/playwright test -c e2e/native/playwright.config.ts --timeout=90000` depuis `apps/web` | PASS **5/5**. IPC simulée pour le workspace, les gestes et l’orientation. Le lecteur PDF.js autonome ouvre les copies Core et desktop du radio verrouillé. |
+| Playwright · `./node_modules/.bin/playwright test --project=chromium --workers=1 e2e/specs/{text-editing,comments,pdf-forms,organize-pages,native-text-editing}.spec.ts` | PASS **12/12** sur la voie historique. Vite 5174, serveur de test 8000, `QA_SKIP_WEBSERVERS=1 QA_BASE_URL=http://127.0.0.1:5174`. Une première passe concurrente au build avait expiré sur le test texte. |
+| Desktop · `npm --prefix apps/desktop run native:build -- --qa` et `npm --prefix apps/desktop run native:build` | PASS, profil d’archives MuPDF vérifié. Binaires `apps/desktop/build/native-qa-Nuwzlm/pdf-studio-local` et `apps/desktop/build/native-mvp-hzte4x/pdf-studio-local`. |
+| Tauri Linux · vrai WebKitGTK sous Xvfb | PASS **step=15** et fermeture propre. `.cache/rework-003/tauri-qa-final.log`. Les trois sorties sont dans `data/output/MIG-MVP-002/desktop-VRU04a`. Le pilote utilise des dialogues instrumentés. Le binaire normal démarre directement sans recompilation dans le même banc, puis est arrêté par une limite de 12 s. Le lanceur npm `native:start` sous PRoot a rendu EFAULT en ouvrant son `package.json`. |
+| QPDF, pypdf et Poppler · `MIG-MVP-002/verify.py`, `MIG-MVP-003/{verify,visual}.py` et `REWORK-003/verify.py --cardinals` | PASS sur les témoins Core et sur les trois copies desktop. SHA‑256 des sources conformes, commentaire QA exactement `[86.25, 73, 104.25, 91]`, AcroForm ReadOnly effectif et radio bloqué en lecteur indépendant. Les quatre directions ont des positions et des zones d’encre contrôlées dans le raster Poppler, dont `(3, 7, 102, 29)` pour le FreeText horizontal du pilote. |
+| Windows MSVC/WebView2 et WSLg | NOT_RUN sur ce correctif. Dialogue de destination réel, gestes du trackpad, changements de moniteur, mémoire native multi-onglets et recette U1–U5 réservés aux postes du mainteneur. Campagne de PDF publics complète et Firefox également NOT_RUN. |
+| Documentation · `python docs/migration-native/check.py`, `python scripts/check-doc-links.py` | Contrôle migration PASS après enregistrement de ce mandat direct, DAG inchangé. Le contrôle global retrouve le lien manquant vers `vendor/mupdf-0.8.0/examples/shape_demo.rs` déjà présent à la base. |
+
+Les commandes historiques Python ont été exécutées dans l’environnement uv verrouillé, séparément des builds et du pilote natifs. Pour rejouer les contrôles Playwright natifs, ouvrir Vite en profil natif sur 5173, puis fournir `QA_SKIP_WEBSERVERS=1`, `PDF_CORE_QA_DIR` et, pour l’oracle indépendant sur la copie du pilote, `PDF_DESKTOP_QA_DIR`. Le détail des contrôles et les sorties appartiennent au dossier local `/workspace/.cache/rework-003`.
+
+### Commandes de qualification mainteneur
+
+Exécuter depuis la racine du dépôt en relevant le SHA testé et l’espace disponible. Utiliser uniquement les témoins versionnés ci-dessus pour la campagne partagée, et `experiments/migration-native/MIG-003/fixtures/gref-a.pdf`, `geometry.pdf` et `signature-placeholder.pdf` pour la CropBox, la rotation initiale et le refus local. Le témoin radio est `experiments/migration-native/MIG-MVP-003/fixtures/radio.pdf`. Les sorties de chaque plateforme restent dans `data/output`.
+
+#### Windows x64 MSVC et WebView2
+
+Depuis Developer PowerShell x64 avec `LIBCLANG_PATH`, QPDF, Poppler, Python/pypdf/Pillow et les prérequis MSVC/WebView2 déjà qualifiés par REWORK-002.
+
+```powershell
+git rev-parse HEAD
+Get-PSDrive -Name C
+.\scripts\windows-mig-mvp-003.ps1
+$proof = (Get-ChildItem data/output/MIG-MVP-003 -Directory -Filter 'windows-*' |
+  Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
+python -B experiments/migration-native/MIG-MVP-003-REWORK-003/verify.py --cardinals (Join-Path $proof 'cardinal-text.pdf')
+npm.cmd --prefix apps/desktop run native:start
+```
+
+Le script qualifie les deux builds, exécute le pilote WebView2 et affiche le dossier `windows-…` de la session. Si seul le binaire normal doit être reconstruit après une modification, exécuter `npm.cmd --prefix apps/desktop run native:build` puis `native:start`. Reporter le nom effectivement proposé et celui choisi dans le dialogue système lors de U2.
+
+#### WSL/Linux et WebKitGTK
+
+Sur un environnement WSLg avec les prérequis GNU, libclang, GTK3, WebKitGTK 4.1, Poppler, QPDF, pypdf et Pillow. Conserver le répertoire Cargo déjà qualifié et lancer les deux profils de manière séquentielle. L’export du pilote se trouve sous `data/output/MIG-MVP-002/desktop-…`.
+
+```bash
+git rev-parse HEAD
+df -h .
+npm --prefix apps/web ci
+npm --prefix apps/desktop ci
+npm --prefix apps/desktop run native:build
+mkdir -p data/output/MIG-MVP-003
+export PDF_CORE_QA_DIR="$(mktemp -d "$PWD/data/output/MIG-MVP-003/rework-003-core.XXXXXX")"
+(
+  cd apps/desktop/src-tauri
+  export TAURI_CONFIG="$(cat tauri.native.conf.json)"
+  cargo test --workspace --locked --features native-mvp
+)
+(
+  set -o pipefail
+  npm --prefix apps/desktop run native:qa 2>&1 | tee "$PDF_CORE_QA_DIR/tauri.log"
+)
+copy="$(sed -n 's/^native-qa PASS step=15 output=//p' "$PDF_CORE_QA_DIR/tauri.log")"
+test -f "$copy"
+export PDF_DESKTOP_QA_DIR="$(dirname "$copy")"
+test -f "$PDF_DESKTOP_QA_DIR/edited/copy.pdf"
+python -B experiments/migration-native/MIG-MVP-003/verify.py "$PDF_CORE_QA_DIR"
+python -B experiments/migration-native/MIG-MVP-003/verify.py --desktop "$PDF_DESKTOP_QA_DIR/edited/copy.pdf"
+python -B experiments/migration-native/MIG-MVP-003/visual.py "$PDF_CORE_QA_DIR" --desktop "$PDF_DESKTOP_QA_DIR/edited/copy.pdf"
+python -B experiments/migration-native/MIG-MVP-003-REWORK-003/verify.py --cardinals "$PDF_CORE_QA_DIR/cardinal-text.pdf"
+npm --prefix apps/desktop run native:start
+```
+
+Pour isoler la livraison du geste physique, ouvrir les DevTools de la WebView en build debug. Coller cet observateur dans la console, sans appeler `preventDefault`, et effectuer dans le lecteur un pincement dans chaque sens, un défilement à deux doigts et un Ctrl+molette. Relever les événements exposés, le zoom de l’application et `visualScale`, ainsi que l’OS, le runtime, le périphérique et l’échelle système. Une absence d’événement doit être comparée au Ctrl+molette au même endroit et au pincement dans un navigateur sur le même poste.
+
+```javascript
+var viewer = document.querySelector("[data-testid=pdf-viewer]");
+var probe = e => console.log(e.type, e.isTrusted, e.cancelable, e.ctrlKey,
+  e.metaKey, e.deltaMode, e.deltaX, e.deltaY, e.scale, devicePixelRatio,
+  visualViewport.scale, document.querySelector("[data-testid=zoom-level]").textContent);
+var observed = ["wheel", "gesturestart", "gesturechange", "gestureend"];
+observed.forEach(type => viewer.addEventListener(type, probe, { passive: true }));
+// Après les essais
+// observed.forEach(type => viewer.removeEventListener(type, probe));
+```
+
+Pour reproduire la matrice du navigateur, démarrer Vite avec `VITE_NATIVE_MVP=1` et `VITE_LINUX_DESKTOP=1` au port 5173. Depuis la racine, exécuter `node experiments/migration-native/MIG-MVP-003-REWORK-003/display.mjs data/output/MIG-MVP-003/display http://127.0.0.1:5173`, puis `python -B experiments/migration-native/MIG-MVP-003-REWORK-003/verify.py --display data/output/MIG-MVP-003/display`. Le banc nécessite les binaires Chromium et, pour tenter la comparaison Firefox, les navigateurs installés par Playwright. Pour la référence, servir les fichiers `apps/web` extraits via `git archive aec2a9d apps/web` dans un dossier ignoré avec ses dépendances verrouillées. Exécuter le même banc sur ce serveur dans un autre dossier de sortie.
+
+#### U1–U5 · Windows · NOT_RUN sur REWORK-003
+
+- [ ] **U1** Ajouter du texte sur page normale puis à 90/180/270°, y compris sur `geometry.pdf` déjà tourné. Vérifier 0/90/180/270° dans les propriétés, déplacement, redimensionnement, dépassement et annuler/rétablir. Exporter et rouvrir dans PDF Editor et un lecteur indépendant.
+- [ ] **U2** Modifier le nom dans les deux surfaces d’export, essayer `Rapport été.PDF`, un nom vide, `CON.pdf` et un chemin. Annuler puis vérifier la saisie et le dirty state. Choisir un autre dossier et un autre nom dans le dialogue, tester le refus d’écrasement et comparer les SHA‑256 d’origine. Vérifier l’isolation de deux onglets.
+- [ ] **U3** Pincer avec un vrai trackpad dans les deux sens et consigner les événements. Vérifier Ctrl+molette, ancrage, défilement horizontal/vertical à deux doigts, bornes, modes Continu/Page unique, onglets, champs et sortie de Présentation.
+- [ ] **U4** Comparer le témoin vectoriel à Firefox à taille effective égale. Mesurer CSS, backing store et DPR. Capturer à 50/100/150/200 %, après zoom rapide, redimensionnement et, si possible, changement d’écran. Contrôler scan, paysage, couches texte, commentaires, champs, liens, miniatures, Présentation et mémoire avec le PDF de 250 pages et quatre autres onglets.
+- [ ] **U5** Rejouer l’interface de référence, l’ouverture multi-onglets, le commentaire sur CropBox, le texte ajouté, le radio verrouillé après réouverture, les refus localisés, l’export, la fermeture dirty et le relancement. Consigner le SHA de l’application et le dossier de preuves.
+
+#### U1–U5 · WSLg · NOT_RUN sur REWORK-003
+
+- [ ] **U1** Ajouter du texte sur page normale puis à 90/180/270°, y compris sur `geometry.pdf` déjà tourné. Vérifier 0/90/180/270° dans les propriétés, déplacement, redimensionnement, dépassement et annuler/rétablir. Exporter et rouvrir dans PDF Editor et un lecteur indépendant.
+- [ ] **U2** Modifier le nom dans les deux surfaces d’export, essayer `Rapport été.PDF`, un nom vide, `CON.pdf` et un chemin. Annuler puis vérifier la saisie et le dirty state. Choisir un autre dossier et un autre nom dans le dialogue, tester le refus d’écrasement et comparer les SHA‑256 d’origine. Vérifier l’isolation de deux onglets.
+- [ ] **U3** Pincer avec un vrai trackpad dans les deux sens et consigner les événements ou leur absence selon le protocole. Vérifier Ctrl+molette, ancrage, défilement horizontal/vertical à deux doigts, bornes, modes Continu/Page unique, onglets, champs et sortie de Présentation.
+- [ ] **U4** Comparer le témoin vectoriel à Firefox à taille effective égale si disponible, sinon à la référence Poppler. Mesurer CSS, backing store et DPR. Capturer à 50/100/150/200 %, après zoom rapide, redimensionnement et changement d’écran si disponible. Contrôler scan, paysage, couches texte, commentaires, champs, liens, miniatures, Présentation et mémoire avec le PDF de 250 pages et quatre autres onglets.
+- [ ] **U5** Rejouer l’interface de référence, l’ouverture multi-onglets, le commentaire sur CropBox, le texte ajouté, le radio verrouillé après réouverture, les refus localisés, l’export, la fermeture dirty et le relancement. Consigner le SHA de l’application et le dossier de preuves.
+
+### Livraison Git
+
+- `02c967594db461d3739111ee6dc1940c7ad92151` · orientation FreeText de bout en bout.
+- `69670217c4a5fb2b4b27384145bd1da9a59c3007` · nom de copie et dialogue.
+- `b0ec6295eaf1f33796d93f921794aaed1642bca0` · suivi d’occurrence en lecture continue et historique.
+- `94f1172271652d00122409e60cc7488fb55feeb1` · zoom ancré.
+- `fd47a489833329696f2ec2f06c1497cc18c9d8db` · rasterisation au DPR courant.
+- `66287166e8b0ea0d91a6a482015147c451939b49` · mesures stabilisées et oracles.
+
+Le dernier commit est celui du rapport et des preuves sélectionnées. Son SHA se résout par `git log -1 --format=%H -- docs/migration-native/tickets/MIG-MVP-003-REWORK-003*.md`. La branche de session est conservée. L’arbre suivi est propre à la remise. Push non effectué.

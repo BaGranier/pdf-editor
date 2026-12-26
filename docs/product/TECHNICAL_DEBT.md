@@ -1,5 +1,11 @@
 # Dette technique
 
+## Correctif du 26 décembre 2026
+
+- Le texte ajouté natif est qualifié aux quarts de tour. Un angle libre exige un modèle de zone locale pour les emprises obliques et des oracles interopérables de sélection, de dépassement et d'apparence FreeText.
+- Le canvas baisse sa densité au plafond de 8 192 px par axe ou 16 Mio de pixels. La netteté au-delà de ces plafonds dépendra d'une éventuelle rasterisation par tuiles.
+- Le pincement physique, la netteté après changement d'écran et les dialogues de destination restent à qualifier sous Windows et WSLg. [Résultats et recette](../migration-native/tickets/MIG-MVP-003-REWORK-003_QUALITE_AFFICHAGE_ET_EXPERIENCE_UTILISATEUR.md#exécution-du-26-décembre-2026).
+
 ## Correctif du 24 décembre 2026
 
 [Qualification ciblée](../migration-native/tickets/MIG-MVP-003-REWORK-002_STABILISATION_GEOMETRIE_TEXTE_FORMULAIRES.md#exécution-du-24-décembre-2026). Le lecteur peut substituer
