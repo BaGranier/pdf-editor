@@ -487,6 +487,11 @@ function PdfPageCanvas({
   const [textLayerRevision, setTextLayerRevision] = useState(0);
   const shouldRender = renderEnabled;
   const [renderState, setRenderState] = useState<RenderState>("idle");
+  const [hasFrame, setHasFrame] = useState(false);
+  const registerCanvas = useCallback((canvas: HTMLCanvasElement | null) => {
+    if (!canvas) clearCanvas(canvasRef.current);
+    canvasRef.current = canvas;
+  }, []);
   const [geometryPage, setGeometryPage] = useState<PDFPageProxy | null>(null);
   const viewport = useMemo(() => geometryPage?.getViewport({
     scale: zoom,
@@ -731,129 +736,94 @@ function PdfPageCanvas({
     [eyedropperTarget, onSampleColor],
   );
 
-  const devicePixelRatio = useDevicePixelRatio();
+  const devicePixelRatio = useDevicePixelRatio(shouldRender);
 
   useEffect(() => {
-    let isCancelled = false;
-    let renderTask: RenderTask | null = null;
-    let textLayerTask: PdfTextLayerRenderTask | null = null;
-    const staging = document.createElement("canvas");
-    const canvas = canvasRef.current;
-    const surface = surfaceRef.current;
-    const textLayerContainer = textLayerRef.current;
-
-    if (!shouldRender || !canvas || !surface || !textLayerContainer) {
+    const container = textLayerRef.current;
+    if (!shouldRender || presentation || !container || !geometryPage || !viewport) return;
+    let task: PdfTextLayerRenderTask;
+    try {
+      task = renderPdfTextLayer({ page: geometryPage, viewport, container });
+    } catch (error) {
+      console.warn("Impossible de démarrer la couche texte PDF.", error);
       return;
     }
+    void task.promise.then(rendered => {
+      if (rendered) setTextLayerRevision(revision => revision + 1);
+    }).catch(error => console.warn("Impossible de rendre la couche texte PDF.", error));
+    return () => task.cancel();
+  }, [geometryPage, presentation, shouldRender, viewport]);
 
-    async function renderPage() {
-      setRenderState("loading");
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!shouldRender || !canvas || !geometryPage || !viewport) {
+      setHasFrame(false);
+      return;
+    }
+    let cancelled = false;
+    let renderTask: RenderTask | undefined;
+    const setError = (error: unknown) => {
+      if (cancelled || (error as Error).name === "RenderingCancelledException") return;
+      if (sourceImageName) console.warn("IMAGE_DOCUMENT_RENDER_FAILED", {
+        cause: error instanceof Error ? error.name : "UnknownError",
+        page: sourcePageNumber,
+      });
+      setRenderState("error");
+      onRenderError?.(displayPageNumber);
+    };
 
+    setRenderState("loading");
+    async function renderPage(page: PDFPageProxy, view: NonNullable<typeof viewport>, visible: HTMLCanvasElement) {
+      const staging = document.createElement("canvas");
       try {
-        const page = await pdfDocument.getPage(sourcePageNumber);
-
-        if (
-          isCancelled ||
-          !canvas ||
-          !surface ||
-          !textLayerContainer
-        ) {
-          return;
-        }
-
-        const viewport = page.getViewport({
-          scale: zoom,
-          rotation: ((page.rotate ?? 0) + rotation) % 360,
-        });
-        const renderDimensions = getCanvasRenderDimensions(
-          viewport.width,
-          viewport.height,
-          devicePixelRatio,
-          zoom,
-        );
-        staging.width = renderDimensions.canvasWidth;
-        staging.height = renderDimensions.canvasHeight;
+        const { canvasWidth, canvasHeight, outputScale, transform } =
+          getCanvasRenderDimensions(view.width, view.height, devicePixelRatio);
+        staging.width = canvasWidth;
+        staging.height = canvasHeight;
         const context = staging.getContext("2d");
         if (!context) throw new Error("Le canvas n'est pas disponible.");
-
-        try {
-          if (!presentation) textLayerTask = renderPdfTextLayer({
-            page,
-            viewport,
-            container: textLayerContainer,
-          });
-          void textLayerTask?.promise.then((rendered) => {
-            if (!isCancelled && rendered) setTextLayerRevision((revision) => revision + 1);
-          }).catch((error: unknown) => {
-            if (!isCancelled) {
-              console.warn("Impossible de rendre la couche texte PDF.", error);
-            }
-          });
-        } catch (error) {
-          textLayerContainer.replaceChildren();
-          textLayerContainer.hidden = true;
-          console.warn("Impossible de démarrer la couche texte PDF.", error);
-        }
-
         renderTask = page.render({
-          canvas: staging,
-          canvasContext: context,
-          viewport,
-          annotationMode: requestedAnnotationMode,
-          transform: [renderDimensions.outputScale, 0, 0, renderDimensions.outputScale, 0, 0],
+          canvas: staging, canvasContext: context, viewport: view,
+          annotationMode: requestedAnnotationMode, transform,
         });
-
         await renderTask.promise;
-
-        if (!isCancelled) {
-          const visibleContext = canvas.getContext("2d");
-          if (!visibleContext) throw new Error("Canvas indisponible.");
-          // Synchronous copy: the browser cannot paint between resize and draw.
-          canvas.width = staging.width;
-          canvas.height = staging.height;
-          canvas.dataset.renderPixelRatio = String(renderDimensions.outputScale);
-          canvas.dataset.renderZoom = String(zoom);
-          visibleContext.drawImage(staging, 0, 0);
-          if (context.isContextLost?.() || visibleContext.isContextLost?.()) {
-            throw new Error("Le contexte du canvas a été perdu.");
-          }
-          canvas.style.width = `${renderDimensions.cssWidth}px`;
-          canvas.style.height = `${renderDimensions.cssHeight}px`;
-          setCanvasAnnotationMode(requestedAnnotationMode);
-          setRenderState("ready");
-          onRenderReady?.(displayPageNumber);
+        if (cancelled) return;
+        const visibleContext = visible.getContext("2d");
+        if (!visibleContext) throw new Error("Canvas indisponible.");
+        // Resize and copy in one task, so the browser cannot paint a blank frame.
+        visible.width = canvasWidth;
+        visible.height = canvasHeight;
+        visible.dataset.renderPixelRatio = String(outputScale);
+        visible.dataset.renderTransform = transform.join(",");
+        visible.dataset.renderZoom = String(zoom);
+        visibleContext.drawImage(staging, 0, 0);
+        if (context.isContextLost?.() || visibleContext.isContextLost?.()) {
+          throw new Error("Le contexte du canvas a été perdu.");
         }
+        setHasFrame(true);
+        setCanvasAnnotationMode(requestedAnnotationMode);
+        setRenderState("ready");
+        onRenderReady?.(displayPageNumber);
       } catch (error) {
-        if (!isCancelled && (error as Error).name !== "RenderingCancelledException") {
-          if (sourceImageName) console.warn("IMAGE_DOCUMENT_RENDER_FAILED", {
-            cause: error instanceof Error ? error.name : "UnknownError",
-            page: sourcePageNumber,
-          });
-          setRenderState("error");
-          onRenderError?.(displayPageNumber);
-        }
+        setError(error);
       } finally {
         clearCanvas(staging);
       }
     }
 
-    void renderPage();
-
+    // Keep the previous bitmap at the current CSS size between zoom frames.
+    // Allocate and paint the final bitmap once the stream pauses.
+    const previousZoom = canvas.dataset.renderZoom;
+    const timer = previousZoom !== undefined && Number(previousZoom) !== zoom
+      ? window.setTimeout(() => void renderPage(geometryPage, viewport, canvas), 75)
+      : undefined;
+    if (timer === undefined) void renderPage(geometryPage, viewport, canvas);
     return () => {
-      isCancelled = true;
+      cancelled = true;
+      window.clearTimeout(timer);
       renderTask?.cancel();
-      textLayerTask?.cancel();
-      textLayerContainer.replaceChildren();
-      textLayerContainer.hidden = true;
-      // Preserve the visible frame until its replacement has fully rendered.
     };
-  }, [displayPageNumber, onRenderReady, onRenderError, presentation, pdfDocument, requestedAnnotationMode, rotation, shouldRender, sourceImageName, sourcePageNumber, zoom]);
-
-  useEffect(() => {
-    return () => {
-      clearCanvas(canvasRef.current);
-    };
-  }, []);
+  }, [devicePixelRatio, displayPageNumber, geometryPage, onRenderReady, onRenderError, requestedAnnotationMode, shouldRender, sourceImageName, sourcePageNumber, viewport, zoom]);
 
   return (
     <article
@@ -914,12 +884,13 @@ function PdfPageCanvas({
             ? localize("Impossible d’afficher l’image « {0} ».", sourceImageName)
             : localize("Impossible d'afficher cette page.")}</p>
         ) : null}
-        {shouldRender && renderState !== "ready" && renderState !== "error" ? (
+        {shouldRender && !hasFrame && renderState !== "error" ? (
           <div className="page-placeholder" aria-hidden="true">
             {renderState === "loading" ? localize("Chargement...") : ""}
           </div>
         ) : null}
-        {shouldRender ? <canvas ref={canvasRef} className="pdf-canvas" /> : null}
+        {shouldRender ? <canvas ref={registerCanvas} className="pdf-canvas"
+          style={viewport ? { width: viewport.width, height: viewport.height } : undefined} /> : null}
         {shouldRender && searchHits.length > 0 ? (
           <PdfSearchHighlights
             hits={searchHits}
@@ -1990,9 +1961,9 @@ type ExternalPageThumbnailProps = {
 function ExternalPageThumbnail({ pdfDocument, pageNumber }: ExternalPageThumbnailProps) {
   const { t: localize } = useLocale();
   const thumbnailRef = useRef<HTMLDivElement | null>(null);
-  const devicePixelRatio = useDevicePixelRatio();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [shouldRender, setShouldRender] = useState(false);
+  const devicePixelRatio = useDevicePixelRatio(shouldRender);
   const [renderState, setRenderState] = useState<RenderState>("idle");
 
   useEffect(() => {
@@ -2044,17 +2015,15 @@ function ExternalPageThumbnail({ pdfDocument, pageNumber }: ExternalPageThumbnai
           throw new Error("Le canvas n'est pas disponible.");
         }
 
-        const { canvasWidth, canvasHeight, outputScale } = getCanvasRenderDimensions(
-          viewport.width, viewport.height, window.devicePixelRatio,
+        const { canvasWidth, canvasHeight, transform } = getCanvasRenderDimensions(
+          viewport.width, viewport.height, devicePixelRatio,
         );
         renderCanvas.width = canvasWidth;
         renderCanvas.height = canvasHeight;
-        renderCanvas.style.width = `${Math.floor(viewport.width)}px`;
-        renderCanvas.style.height = `${Math.floor(viewport.height)}px`;
-        context.setTransform(outputScale, 0, 0, outputScale, 0, 0);
-        context.clearRect(0, 0, viewport.width, viewport.height);
+        renderCanvas.style.width = `${viewport.width}px`;
+        renderCanvas.style.height = `${viewport.height}px`;
 
-        renderTask = pdfPage.render({ canvas: renderCanvas, canvasContext: context, viewport });
+        renderTask = pdfPage.render({ canvas: renderCanvas, canvasContext: context, viewport, transform });
         await renderTask.promise;
 
         if (!isCancelled) {
@@ -5470,7 +5439,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
         activeDocument.saveDestination ? "save" : "save_as",
         activeDocument.saveDestination
           ? activeDocument.fileName
-          : getSuggestedPdfSaveName(activeDocument.fileName, activeDocument.workingSaveName),
+          : native ? undefined : getSuggestedPdfSaveName(activeDocument.fileName, activeDocument.workingSaveName),
       );
       return;
     }

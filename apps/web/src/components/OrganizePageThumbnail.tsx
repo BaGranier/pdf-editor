@@ -73,18 +73,16 @@ export function OrganizePageThumbnail({ pdfDocument, page, intrinsic = false }: 
           throw new Error("Le canvas n'est pas disponible.");
         }
 
-        const { canvasWidth, canvasHeight, outputScale } = getCanvasRenderDimensions(
-          viewport.width, viewport.height, window.devicePixelRatio,
+        const { canvasWidth, canvasHeight, transform } = getCanvasRenderDimensions(
+          viewport.width, viewport.height, devicePixelRatio,
         );
         renderCanvas.width = canvasWidth;
         renderCanvas.height = canvasHeight;
-        renderCanvas.style.width = `${Math.floor(viewport.width)}px`;
-        renderCanvas.style.height = `${Math.floor(viewport.height)}px`;
+        renderCanvas.style.width = `${viewport.width}px`;
+        renderCanvas.style.height = `${viewport.height}px`;
         if (lazyRendering) renderCanvas.style.aspectRatio = `${viewport.width} / ${viewport.height}`;
-        context.setTransform(outputScale, 0, 0, outputScale, 0, 0);
-        context.clearRect(0, 0, viewport.width, viewport.height);
 
-        renderTask = pdfPage.render({ canvas: renderCanvas, canvasContext: context, viewport });
+        renderTask = pdfPage.render({ canvas: renderCanvas, canvasContext: context, viewport, transform });
         await renderTask.promise;
 
         if (!isCancelled) {

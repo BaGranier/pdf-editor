@@ -228,11 +228,13 @@ describe("PDF.js text layer in App", () => {
       expect(Number.parseFloat(layer?.style.height ?? "")).toBeCloseTo(880);
     });
     const zoomedTextLayerViewport = pdfMock.textLayers[1]?.options.viewport;
-    expect(
-      pdf.render.mock.calls.some(
-        ([options]) => options.viewport === zoomedTextLayerViewport,
-      ),
-    ).toBe(true);
+    await waitFor(() => {
+      expect(
+        pdf.render.mock.calls.some(
+          ([options]) => options.viewport === zoomedTextLayerViewport,
+        ),
+      ).toBe(true);
+    });
   });
 
   it("cleans the active layer on document changes and creates a fresh one", async () => {
