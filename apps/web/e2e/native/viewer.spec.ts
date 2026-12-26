@@ -119,4 +119,13 @@ test("wheel burst anchors the page, stays local and settles at the new DPR", asy
   await page.locator(".document-select").first().click();
   await expect(zoom).toHaveText("400%");
   await expect(viewer.locator('[data-render-state="ready"] canvas.pdf-canvas')).toBeVisible();
+
+  await surface.evaluate(el => {
+    for (let i = 0; i < 10; i++) el.dispatchEvent(new WheelEvent("wheel", {
+      bubbles: true, cancelable: true, ctrlKey: true, deltaY: 180,
+    }));
+  });
+  await expect(zoom).toHaveText("25%");
+  await expect(canvas).toHaveAttribute("data-render-zoom", "0.25");
+  await expect(page.locator(".document-tab__dirty")).toHaveCount(0);
 });

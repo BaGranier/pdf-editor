@@ -364,6 +364,8 @@ Environnement du 26 décembre · Debian 12 x86-64, Node 22.22.0, Rust/Cargo 1.10
 | Windows MSVC/WebView2 et WSLg | NOT_RUN sur ce correctif. Dialogue de destination réel, gestes du trackpad, changements de moniteur, mémoire native multi-onglets et recette U1–U5 réservés aux postes du mainteneur. Campagne de PDF publics complète et Firefox également NOT_RUN. |
 | Documentation · `python docs/migration-native/check.py`, `python scripts/check-doc-links.py` | Contrôle migration PASS après enregistrement de ce mandat direct, DAG inchangé. Le contrôle global retrouve le lien manquant vers `vendor/mupdf-0.8.0/examples/shape_demo.rs` déjà présent à la base. |
 
+La dernière relance a confirmé les deux bornes du geste, 25 % et 400 %, sans modification du document, ainsi que les 5 scénarios Playwright natifs en 22,2 s et les 12 scénarios historiques en 31,7 s.
+
 Les commandes historiques Python ont été exécutées dans l’environnement uv verrouillé, séparément des builds et du pilote natifs. Pour rejouer les contrôles Playwright natifs, ouvrir Vite en profil natif sur 5173, puis fournir `QA_SKIP_WEBSERVERS=1`, `PDF_CORE_QA_DIR` et, pour l’oracle indépendant sur la copie du pilote, `PDF_DESKTOP_QA_DIR`. Le détail des contrôles et les sorties appartiennent au dossier local `/workspace/.cache/rework-003`.
 
 ### Commandes de qualification mainteneur
@@ -458,4 +460,4 @@ Pour reproduire la matrice du navigateur, démarrer Vite avec `VITE_NATIVE_MVP=1
 - `fd47a489833329696f2ec2f06c1497cc18c9d8db` · rasterisation au DPR courant.
 - `66287166e8b0ea0d91a6a482015147c451939b49` · mesures stabilisées et oracles.
 
-Le dernier commit est celui du rapport et des preuves sélectionnées. Son SHA se résout par `git log -1 --format=%H -- docs/migration-native/tickets/MIG-MVP-003-REWORK-003*.md`. La branche de session est conservée. L’arbre suivi est propre à la remise. Push non effectué.
+Le dernier commit ajoute le contrôle de borne basse et consigne la relance finale du rapport. Son SHA se résout par `git log -1 --format=%H -- docs/migration-native/tickets/MIG-MVP-003-REWORK-003*.md`. La branche de session est conservée. L’arbre suivi est propre à la remise. Push non effectué.
