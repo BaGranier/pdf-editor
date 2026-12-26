@@ -14,6 +14,7 @@ import type { ReactNode } from "react";
 import { PdfLinks, PdfOutline, LinkInspector, followWebLink } from "./components/PdfLinks";
 import type { LinkDestination, PdfLinkEdit } from "./editing/types";
 import { ImageDocumentDialog } from "./components/ImageDocumentDialog";
+import { wheelZoomDelta, zoomAnchor } from "./viewer/wheelZoom";
 import { useDevicePixelRatio } from "./viewer/useDevicePixelRatio";
 import { THEMES, isThemeId, systemTheme, type ThemeId } from "./viewer/themes";
 import { ToolbarIcon } from "./components/ToolbarIcon";
@@ -1189,6 +1190,7 @@ function PdfViewer({
   const [observedPageNumbers, setObservedPageNumbers] = useState<number[]>([]);
   const scrolling = isScrollingMode(viewerMode);
   const multipage = isMultipageMode(viewerMode);
+  const gestureAnchor = useRef<{ zoom: number; restore?: (viewer: HTMLElement) => void } | null>(null);
   const currentLayout = useRef({ mode: viewerMode, zoom: document.zoom });
   currentLayout.current = { mode: viewerMode, zoom: document.zoom };
   const previousLayout = useRef({ mode: viewerMode, zoom: document.zoom, documentId: document.id });
@@ -1491,9 +1493,17 @@ function PdfViewer({
   useLayoutEffect(() => {
     const previous = previousLayout.current;
     previousLayout.current = { mode: viewerMode, zoom: document.zoom, documentId: document.id };
+    if (previous.documentId !== document.id || previous.mode !== viewerMode) gestureAnchor.current = null;
     if (previous.documentId !== document.id) {
       navigationAnchor.current = null;
       readingOffset.current = { page: activePageNumber, fraction: 0 };
+      return;
+    }
+    const anchor = gestureAnchor.current;
+    if (anchor && anchor.zoom === document.zoom && viewerRef.current) {
+      gestureAnchor.current = null;
+      navigationAnchor.current = null;
+      anchor.restore?.(viewerRef.current);
       return;
     }
     const modeChanged = previous.mode !== viewerMode;
@@ -1606,21 +1616,50 @@ function PdfViewer({
       return;
     }
 
-    function handleWheel(event: WheelEvent) {
-      if (!event.ctrlKey && !event.metaKey) {
-        return;
-      }
+    let frame = 0;
+    let pending = 0;
+    let desired = currentLayout.current.zoom;
+    let requested = desired;
+    let lastEvent = 0;
+    let cursor = { x: 0, y: 0, target: null as Element | null };
 
+    const handleWheel = (event: WheelEvent) => {
+      if ((!event.ctrlKey && !event.metaKey) || isEditableKeyboardTarget(event.target) ||
+          (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable=true]"))) return;
+      if (!event.deltaY || !Number.isFinite(event.deltaY)) return;
+
+      // Chromium exposes both physical wheel and touchpad pinch through this
+      // cancelable event. Let unmodified wheel events scroll normally.
       event.preventDefault();
-      onZoomChange(document.id, event.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP);
-    }
+      pending += wheelZoomDelta(event, viewer.clientHeight);
+      const now = performance.now();
+      if (now - lastEvent > 180) desired = requested = currentLayout.current.zoom;
+      lastEvent = now;
+      cursor = { x: event.clientX, y: event.clientY, target: event.target instanceof Element ? event.target : null };
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        const zoom = currentLayout.current.zoom;
+        if (zoom !== requested) desired = zoom;
+        desired = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, desired * Math.exp(-pending * 0.002)));
+        pending = 0;
+        requested = clampZoom(desired);
+        if (requested === zoom) return;
+        const surface = cursor.target?.closest<HTMLElement>(".page-surface")
+          ?? pageRefs.current.get(requestedPageRef.current)?.querySelector<HTMLElement>(".page-surface")
+          ?? viewer.querySelector<HTMLElement>('.pdf-page[data-page-buffer="front"] .page-surface');
+        gestureAnchor.current = { zoom: requested, restore: surface ? zoomAnchor(surface, cursor) : undefined };
+        onZoomChange(document.id, requested - zoom);
+      });
+    };
 
     viewer.addEventListener("wheel", handleWheel, { passive: false });
 
     return () => {
       viewer.removeEventListener("wheel", handleWheel);
+      window.cancelAnimationFrame(frame);
     };
-  }, [document.id, onZoomChange]);
+  }, [document.id, onZoomChange, viewerMode]);
 
   useEffect(() => {
     const viewer = viewerRef.current;

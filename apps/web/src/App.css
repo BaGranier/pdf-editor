@@ -3647,7 +3647,8 @@ button:disabled {
 .link-inspector, .link-inspector label { display: grid; gap: .5rem; }
 .link-inspector input, .link-inspector select { width: 100%; min-width: 0; }
 
-.viewer--multipage { scrollbar-gutter: stable; overflow-anchor: none; }
+.viewer { overflow-anchor: none; }
+.viewer--multipage { scrollbar-gutter: stable; }
 .pdf-document--facing {
   display: grid;
   grid-template-columns: repeat(2, max-content);

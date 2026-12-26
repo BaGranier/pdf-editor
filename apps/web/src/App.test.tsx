@@ -604,8 +604,8 @@ describe("App", () => {
     viewer.scrollTop = 500;
     viewer.focus();
 
-    fireEvent.wheel(viewer, { ctrlKey: true, deltaY: -20 });
-    expect(screen.getByText("110%")).toBeInTheDocument();
+    fireEvent.wheel(viewer, { ctrlKey: true, deltaY: -48 });
+    await waitFor(() => expect(screen.getByText("110%")).toBeInTheDocument());
 
     fireEvent.keyDown(viewer, { key: "Home" });
     expect(viewer).toHaveProperty("scrollTop", 0);
