@@ -1870,7 +1870,10 @@ function PdfViewer({
               allowTextMarkup={isActiveDocumentSource}
               onFollowLink={(destination) => onFollowLink(page.sourceDocumentId, destination, page.displayPageNumber)}
               onEditLink={isActiveDocumentSource && viewerMode !== "presentation" ? onEditLink : undefined}
-              onAddText={onAddText}
+              onAddText={(sourcePage, rect, orientation) => {
+                if (native && scrolling) onActivePageChange(document.id, page.displayPageNumber);
+                onAddText(sourcePage, rect, orientation);
+              }}
               onAddNativeText={onAddNativeText}
                 onAddStamp={onAddStamp}
                 onAddRedaction={onAddRedaction}
@@ -1878,7 +1881,12 @@ function PdfViewer({
                 onAddFreehand={onAddFreehand}
                 onStartComment={onStartComment}
               onPlaceSignature={onPlaceSignature}
-              onSelectEdit={onSelectEdit}
+              onSelectEdit={(id) => {
+                if (native && scrolling && editsBySourcePage.get(page.sourcePageIndex + 1)?.some(
+                  edit => edit.id === id && edit.type === "add_text",
+                )) onActivePageChange(document.id, page.displayPageNumber);
+                onSelectEdit(id);
+              }}
               onDeselectEdit={onDeselectEdit}
               onUpdateEdit={onUpdateEdit}
               onFinishEditCoalescing={onFinishEditCoalescing}

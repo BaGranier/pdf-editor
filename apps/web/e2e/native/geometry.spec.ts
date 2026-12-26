@@ -97,8 +97,16 @@ for (const dpr of [1, 2]) {
       const orientation = page.getByLabel("Orientation du texte");
       await expect(orientation).toHaveValue("0");
       await expect(block).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
+      await orientation.selectOption("180");
+      await expect(block).toHaveCSS("transform", "matrix(-1, 0, 0, -1, 0, 0)");
+      await orientation.selectOption("270");
+      await expect(block).toHaveCSS("transform", "matrix(0, -1, 1, 0, 0, 0)");
       await orientation.selectOption("90");
       await expect(block).toHaveCSS("transform", "matrix(0, 1, -1, 0, 0, 0)");
+      await click("Annuler");
+      await expect(orientation).toHaveValue("270");
+      await click("Rétablir");
+      await expect(orientation).toHaveValue("90");
       await input.fill("é");
       await expect(page.getByRole("tooltip")).toContainText("ASCII");
       await input.fill("ABCDEFGHIJKLMNOPQRSTUVWXYZ");
