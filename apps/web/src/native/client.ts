@@ -21,6 +21,7 @@ export function message(error: unknown): string {
     Io: "Erreur de lecture ou d’écriture. Choisissez un fichier local avec l’extension .pdf.",
     Cancelled: "Opération annulée.",
   };
+  if (error === "TextOrientation") return "Le texte ajouté accepte les orientations par quarts de tour.";
   return messages[error as Failure["code"]] ?? "Échec du moteur natif ou de la vérification PDF.js.";
 }
 

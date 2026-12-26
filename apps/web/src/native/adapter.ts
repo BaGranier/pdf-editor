@@ -70,7 +70,7 @@ function convert(edit: PdfEdit, images: Record<string, SignatureImage>): Edit[] 
     case "add_text": {
       const { error } = textLayout(edit);
       if (error) throw new Error(error);
-      return [{ ...mark("text", box, edit.style.color, edit.style.fontSize), text: edit.text }];
+      return [{ ...mark("text", box, edit.style.color, edit.style.fontSize), text: edit.text, ...(edit.orientation && { angle: edit.orientation }) }];
     }
     case "text_markup":
       return edit.rects.map(r => mark(edit.kind, r, edit.color, 1, edit.kind === "highlight" ? 0.35 : 1));

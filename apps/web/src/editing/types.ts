@@ -75,10 +75,14 @@ export type BasePdfEdit = {
   rect: PdfRect;
 };
 
+export type TextAngle = 0 | 90 | 180 | 270;
+
 export type AddTextEdit = BasePdfEdit & {
   type: "add_text";
   text: string;
   style: AddTextStyle;
+  /** Counterclockwise in PDF space. Missing means 0° for existing edits. */
+  orientation?: TextAngle;
   /** True until the user explicitly chooses a font size in the inspector. */
   autoSize?: boolean;
 };

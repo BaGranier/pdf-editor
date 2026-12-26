@@ -1,3 +1,4 @@
+import { textAngle } from "../native/textGeometry";
 import { native } from "../native/profile";
 import { useLocale } from "../viewer/locale";
 import { isEditableKeyboardTarget } from "../commands/appShortcuts";
@@ -17,6 +18,7 @@ import type {
   FreehandStyle,
   PdfEdit,
   PdfRect,
+  TextAngle,
   PdfPoint,
   SignatureImage,
   ShapeType,
@@ -41,7 +43,7 @@ type PdfEditLayerProps = {
   freehandStyle: FreehandStyle;
   pendingSignatureImage: SignatureImage | null;
   onAddLink?: (rect: PdfRect) => void;
-  onAddText: (rect: PdfRect) => void;
+  onAddText: (rect: PdfRect, orientation?: TextAngle) => void;
   onAddStamp?: (rect: PdfRect) => void;
   onAddRedaction: (rect: PdfRect) => void;
   onAddShape: (shapeType: ShapeType, rect: PdfRect, line?: LineGeometry) => void;
@@ -171,7 +173,7 @@ export function PdfEditLayer({
       if (rect.x1 > rect.x0 && rect.y1 > rect.y0) onAddLink?.(rect);
     } else if (activeTool === "add_text") {
       ignoreCompletionClickRef.current = true;
-      onAddText(rect);
+      onAddText(rect, native ? textAngle(viewport.rotation) : undefined);
     } else if ((activeTool.startsWith("shape_") || activeTool === "visual_mask")) {
       ignoreCompletionClickRef.current = true;
       const tool = activeTool === "visual_mask" ? "rectangle" : activeTool.replace("shape_", "");
@@ -270,7 +272,14 @@ export function PdfEditLayer({
         }
         const point = pointForEvent(event as unknown as ReactPointerEvent<HTMLDivElement>);
         if (activeTool === "add_text") {
-          onAddText(createPdfRectAtScreenPoint(viewport, point));
+          const scale = Math.hypot(viewport.transform[0], viewport.transform[1]);
+          const start = {
+            x: Math.max(0, Math.min(point.x, viewport.width - 220 * scale)),
+            y: Math.max(0, Math.min(point.y, viewport.height - 72 * scale)),
+          };
+          onAddText(native ? createPdfRectFromScreenPoints(viewport, start, {
+            x: start.x + 220 * scale, y: start.y + 72 * scale,
+          }) : createPdfRectAtScreenPoint(viewport, point), native ? textAngle(viewport.rotation) : undefined);
         } else if ((activeTool.startsWith("shape_") || activeTool === "visual_mask")) {
           const tool = activeTool === "visual_mask" ? "rectangle" : activeTool.replace("shape_", "");
           const shapeType = tool === "arrow" ? "line" : tool as ShapeType;
@@ -303,7 +312,7 @@ export function PdfEditLayer({
               onChangeText={(text) => onUpdate({ ...edit, text })}
               onMove={(rect) => onUpdate({ ...edit, rect })}
               onResize={(rect, previousRect) => {
-                if (!edit.autoSize) {
+                if (native || !edit.autoSize) {
                   onUpdate({ ...edit, rect });
                   return;
                 }

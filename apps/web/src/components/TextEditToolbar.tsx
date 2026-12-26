@@ -1,3 +1,6 @@
+import { useEffect, useState } from "react";
+import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
+import { rotatedTextRect, textAngle, textAngles } from "../native/textGeometry";
 import { native, unsupported } from "../native/profile";
 import { useLocale } from "../viewer/locale";
 import type { AddTextEdit, NativeTextEdit } from "../editing/types";
@@ -7,13 +10,27 @@ import { resolveFontRef } from "../fonts/catalog";
 
 type TextEditToolbarProps = {
   edit: AddTextEdit | NativeTextEdit;
+  pdf?: PDFDocumentProxy;
+  rotationDelta?: number;
   onUpdate: (patch: Partial<AddTextEdit | NativeTextEdit>) => void;
   onDelete: () => void;
   onLibraryChange?: () => void;
 };
 
-export function TextEditToolbar({ edit, onUpdate, onDelete, onLibraryChange }: TextEditToolbarProps) {
+export function TextEditToolbar({ edit, pdf, rotationDelta = 0, onUpdate, onDelete, onLibraryChange }: TextEditToolbarProps) {
   const { t: localize } = useLocale();
+  const [geometry, setGeometry] = useState<{ pdf: PDFDocumentProxy; page: PDFPageProxy }>();
+  const [rotationError, setRotationError] = useState(false);
+  useEffect(() => {
+    if (!pdf) return;
+    let cancelled = false;
+    void pdf.getPage(edit.page).then(page => {
+      if (!cancelled) setGeometry({ pdf, page });
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [pdf, edit.page]);
+  const page = geometry && geometry.pdf === pdf && geometry.page.pageNumber === edit.page ? geometry.page : undefined;
+  const pageAngle = textAngle((page?.rotate ?? 0) + rotationDelta);
   const fontRef = resolveFontRef(edit.style);
   const supportsVariants = fontRef.startsWith("pdf-standard:");
   return (
@@ -44,6 +61,22 @@ export function TextEditToolbar({ edit, onUpdate, onDelete, onLibraryChange }: T
           }}
         />
       </label>
+      {pdf && edit.type === "add_text" && <label>
+        {localize("Orientation du texte")}
+        <select disabled={!page} value={textAngle(pageAngle - (edit.orientation ?? 0))}
+          onChange={event => {
+            if (!page) return;
+            const orientation = textAngle(pageAngle - Number(event.target.value));
+            const rect = rotatedTextRect(edit.rect, edit.orientation ?? 0, orientation);
+            const [x0, y0, x1, y1] = page.view;
+            const outside = rect.x0 < x0 || rect.y0 < y0 || rect.x1 > x1 || rect.y1 > y1;
+            setRotationError(outside);
+            if (!outside) onUpdate({ orientation, rect });
+          }}>
+          {textAngles.map(angle => <option key={angle} value={angle}>{angle}°</option>)}
+        </select>
+      </label>}
+      {rotationError && <p role="alert">{localize("Déplacez le bloc vers le centre de la page avant de le tourner.")}</p>}
       <ColorPicker disabled={native && edit.type === "native_text"} label={localize("Couleur du texte")} value={edit.style.color} onChange={(color) => onUpdate({ style: { ...edit.style, color } })} />
       <button
         type="button"

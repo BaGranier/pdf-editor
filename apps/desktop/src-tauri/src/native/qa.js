@@ -144,6 +144,8 @@
     await fill(text,"QA TEXT");
     text.blur();
     await until(() => one(".text-edit-toolbar"));
+    const orientation=all(".text-edit-toolbar label").find(el => el.textContent.startsWith("Orientation du texte"))?.querySelector("select");
+    if (orientation.value !== "0") throw new Error();
     const size=one('input[aria-label="Taille du texte"]');
     step=112;
     await fill(size,"60");

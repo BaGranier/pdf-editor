@@ -95,10 +95,11 @@ def check_edits(path: Path, desktop: bool = False) -> None:
         highlight, = (a for a in added if a["/Subtype"] == "/Highlight")
         text, = (a for a in added if a["/Subtype"] == "/FreeText")
         assert text["/Contents"] == "QA TEXT" and text["/Subj"] == "text"
-        assert text["/Rect"] == [12, 82, 225, 154]
+        assert text["/Rect"] == [12, 8, 84, 160]
         ap = text["/AP"]["/N"]
-        assert ap["/BBox"] == [0, 0, 213, 72]
+        assert ap["/BBox"] == [0, 0, 72, 152]
         assert ap["/Resources"]["/Font"]["/F0"]["/BaseFont"] == "/Courier"
+        assert b"0 1 -1 0 72.0000 0 cm" in ap.get_data()
         assert b"/F0 12.0000 Tf 1 60.0000 Td (QA TEXT) Tj ET" in ap.get_data()
         assert note["/Contents"] == "QA COMMENT"
         assert note["/Rect"] == [86.25, 73, 104.25, 91]

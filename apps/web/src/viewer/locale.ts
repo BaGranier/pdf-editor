@@ -7,6 +7,8 @@ export type Locale = "fr" | "en";
 export const LocaleContext = createContext<Locale | null>(null);
 
 const english: Record<string, string> = {
+  "Orientation du texte": "Text orientation",
+  "Déplacez le bloc vers le centre de la page avant de le tourner.": "Move the text box towards the centre of the page before rotating it.",
   "Outils": "Tools", "Paramètres": "Settings", "Général": "General", "Apparence": "Appearance", "Langue de l’interface": "Interface language",
   "Fermer les paramètres": "Close settings", "Sélection": "Select", "Outils d'édition": "Editing tools",
   "Texte": "Text", "Ajouter du texte": "Add text", "Modifier le texte existant": "Edit existing text", "Lien": "Link",

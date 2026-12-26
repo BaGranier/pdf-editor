@@ -28,7 +28,7 @@ enum Payload {
     Mark {
         kind: String,
         #[serde(default)]
-        angle: f32,
+        angle: f64,
         #[serde(default)]
         offset: [f32; 2],
         #[serde(default)]
@@ -76,18 +76,23 @@ pub(super) fn group(occurrences: &[Occurrence], changes: &[Change]) -> Result<Ve
                 size,
                 text,
                 points,
-            } => Edit::Mark(Mark {
-                kind: kind.clone(),
-                angle: *angle,
-                offset: *offset,
-                author: author.clone(),
-                rect: *rect,
-                color: *color,
-                opacity: *opacity,
-                size: *size,
-                text: text.clone(),
-                points: points.clone(),
-            }),
+            } => {
+                if kind == "text" && !matches!(*angle, 0. | 90. | 180. | 270.) {
+                    return Err("TextOrientation");
+                }
+                Edit::Mark(Mark {
+                    kind: kind.clone(),
+                    angle: *angle as f32,
+                    offset: *offset,
+                    author: author.clone(),
+                    rect: *rect,
+                    color: *color,
+                    opacity: *opacity,
+                    size: *size,
+                    text: text.clone(),
+                    points: points.clone(),
+                })
+            }
         });
     }
     Ok(groups)
@@ -141,5 +146,43 @@ impl Change {
             return Err("Unsupported");
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn text_angle_is_cardinal_before_conversion_to_core_units() {
+        let occurrence = Occurrence {
+            occurrence_id: "p0".into(),
+            source_id: "s1".into(),
+            source_page_index: 0,
+            rotation_delta: 0,
+            required_capabilities: vec![],
+        };
+        let mut wire = json!({"occurrenceId":"p0","edit":{
+            "type":"mark","kind":"text","rect":[10,10,90,90],"opacity":1,
+            "size":12,"text":"TEXT","points":[],"color":[0,0,0]
+        }});
+        for angle in [None, Some(0.), Some(90.), Some(180.), Some(270.)] {
+            if let Some(angle) = angle {
+                wire["edit"]["angle"] = json!(angle);
+            }
+            let change = serde_json::from_value(wire.clone()).unwrap();
+            let grouped = group(std::slice::from_ref(&occurrence), &[change]).unwrap();
+            assert!(
+                matches!(&grouped[0][0], Edit::Mark(mark) if mark.angle == angle.unwrap_or(0.) as f32)
+            );
+        }
+        for angle in [45., -90., 89.999_999, 360.] {
+            wire["edit"]["angle"] = json!(angle);
+            let change = serde_json::from_value(wire.clone()).unwrap();
+            assert!(matches!(
+                group(std::slice::from_ref(&occurrence), &[change]),
+                Err("TextOrientation")
+            ));
+        }
     }
 }

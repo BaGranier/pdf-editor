@@ -98,7 +98,7 @@ fn add_mark(doc: &mut PdfDocument, page: &mut PdfObject, mark: &Mark) -> Result<
         || !(0.0..=1.).contains(&mark.opacity)
         || !(0.5..=96.).contains(&s)
         || (mark.kind != "comment" && !ascii(&mark.text))
-        || !(-180.0..=180.0).contains(&mark.angle)
+        || (mark.kind != "text" && !(-180.0..=180.0).contains(&mark.angle))
         || mark.offset.iter().any(|v| !(-0.4..=0.4).contains(v))
         || mark.points.len() > 2048
     {
@@ -132,7 +132,29 @@ fn add_mark(doc: &mut PdfDocument, page: &mut PdfObject, mark: &Mark) -> Result<
             "Text"
         }
         "text" | "watermark" => {
-            if s < 4. || s * 0.6 * mark.text.len() as f32 + 2. > w || s * 1.25 > h {
+            // The appearance BBox is the PDF footprint. Map text-local PDF
+            // axes into it before painting, using exact quarter-turn matrices.
+            let (width, height) = if kind == "text" {
+                match mark.angle {
+                    0. => (w, h),
+                    90. => {
+                        writeln!(paint, "0 1 -1 0 {w:.4} 0 cm").unwrap();
+                        (h, w)
+                    }
+                    180. => {
+                        writeln!(paint, "-1 0 0 -1 {w:.4} {h:.4} cm").unwrap();
+                        (w, h)
+                    }
+                    270. => {
+                        writeln!(paint, "0 -1 1 0 0 {h:.4} cm").unwrap();
+                        (h, w)
+                    }
+                    _ => return Err(Error::InvalidPlan),
+                }
+            } else {
+                (w, h)
+            };
+            if s < 4. || s * 0.6 * mark.text.len() as f32 + 2. > width || s * 1.25 > height {
                 return Err(Error::Overflow);
             }
             if kind == "watermark" {
@@ -156,7 +178,7 @@ fn add_mark(doc: &mut PdfDocument, page: &mut PdfObject, mark: &Mark) -> Result<
             } else {
                 paint.push_str(&format!(
                     "BT /F0 {s:.4} Tf 1 {:.4} Td ({}) Tj ET",
-                    h - s,
+                    height - s,
                     literal(&mark.text)
                 ));
             }

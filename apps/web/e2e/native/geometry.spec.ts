@@ -84,14 +84,21 @@ for (const dpr of [1, 2]) {
       await click("Ajouter du texte");
       const box = await layer.boundingBox();
       if (!box) throw Error("Page absente");
-      const x = Math.floor(box.x + 130), y = Math.floor(box.y + 52);
-      await page.mouse.move(x, y);
+      const x = Math.floor(box.x + 118), y = Math.floor(box.y + 52);
+      // Start horizontal around the same center, then rotate via the inspector.
+      // The exact PDF rectangle and all three comment rectangles remain the prior oracles.
+      await page.mouse.move(x - 64.5, y + 64.5);
       await page.mouse.down();
-      await page.mouse.move(x + 36, y + 165);
+      await page.mouse.move(x + 100.5, y + 100.5);
       await page.mouse.up();
       const block = page.locator(".pdf-text-edit");
       const input = block.locator("textarea");
       await expect(page.getByLabel("Propriétés du texte ajouté")).toBeVisible();
+      const orientation = page.getByLabel("Orientation du texte");
+      await expect(orientation).toHaveValue("0");
+      await expect(block).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
+      await orientation.selectOption("90");
+      await expect(block).toHaveCSS("transform", "matrix(0, 1, -1, 0, 0, 0)");
       await input.fill("é");
       await expect(page.getByRole("tooltip")).toContainText("ASCII");
       await input.fill("ABCDEFGHIJKLMNOPQRSTUVWXYZ");

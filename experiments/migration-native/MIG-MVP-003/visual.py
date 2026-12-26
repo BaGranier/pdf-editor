@@ -88,9 +88,9 @@ def check_desktop(path: Path) -> None:
     delta = ImageChops.difference(render(path, 1), render(reference.getvalue(), 1))
     x0, y0, x1, y1 = delta.getbbox()
     # Ink must fit the 12 pt line, from a 1 pt inset over 7 Courier advances.
-    assert 2 * (154 - 15 - 8) <= x0 < x1 <= 2 * (154 - 8)
-    assert 2 <= y0 < y1 <= 2 * (1 + 7 * 12 * 0.6)
-    assert y1 - y0 > 6 * 12 * 0.6 * 2
+    assert 2 <= x0 < x1 <= 2 * (1 + 7 * 12 * 0.6)
+    assert 0 <= y0 < y1 <= 2 * 15
+    assert x1 - x0 > 6 * 12 * 0.6 * 2
     print("PASS Poppler desktop FreeText ink", delta.getbbox())
 
 

@@ -1,4 +1,5 @@
 import { native } from "../native/profile";
+import { resizeTextRect, textSize, textViewportStyle } from "../native/textGeometry";
 import { textLayout } from "../native/textLayout";
 import { useLocale } from "../viewer/locale";
 import {
@@ -15,8 +16,6 @@ import { floatingPortalTarget, useFloatingPosition } from "../hooks/useFloatingP
 import type { PageViewport } from "pdfjs-dist";
 import {
   getMinimumTextRectSize,
-  pdfRectToViewportStyle,
-  resizeFreeformPdfRectByScreenDelta,
   translatePdfRectByScreenDelta,
   type ResizeHandle,
 } from "../editing/coordinates";
@@ -75,10 +74,12 @@ export function TextEditBlock({
     rect: PdfRect;
   } | null>(null);
   const interactionRectRef = useRef(edit.rect);
-  const style = pdfRectToViewportStyle(viewport, draftRect);
+  const angle = native ? edit.orientation ?? 0 : 0;
+  const style = textViewportStyle(viewport, draftRect, angle);
+  const localSize = textSize(draftRect, angle);
   const minimumSize = getMinimumTextRectSize(edit.style.fontSize);
   const scale = Math.hypot(viewport.transform[0], viewport.transform[1]);
-  const layout = native ? textLayout({ text: draftText, rect: draftRect, style: edit.style }) : null;
+  const layout = native ? textLayout({ text: draftText, rect: draftRect, style: edit.style, orientation: angle }) : null;
   const hasOverflow = layout ? Boolean(layout.error && draftText.length) : domOverflow;
   const showTooltip = hasOverflow && (selected || hovered);
   useEffect(() => { if (!showTooltip) setTooltipOffscreen(false); }, [showTooltip]);
@@ -179,13 +180,13 @@ export function TextEditBlock({
       const rect =
         interaction.kind === "move"
           ? translatePdfRectByScreenDelta(viewport, interaction.rect, delta)
-          : resizeFreeformPdfRectByScreenDelta(
+          : resizeTextRect(
               viewport,
               interaction.rect,
               delta,
               interaction.handle ?? "se",
-              minimumSize.width,
-              minimumSize.height,
+              minimumSize,
+              angle,
             );
       interactionRectRef.current = rect;
       setDraftRect(rect);
@@ -212,7 +213,7 @@ export function TextEditBlock({
       window.removeEventListener("mouseup", finishInteraction);
       window.removeEventListener("blur", finishInteraction);
     };
-  }, [minimumSize.height, minimumSize.width, onMove, onResize, viewport]);
+  }, [angle, minimumSize.height, minimumSize.width, onMove, onResize, viewport]);
 
   useEffect(
     () => () => {
@@ -323,7 +324,7 @@ export function TextEditBlock({
       />
       {layout && !layout.error && (
         <svg aria-hidden="true" width="100%" height="100%"
-          viewBox={`0 0 ${draftRect.x1 - draftRect.x0} ${draftRect.y1 - draftRect.y0}`}
+          viewBox={`0 0 ${localSize.width} ${localSize.height}`}
           style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
           <text x={layout.inset} y={layout.size} fill={edit.style.color}
             fontFamily='Courier, "Courier New", monospace' fontSize={layout.size}

@@ -93,6 +93,7 @@ function editsAreEqual(left: PdfEdit, right: PdfEdit) {
       left.style.color === right.style.color &&
       left.style.bold === right.style.bold &&
       left.style.fontStyle === right.style.fontStyle &&
+      (left.orientation ?? 0) === (right.orientation ?? 0) &&
       left.autoSize === right.autoSize
     );
   }

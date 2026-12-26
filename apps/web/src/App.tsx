@@ -1,6 +1,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { native, toolReason, unavailable, unsupported } from "./native/profile";
 import { open as openNative, release, message as nativeMessage } from "./native/client";
+import { textSize } from "./native/textGeometry";
 import { fields, spans, opened, publish } from "./native/adapter";
 import { OrganizePageThumbnail, clearCanvas } from "./components/OrganizePageThumbnail";
 import { LocaleContext, localizePdfError, translator, useLocale, type Locale } from "./viewer/locale";
@@ -141,6 +142,7 @@ import {
   DEFAULT_FREEHAND_STYLE,
   DEFAULT_TEXT_STYLE,
   type AddTextEdit,
+  type TextAngle,
   type EditingTool,
   type FreehandEdit,
   type FreehandStyle,
@@ -390,7 +392,7 @@ type PdfPageCanvasProps = {
   allowTextMarkup: boolean;
   onFollowLink: (destination: LinkDestination) => void;
   onEditLink?: (edit: PdfLinkEdit) => void;
-  onAddText: (pageNumber: number, rect: PdfRect) => void;
+  onAddText: (pageNumber: number, rect: PdfRect, orientation?: TextAngle) => void;
   onAddNativeText: (span: NativeTextSpan, text: string) => void;
   onAddStamp: (pageNumber: number, rect: PdfRect) => void;
   onAddRedaction: (pageNumber: number, rect: PdfRect) => void;
@@ -1037,7 +1039,7 @@ function PdfPageCanvas({
             freehandStyle={freehandStyle}
             pendingSignatureImage={pendingSignatureImage}
             onAddLink={(rect) => onEditLink?.({ type: "link", id: crypto.randomUUID(), page: sourcePageNumber, rect, destination: null })}
-            onAddText={(rect) => onAddText(sourcePageNumber, rect)}
+            onAddText={(rect, orientation) => onAddText(sourcePageNumber, rect, orientation)}
             onAddStamp={(rect) => onAddStamp(sourcePageNumber, rect)}
             onAddRedaction={(rect) => onAddRedaction(sourcePageNumber, rect)}
             onAddShape={(shapeType, rect, line) =>
@@ -1076,7 +1078,7 @@ type PdfViewerProps = {
   onScrollPositionChange: (documentId: string, scrollLeft: number, scrollTop: number) => void;
   onFollowLink: (sourceDocumentId: string, destination: LinkDestination, fromPage?: number) => void;
   onEditLink: (edit: PdfLinkEdit) => void;
-  onAddText: (pageNumber: number, rect: PdfRect) => void;
+  onAddText: (pageNumber: number, rect: PdfRect, orientation?: TextAngle) => void;
   onAddNativeText: (span: NativeTextSpan, text: string) => void;
   onAddStamp: (pageNumber: number, rect: PdfRect) => void;
   onAddRedaction: (pageNumber: number, rect: PdfRect) => void;
@@ -3747,7 +3749,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
   );
 
   const addTextEdit = useCallback(
-    (pageNumber: number, rect: PdfRect) => {
+    (pageNumber: number, rect: PdfRect, orientation?: TextAngle) => {
       if (!activeDocument) {
         return;
       }
@@ -3757,11 +3759,12 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
         type: "add_text",
         page: pageNumber,
         rect,
+        ...(orientation !== undefined && { orientation }),
         text: "",
         style: {
           ...DEFAULT_TEXT_STYLE,
           ...(native ? {fontFamily: "Courier", fontRef: "pdf-standard:courier:400:normal"} : {}),
-          fontSize: Math.min(native ? 96 : 144, Math.max(6, Math.round((rect.y1 - rect.y0) * 0.48))),
+          fontSize: Math.min(native ? 96 : 144, Math.max(6, Math.round(textSize(rect, orientation).height * 0.48))),
         },
         autoSize: true,
       };
@@ -6396,6 +6399,9 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
             </section>
           ) : workspaceMode === "read" && (selectedTextEdit || selectedNativeTextEdit) ? (
             <TextEditToolbar
+              key={(selectedTextEdit ?? selectedNativeTextEdit)!.id}
+              pdf={native && selectedTextEdit ? activeDocument?.pdfDocument : undefined}
+              rotationDelta={activeOrganizationPlan?.pages[activePageNumber - 1]?.rotation ?? 0}
               edit={(selectedTextEdit ?? selectedNativeTextEdit)!}
               onUpdate={(patch) =>
                 updatePdfEdit({ ...(selectedTextEdit ?? selectedNativeTextEdit)!, ...patch } as PdfEdit)

@@ -482,3 +482,54 @@ fn courier_fit_and_note_are_distinct_on_rotated_crop() {
         }
     }
 }
+
+#[test]
+fn cardinal_free_text_on_intrinsically_rotated_crops() {
+    let source = fixture("geometry.pdf");
+    // All four views finish at 90° but use different intrinsic and edit rotations.
+    let plan = [
+        (0, 90, false),
+        (1, 0, false),
+        (2, 270, false),
+        (3, 180, false),
+    ];
+    let edits = [90., 0., 270., 180.].map(|angle| {
+        let Edit::Mark(mut text) = mark("text", 20., 30.) else {
+            unreachable!()
+        };
+        text.angle = angle;
+        text.text = "QA ANGLE".into();
+        text.size = 12.;
+        text.opacity = 1.;
+        text.color = [220, 0, 180];
+        text.rect = if angle == 90. || angle == 270. {
+            [50., 30., 70., 110.]
+        } else {
+            [20., 60., 100., 80.]
+        };
+        vec![Edit::Mark(text)]
+    });
+    let out = Document::open(&source)
+        .unwrap()
+        .edit(&plan, &edits)
+        .unwrap();
+    assert_eq!(Document::open(&out).unwrap().rotations(), [90; 4]);
+    assert_eq!(source, fixture("geometry.pdf"));
+    save_evidence("cardinal-text.pdf", &out);
+
+    let Edit::Mark(original) = &edits[0][0] else {
+        unreachable!()
+    };
+    let mut invalid = original.clone();
+    invalid.angle = 45.;
+    let copy = |text| {
+        Document::open(&source)
+            .unwrap()
+            .edit(&plan[..1], &[vec![Edit::Mark(text)]])
+    };
+    assert_eq!(copy(invalid), Err(Error::InvalidPlan));
+    let mut overflow = original.clone();
+    overflow.rect[3] = 60.;
+    assert_eq!(copy(overflow), Err(Error::Overflow));
+    assert!(copy(original.clone()).is_ok());
+}
