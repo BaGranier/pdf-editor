@@ -55,16 +55,16 @@ def verify_cardinals(path: Path) -> None:
         # Derive pixels per point independently from Poppler's whole-page extent.
         sx, sy = image.width / 154, image.height / 196
         x0, y0, x1, y1 = [value / scale for value, scale in zip(bbox, (sx, sy, sx, sy))]
-        l, t, r, b = rect[1] + 5, rect[0] + 12, rect[3] + 5, rect[2] + 12
+        left, top, right, bottom = rect[1] + 5, rect[0] + 12, rect[3] + 5, rect[2] + 12
         # One pixel of raster quantization and glyph-specific ink insets.
-        assert l - 1 / sx <= x0 < x1 <= r + 1 / sx
-        assert t - 1 / sy <= y0 < y1 <= b + 1 / sy
+        assert left - 1 / sx <= x0 < x1 <= right + 1 / sx
+        assert top - 1 / sy <= y0 < y1 <= bottom + 1 / sy
         if edge in ("top", "bottom"):
             assert x1 - x0 > 48 and y1 - y0 < 14
-            assert (y0 < t + 5) if edge == "top" else (y1 > b - 5)
+            assert (y0 < top + 5) if edge == "top" else (y1 > bottom - 5)
         else:
             assert y1 - y0 > 48 and x1 - x0 < 14
-            assert (x1 > r - 5) if edge == "right" else (x0 < l + 5)
+            assert (x1 > right - 5) if edge == "right" else (x0 < left + 5)
         image.save(path.with_name(f"cardinal-{index}.png"))
         print(f"PASS Poppler p{index}: {edge}, ink pixels {bbox}, raster {image.size}")
 
@@ -80,6 +80,17 @@ def ink_metrics(image: Image.Image) -> dict[str, float]:
         diff = ImageChops.difference(gray.crop((0, 0, w, h)), shifted)
         gradient += sum(value * count for value, count in enumerate(diff.histogram()))
     return {"darkness": round(darkness / area, 5), "edge_per_ink": round(gradient / max(1, darkness), 5)}
+
+
+def line_contrast(image: Image.Image, scale: float) -> float | None:
+    x0, y0, x1, y1 = [round(v * scale) for v in (45, 356, 230, 365)]
+    if x1 > image.width or y1 > image.height:
+        return None
+    gray = image.crop((x0, y0, x1, y1)).convert("L")
+    return round(max(
+        255 - sum(gray.crop((0, row, gray.width, row + 1)).getdata()) / gray.width
+        for row in range(gray.height)
+    ), 2)
 
 
 def verify_display(directory: Path) -> None:
@@ -103,7 +114,10 @@ def verify_display(directory: Path) -> None:
                 continue
             reference = reference.crop((origin[0], origin[1], origin[0] + actual.width, origin[1] + actual.height))
             reference.save(directory / ("poppler-" + shot["path"]))
-            metrics[shot["path"]] = {"editor": ink_metrics(actual.crop(roi)), "poppler": ink_metrics(reference.crop(roi))}
+            metrics[shot["path"]] = {
+                "editor": {**ink_metrics(actual.crop(roi)), "line_contrast": line_contrast(actual, scale)},
+                "poppler": {**ink_metrics(reference.crop(roi)), "line_contrast": line_contrast(reference, scale)},
+            }
     (directory / "contrast.json").write_text(json.dumps(metrics, indent=2) + "\n")
     print(f"Comparaisons Poppler sans rééchantillonnage: {len(metrics)}")
 

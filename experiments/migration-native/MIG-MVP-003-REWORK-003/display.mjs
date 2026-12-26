@@ -74,7 +74,7 @@ try {
           return box ? [box.width, box.height] : null;
         };
         return {
-          ...details, dpr: devicePixelRatio,
+          ...details, dpr: devicePixelRatio, renderZoom: Number(el.dataset.renderZoom),
           css: size(el), surface: size(el.parentElement),
           text: size(el.parentElement.querySelector(".textLayer")),
           overlay: size(el.parentElement.querySelector(".pdf-edit-layer")),
@@ -87,14 +87,19 @@ try {
       }, { zoom, ...extra });
       return { ...sample, browserRssMiB: await browserRss() };
     }
-    const snapshot = async (name, zoom, pdfSize, ratio = dpr) => {
+    const snapshot = async (name, zoom, pdfSize, ratio = dpr, cdp) => {
       const viewport = page.viewportSize();
       const bounds = await canvas.boundingBox();
-      const clipped = [Math.min(bounds.width - 4, viewport.width - bounds.x - 4, 620), Math.min(bounds.height - 4, viewport.height - bounds.y - 4, 680)];
+      const clipped = [Math.min(bounds.width - 4, viewport.width - bounds.x - 4, 620), Math.min(bounds.height - 4, viewport.height - bounds.y - 4, 760)];
       if (bounds.x < 0 || bounds.y < 0 || clipped.some(n => n < 8)) return;
       const clip = { x: Math.ceil(bounds.x), y: Math.ceil(bounds.y), width: Math.floor(clipped[0]), height: Math.floor(clipped[1]) };
       const path = `${name}-${zoom}-${ratio}.png`;
-      await page.screenshot({ path: resolve(directory, path), clip, scale: "device" });
+      if (cdp) {
+        const { data } = await cdp.send("Page.captureScreenshot", { format: "png", clip: { ...clip, scale: 1 } });
+        await writeFile(resolve(directory, path), Buffer.from(data, "base64"));
+      } else {
+        await page.screenshot({ path: resolve(directory, path), clip, scale: "device" });
+      }
       shots.push({ path, name, zoom, dpr: ratio, pdfSize, origin: [bounds.x, bounds.y], clip });
     };
     for (const [name] of corpus) {
@@ -132,7 +137,7 @@ try {
           return el && Number(el.dataset.renderPixelRatio) === 2;
         }, null, { timeout: 1250 }).then(() => true, () => false);
         measures.push(await read(200, { name, event: "live DPR 1 to 2", refreshed, settleMs: Math.round(performance.now() - changed) }));
-        await snapshot("vector-live-dpr", 200, [600, 800], 2);
+        await snapshot("vector-live-dpr", 200, [600, 800], 2, cdp);
         await cdp.send("Emulation.clearDeviceMetricsOverride");
       }
       if (name === "mixed") {
@@ -150,8 +155,14 @@ try {
         }, portraitToLandscape.backing[0]);
         measures.push(await read(null, { name: "landscape", event: "fit after resize" }));
         await mode.selectOption("presentation");
-        await page.locator('.viewer--presentation [data-render-state="ready"]').waitFor();
-        measures.push(await read(null, { name: "landscape", event: "presentation" }));
+        await page.waitForFunction(previousSize => {
+          const article = document.querySelector('.viewer--presentation .pdf-page[data-page-buffer="front"]');
+          const el = article?.querySelector("canvas.pdf-canvas");
+          const surfaceWidth = el?.parentElement.getBoundingClientRect().width;
+          return el && article.dataset.renderState === "ready" && surfaceWidth > previousSize + 1
+            && Math.abs(720 * Number(el.dataset.renderZoom) - surfaceWidth) < 0.1;
+        }, 590.4);
+        measures.push(await read(null, { name: "landscape", event: "presentation after final fit" }));
         await page.keyboard.press("Escape");
         await mode.selectOption("continuous");
         await page.setViewportSize({ width: 1440, height: 1000 });

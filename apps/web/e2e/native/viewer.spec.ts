@@ -47,6 +47,7 @@ test("wheel burst anchors the page, stays local and settles at the new DPR", asy
   }, point);
   const before = await fraction();
   await viewer.evaluate(el => el.addEventListener("wheel", event => {
+    if (!(event instanceof WheelEvent)) return;
     el.dataset.receivedDelta = String(event.deltaY);
     el.dataset.receivedMode = String(event.deltaMode);
   }, { capture: true, once: true }));
