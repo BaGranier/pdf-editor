@@ -8,11 +8,11 @@ pub(super) fn publish(path: &Path, bytes: &[u8], revision: u64, sequence: u64) -
     })
 }
 
-fn checked_parent(path: &Path) -> Result<&Path> {
+fn checked_parent<'a>(path: &'a Path, extension: &str) -> Result<&'a Path> {
     if !path.is_absolute()
         || !path
             .extension()
-            .is_some_and(|s| s.eq_ignore_ascii_case("pdf"))
+            .is_some_and(|s| s.eq_ignore_ascii_case(extension))
     {
         return Err("Io");
     }
@@ -48,7 +48,18 @@ pub(super) fn publish_with(
     sequence: u64,
     write: impl FnOnce(&mut tempfile::NamedTempFile, &[u8]) -> std::io::Result<()>,
 ) -> Result<Value> {
-    let parent = checked_parent(path)?;
+    publish_typed(path, bytes, revision, sequence, "pdf", write)
+}
+
+pub(super) fn publish_typed(
+    path: &Path,
+    bytes: &[u8],
+    revision: u64,
+    sequence: u64,
+    extension: &str,
+    write: impl FnOnce(&mut tempfile::NamedTempFile, &[u8]) -> std::io::Result<()>,
+) -> Result<Value> {
+    let parent = checked_parent(path, extension)?;
     if path.symlink_metadata().is_ok() {
         return Err("Conflict");
     }
@@ -61,7 +72,7 @@ pub(super) fn publish_with(
     }
     let expected = format!("{:x}", Sha256::digest(bytes));
     // No overwrite, even if a link or another writer wins the dialog-to-commit race.
-    checked_parent(path)?;
+    checked_parent(path, extension)?;
     tmp.persist_noclobber(path).map_err(|e| {
         if e.error.kind() == std::io::ErrorKind::AlreadyExists {
             "Conflict"

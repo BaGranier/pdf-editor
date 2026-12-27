@@ -1,4 +1,5 @@
 //! Experimental profile. No legacy commands, URL, shell plugin or child process.
+mod conversion;
 mod edits;
 mod publication;
 #[cfg(feature = "native-qa")]
@@ -604,6 +605,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            conversion::native_convert,
             native_status,
             native_open,
             native_info,
@@ -615,6 +617,7 @@ pub fn run() {
         ]);
     #[cfg(not(feature = "native-qa"))]
     let builder = builder.invoke_handler(tauri::generate_handler![
+        conversion::native_convert,
         native_status,
         native_open,
         native_info,

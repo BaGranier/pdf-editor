@@ -1,3 +1,5 @@
+import { native } from "../native/profile";
+import type { Source } from "../native/client";
 import { useCallback, useState } from "react";
 import {
   downloadConversionFile,
@@ -11,7 +13,7 @@ export type ProcessingFeedback = {
   message: string;
 };
 
-type ProcessingSource = { file: File; fileName: string; sessionOnly?: true };
+type ProcessingSource = { nativeSource?: Source; file: File; fileName: string; sessionOnly?: true };
 
 type DocumentProcessingOptions = {
   activeDocument: ProcessingSource | null;
@@ -30,6 +32,7 @@ export function useDocumentProcessing({
   const [isOcrDialogOpen, setIsOcrDialogOpen] = useState(false);
   const [isOcrProcessing, setIsOcrProcessing] = useState(false);
   const [isConversionDialogOpen, setIsConversionDialogOpen] = useState(false);
+  const [conversionJob, setConversionJob] = useState<{label: string; abort: () => void} | null>(null);
   const [isConverting, setIsConverting] = useState(false);
 
   const runOcrOnActiveDocument = useCallback(
@@ -97,6 +100,22 @@ export function useDocumentProcessing({
       onFeedback(null);
 
       try {
+        if (native) {
+          const source = sourceDocument.nativeSource;
+          if (!source || source.editError) throw new Error("Document non convertible.");
+          const controller = new AbortController();
+          try {
+            const { convertSource } = await import("../native/conversion");
+            const count = await convertSource(source.id, source.pdf, options, controller.signal,
+              label => setConversionJob(label ? { label, abort: () => controller.abort() } : null));
+            if (count) onFeedback({ kind: "success", message: `Conversion enregistrée et vérifiée · ${count} page(s).` });
+          } catch (error) {
+            if (!controller.signal.aborted) throw error;
+          } finally {
+            setConversionJob(null);
+          }
+          return;
+        }
         const conversion = await requestConversion(
           backendUrl,
           sourceDocument.file,
@@ -147,6 +166,7 @@ export function useDocumentProcessing({
     isConversionDialogOpen,
     setIsConversionDialogOpen,
     isConverting,
+    conversionJob,
     runOcrOnActiveDocument,
     convertActiveDocument,
     resetDocumentProcessing,

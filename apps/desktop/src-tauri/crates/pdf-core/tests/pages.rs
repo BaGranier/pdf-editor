@@ -679,3 +679,27 @@ fn appearance_and_semantics_of_advanced_marks() {
         .unwrap();
     save_evidence("advanced.pdf", &out);
 }
+
+#[test]
+fn conversion_keeps_accents_selection_and_rejects_empty_text() {
+    let doc = Document::open(&fixture("conversion-simple-text.pdf")).unwrap();
+    let text = &[
+        b"English digital document - second page.".as_slice(),
+        "Conversion locale PDF\nDocument numérique français : été, élève, Noël. <test> &"
+            .as_bytes(),
+    ];
+    for format in ["txt", "html", "docx"] {
+        let output = doc.convert(format, &[1, 0], text, 96).unwrap();
+        assert_eq!(output.pages, 2);
+        save_evidence(&format!("converted.{}", output.extension), &output.bytes);
+    }
+    for invalid in [vec![0, 0], vec![0, 2], vec![0], vec![]] {
+        assert!(doc.convert("txt", &invalid, text, 96).is_err());
+    }
+    assert!(doc.convert("png", &[1, 0], text, 96).is_err());
+    assert!(doc.convert("docx", &[0], &[b""], 96).is_err());
+    assert!(Document::open(&fixture("signature-placeholder.pdf"))
+        .unwrap()
+        .convert("txt", &[0], &[b"test"], 96)
+        .is_err());
+}

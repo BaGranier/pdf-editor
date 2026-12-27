@@ -34,6 +34,7 @@ pub fn choose(suggestion: Option<&str>) -> Option<PathBuf> {
                 std::fs::create_dir(&folder).ok()?;
                 return Some(folder.join("copy.pdf"));
             }
+            5 => return Some(OUTPUT.get()?.with_file_name("merged.pdf")),
             _ => return None,
         }
         let dir = root.join("data/output/MIG-MVP-002");
@@ -58,7 +59,8 @@ pub fn choose(suggestion: Option<&str>) -> Option<PathBuf> {
             4 => Some(OUTPUT.get()?.parent()?.join("edited/copy.pdf")),
             5 => Some(root.join("experiments/migration-native/MIG-MVP-003/fixtures/radio.pdf")),
             6 => Some(OUTPUT.get()?.parent()?.join("radio/copy.pdf")),
-            7 => {
+            7 => Some(root.join("apps/web/e2e/fixtures/conversion-simple-text.pdf")),
+            8 => {
                 Some(root.join(
                     "experiments/migration-native/MIG-003/fixtures/signature-placeholder.pdf",
                 ))
@@ -66,6 +68,17 @@ pub fn choose(suggestion: Option<&str>) -> Option<PathBuf> {
             _ => None,
         }
     }
+}
+
+pub(super) fn converted(format: &str, ext: &str) -> Option<PathBuf> {
+    if !matches!(format, "txt" | "html" | "docx" | "png" | "jpeg" | "visual") {
+        return None;
+    }
+    Some(
+        OUTPUT
+            .get()?
+            .with_file_name(format!("converted-{format}.{ext}")),
+    )
 }
 
 #[tauri::command]
@@ -80,6 +93,17 @@ pub fn native_qa_result(
         success
             && step == 15
             && p.is_file()
+            && [
+                "converted-docx.docx",
+                "converted-visual.docx",
+                "converted-txt.txt",
+                "converted-html.html",
+                "converted-png.zip",
+                "converted-jpeg.jpg",
+                "merged.pdf",
+            ]
+            .iter()
+            .all(|name| p.with_file_name(name).is_file())
             && p.with_file_name("radio").join("copy.pdf").is_file()
             && p.with_file_name("edited").join("copy.pdf").is_file()
     }) {

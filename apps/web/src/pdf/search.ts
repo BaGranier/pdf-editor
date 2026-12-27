@@ -19,13 +19,13 @@ type SearchablePdfPage = {
   streamTextContent?: () => ReadableStream<TextChunk>;
 };
 export type SearchablePdfDocument = { numPages: number; getPage: (pageNumber: number) => Promise<SearchablePdfPage> };
-function isTextItem(value: unknown): value is TextItemLike { return typeof value === "object" && value !== null && typeof (value as Partial<TextItemLike>).str === "string"; }
+export function isTextItem(value: unknown): value is TextItemLike { return typeof value === "object" && value !== null && typeof (value as Partial<TextItemLike>).str === "string"; }
 function abortIfNeeded(signal?: AbortSignal) { if (signal?.aborted) throw new DOMException("Recherche annulée.", "AbortError"); }
 const canonical = (value: string) => value.normalize("NFC").replace(/\s/gu, "");
 const normalize = (value: string, sensitive: boolean) => sensitive ? value.normalize("NFC") : value.normalize("NFC").toLocaleLowerCase();
 const word = (value: string) => /[\p{L}\p{N}_]/u.test(value);
 
-async function readTextItems(page: SearchablePdfPage): Promise<unknown[]> {
+export async function readTextItems(page: SearchablePdfPage): Promise<unknown[]> {
   if (!page.streamTextContent) return (await page.getTextContent()).items;
 
   // PDF.js getTextContent uses async iteration on ReadableStream, which

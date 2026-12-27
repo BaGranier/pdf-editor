@@ -231,6 +231,35 @@
     if (!radios().every(b=>b.disabled) || !radios()[1].checked || dirty()) throw new Error();
     await click(one(".document-tab.is-active .document-close"));
     await click(one(".document-tab.is-active .document-close"));
+    step=144;
+    await open(4);
+    for (const [i,format] of ["docx","txt","html","png","jpeg","visual"].entries()) {
+      step=145+i;
+      await tool("Conversion","Convertir");
+      const formatSelect=one(format==='visual' ? 'select[id$="-docx-mode"]' : '.ocr-dialog__form select');
+      formatSelect.value=format;
+      formatSelect.dispatchEvent(new Event("change",{bubbles:true}));
+      await sleep(100);
+      if (format==="jpeg") await fill(one(".ocr-dialog__form input[id$='-pages']"),"2");
+      await click(one(".ocr-dialog__submit"));
+      await until(() => one(".export-read-feedback")?.textContent.includes("Conversion enregistrée"));
+    }
+    step=151;
+    await organize();
+    await click(one(".organize-add-pages button"));
+    await click(all(".external-page")[1]);
+    await click(all(".external-page")[0]);
+    await click(one(".organize-add-pages__actions button"));
+    if (all(".organize-page").length!==4) throw new Error();
+    await click(label("Annuler"));
+    if (all(".organize-page").length!==2) throw new Error();
+    await click(label("Rétablir"));
+    await click(label("Déplacer la page 3 vers la gauche"));
+    await click(label("Tourner la page 2 vers la droite"));
+    await read();
+    await click(label("Enregistrer"));
+    await until(() => !dirty() && one(".export-read-feedback")?.textContent.includes("vérifiée"));
+    await click(one(".document-tab.is-active .document-close"));
     step=15;
     await open(4);
     await until(() => one(".status-bar").textContent.includes("Lecture seule"));

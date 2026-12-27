@@ -2,6 +2,9 @@
 //! The caller owns publication and the source bytes are never written.
 #![forbid(unsafe_code)]
 
+mod archive;
+mod convert;
+pub use convert::Conversion;
 mod editing;
 mod forms;
 mod graft;

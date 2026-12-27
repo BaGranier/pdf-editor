@@ -4932,6 +4932,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
     isConversionDialogOpen,
     setIsConversionDialogOpen,
     isConverting,
+    conversionJob,
     runOcrOnActiveDocument,
     convertActiveDocument,
     resetDocumentProcessing,
@@ -6226,7 +6227,8 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
             role="status"
           >
             <span className="organize-spinner" aria-hidden="true" />
-            <span>{t("Conversion en cours…")}</span>
+            <span>{conversionJob?.label ?? t("Conversion en cours…")}</span>
+            {conversionJob && <button type="button" onClick={conversionJob.abort}>{t("Annuler")}</button>}
           </div>
         ) : workspaceMode === "read" && exportPhase ? (
           <div className="export-read-feedback organize-feedback organize-feedback--progress" role="status">

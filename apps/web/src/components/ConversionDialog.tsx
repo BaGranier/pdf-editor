@@ -1,3 +1,4 @@
+import { native } from "../native/profile";
 import { useLocale } from "../viewer/locale";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type {
@@ -39,7 +40,7 @@ export function ConversionDialog({
   const firstControlRef = useRef<HTMLSelectElement | null>(null);
   const [targetFormat, setTargetFormat] = useState<ConversionTarget>("docx");
   const [languages, setLanguages] = useState<ConversionLanguages>("fra");
-  const [ocrMode, setOcrMode] = useState<ConversionOcrMode>("auto");
+  const [ocrMode, setOcrMode] = useState<ConversionOcrMode>(native ? "never" : "auto");
   const [pages, setPages] = useState("");
   const [imageDpi, setImageDpi] = useState<ConversionImageDpi>(150);
   const [imageQuality, setImageQuality] = useState(85);
@@ -172,7 +173,7 @@ export function ConversionDialog({
                 </select>
               </label>
               <p className="ocr-dialog__info">
-                {docxMode === "editable"
+                {native && docxMode === "visual" ? "Une image par page à 150 ppp. Le texte n’est pas éditable." : native ? "Le DOCX contient du texte éditable et des sauts de page, sans reconstruction des tableaux, polices ni images." : docxMode === "editable"
                   ? localize("Produit un document modifiable. La mise en page peut être approximative.")
                   : localize("Conserve l’apparence sous forme d’images. Le texte n’est pas facilement modifiable.")}
               </p>
@@ -234,7 +235,9 @@ export function ConversionDialog({
             </p>
           ) : null}
 
-          {isTextTarget ? (
+          {native && targetFormat === "docx" && docxMode === "visual" ? null : isTextTarget && native ? (
+            <p className="ocr-dialog__warning">Texte source uniquement, dans l’ordre du flux PDF. OCR indisponible. Une page sans texte annule la conversion.</p>
+          ) : isTextTarget ? (
             <>
               <label className="ocr-field" htmlFor={`${titleId}-languages`}>
                 <span>{localize("Langue OCR")}</span>
@@ -301,7 +304,7 @@ export function ConversionDialog({
             </>
           )}
 
-          {targetFormat === "docx" && docxMode === "editable" ? (
+          {native ? null : targetFormat === "docx" && docxMode === "editable" ? (
             <p className="ocr-dialog__warning" role="note">
               {localize("La conversion tente de conserver la mise en page, mais certains éléments complexes peuvent être réorganisés.")}
             </p>

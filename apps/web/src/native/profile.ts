@@ -6,7 +6,7 @@ export const unavailable = "Non disponible dans cette version native";
 export const unsupported = native ? { disabled: true, title: unavailable, "aria-description": unavailable } : {};
 
 export function toolReason(tool: NavigationAction, source?: Source, pageIndex = 0) {
-  if (["redaction", "link", "image", "images_pdf", "ocr", "convert", "stamp"].includes(tool))
+  if (["redaction", "link", "image", "images_pdf", "ocr", "stamp"].includes(tool))
     return unavailable;
   if (["select", "thumbnails", "comments_list"].includes(tool)) return;
   if (!source) return "Ouvrez un PDF pour utiliser cet outil.";
