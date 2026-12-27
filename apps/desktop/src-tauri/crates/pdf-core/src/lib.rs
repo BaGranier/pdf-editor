@@ -1,9 +1,10 @@
-//! Single-source page organization over a private MuPDF document.
+//! Local page organization over a private MuPDF document.
 //! The caller owns publication and the source bytes are never written.
 #![forbid(unsafe_code)]
 
 mod editing;
 mod forms;
+mod graft;
 mod notes;
 pub use notes::Note;
 mod navigation;
@@ -276,6 +277,7 @@ impl Document {
         }
         let mut seen = BTreeSet::new();
         let same_order = plan.len() == self.pages.len()
+            && relations::get(&self.root, "Count")?.as_int()? as usize == plan.len()
             && plan
                 .iter()
                 .enumerate()

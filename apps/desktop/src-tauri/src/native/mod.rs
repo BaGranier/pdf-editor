@@ -64,7 +64,11 @@ impl Source {
         Ok(())
     }
 
-    fn prepare(&mut self, request: &ComposeInput, input: String) -> Result<Vec<u8>> {
+    fn prepare(
+        &self,
+        request: &ComposeInput,
+        sources: &HashMap<String, Source>,
+    ) -> Result<Vec<u8>> {
         if request.plan_revision != self.revision + 1 {
             return Err("Conflict");
         }
@@ -77,12 +81,7 @@ impl Source {
         for change in &request.changes {
             change.authorize(&request.occurrences, &self.info.controls)?;
         }
-        let bytes = request.compose(&self.bytes)?;
-        self.pending = Some(Preview {
-            input,
-            bytes: bytes.clone(),
-        });
-        Ok(bytes)
+        request.compose(&self.bytes, sources)
     }
 
     fn accept(&mut self, input: &str) -> Result<()> {
@@ -104,6 +103,8 @@ struct SourceInfo {
     controls: Vec<Value>,
     can_duplicate: bool,
     duplicable_pages: Vec<bool>,
+    importable_pages: Vec<bool>,
+    accepts_imports: bool,
     can_reorder: bool,
     edit_error: Option<&'static str>,
 }
@@ -268,6 +269,8 @@ async fn native_open(window: WebviewWindow, state: State<'_, Store>) -> Result<R
             rotations,
             can_delete: document.can_delete(),
             can_duplicate: document.can_duplicate(),
+            importable_pages: document.importable_pages().map_err(code)?,
+            accepts_imports: document.accepts_imports().map_err(code)?,
             duplicable_pages: document.duplicable_pages().map_err(code)?,
             can_reorder: document.can_reorder(),
             edit_error: match document.access() {
@@ -332,6 +335,7 @@ fn native_info(window: WebviewWindow, state: State<'_, Store>, id: String) -> Re
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ComposeInput {
+    owner_id: Option<String>,
     plan: Plan,
     plan_version: u8,
     plan_revision: u64,
@@ -375,11 +379,13 @@ struct Occurrence {
 
 impl ComposeInput {
     fn id(&self) -> &str {
-        &self.plan.pages[0].source_document_id
+        self.owner_id
+            .as_ref()
+            .unwrap_or(&self.plan.pages[0].source_document_id)
     }
 
-    fn compose(&self, bytes: &[u8]) -> Result<Vec<u8>> {
-        let plan: Vec<_> = self
+    fn compose(&self, bytes: &[u8], sources: &HashMap<String, Source>) -> Result<Vec<u8>> {
+        let mut plan: Vec<_> = self
             .plan
             .pages
             .iter()
@@ -393,8 +399,32 @@ impl ComposeInput {
             })
             .collect();
         let changes = edits::group(&self.occurrences, &self.changes)?;
-        Document::open(bytes)
-            .and_then(|d| d.edit_with_lock(&plan, &changes, !self.plan.form_locks.is_empty()))
+        let mut doc = Document::open(bytes).map_err(code)?;
+        let mut donors = std::collections::BTreeMap::<&str, Vec<usize>>::new();
+        let original_count = doc.rotations().len();
+        for (i, p) in self.plan.pages.iter().enumerate() {
+            if p.source_document_id != self.id() {
+                if !changes[i].is_empty() {
+                    return Err("Unsupported");
+                }
+                donors.entry(&p.source_document_id).or_default().push(i);
+            } else if p.source_page_index >= original_count {
+                return Err("ProtocolError");
+            }
+        }
+        for (id, slots) in donors {
+            let donor = sources.get(id).ok_or("Conflict")?;
+            if let Some(error) = donor.info.edit_error {
+                return Err(error);
+            }
+            let indices: Vec<_> = slots.iter().map(|&i| plan[i].0).collect();
+            let other = Document::open(&donor.bytes).map_err(code)?;
+            let imported = doc.import(&other, &indices).map_err(code)?;
+            for (i, index) in slots.into_iter().zip(imported) {
+                plan[i].0 = index;
+            }
+        }
+        doc.edit_with_lock(&plan, &changes, !self.plan.form_locks.is_empty())
             .map_err(code)
     }
 
@@ -429,6 +459,13 @@ impl ComposeInput {
         {
             return Err("Unsupported");
         }
+        if !plan
+            .pages
+            .iter()
+            .any(|p| p.source_document_id == request.id())
+        {
+            return Err("ProtocolError");
+        }
         let mut ids = std::collections::BTreeSet::new();
         for (page, occ) in plan.pages.iter().zip(&request.occurrences) {
             let prefix = format!("p{}", page.source_page_index);
@@ -438,7 +475,7 @@ impl ComposeInput {
                 .ok_or("Unsupported")?;
             if !ids.insert(&occ.occurrence_id)
                 || (!suffix.is_empty()
-                    && !["-copy", "-blank"].iter().any(|kind| {
+                    && !["-copy", "-blank", "-import"].iter().any(|kind| {
                         suffix.strip_prefix(kind).is_some_and(|s| {
                             !s.is_empty() && s.len() <= 16 && s.bytes().all(|b| b.is_ascii_digit())
                         })
@@ -446,7 +483,7 @@ impl ComposeInput {
             {
                 return Err("Unsupported");
             }
-            if page.source_document_id != plan.pages[0].source_document_id
+            if (page.source_document_id != request.id()) != suffix.starts_with("-import")
                 || occ.source_id != page.source_document_id
                 || occ.source_page_index != page.source_page_index
                 || occ.rotation_delta != page.rotation
@@ -476,8 +513,17 @@ async fn native_preview(
         for source in session.sources.values_mut() {
             source.pending = None;
         }
-        let source = session.sources.get_mut(request.id()).ok_or("Conflict")?;
-        source.prepare(&request, input).map(Response::new)
+        let source = session.sources.get(request.id()).ok_or("Conflict")?;
+        let bytes = source.prepare(&request, &session.sources)?;
+        session
+            .sources
+            .get_mut(request.id())
+            .ok_or("Conflict")?
+            .pending = Some(Preview {
+            input,
+            bytes: bytes.clone(),
+        });
+        Ok(Response::new(bytes))
     })
     .await
     .map_err(|_| "EngineUnavailable")?
@@ -672,7 +718,7 @@ mod tests {
         let bytes = include_bytes!(
             "../../../../../experiments/migration-native/MIG-MVP-003/fixtures/radio.pdf"
         );
-        let copy = request.compose(bytes).unwrap();
+        let copy = request.compose(bytes, &HashMap::new()).unwrap();
         assert_eq!(Document::open(&copy).unwrap().form_locked(), Some(true));
         for invalid in [
             json!([lock, lock]),
@@ -701,6 +747,8 @@ mod tests {
                 controls: vec![],
                 can_duplicate: true,
                 duplicable_pages: vec![true],
+                importable_pages: vec![true],
+                accepts_imports: true,
                 can_reorder: true,
                 edit_error: None,
             },
@@ -711,14 +759,18 @@ mod tests {
         let raw = input().to_string();
         let request = ComposeInput::parse(&raw).unwrap();
         assert_eq!(source.check(&request, &raw), Err("Conflict"));
-        let preview = source.prepare(&request, raw.clone()).unwrap();
+        let preview = source.prepare(&request, &HashMap::new()).unwrap();
+        source.pending = Some(Preview {
+            input: raw.clone(),
+            bytes: preview.clone(),
+        });
         assert_eq!(source.accept("other"), Err("Conflict"));
         assert_eq!(source.revision, 0);
         source.accept(&raw).unwrap();
         source.check(&request, &raw).unwrap();
         assert_eq!(source.accepted.as_ref().unwrap().bytes, preview);
         assert_eq!(source.check(&request, "other"), Err("Conflict"));
-        assert_eq!(source.prepare(&request, raw.clone()), Err("Conflict"));
+        assert_eq!(source.prepare(&request, &HashMap::new()), Err("Conflict"));
         assert_eq!(source.accept(&raw), Err("Conflict"));
     }
 

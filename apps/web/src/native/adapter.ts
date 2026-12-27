@@ -119,7 +119,7 @@ export function itemsFor(pages: OrganizedPage[], edits: PdfEdit[], images: Recor
     group.push(edit);
     byPage.set(edit.page, group);
   }
-  return pages.flatMap(page => (byPage.get(page.sourcePageIndex + 1) ?? [])
+  return pages.filter(page => page.importRotation === undefined).flatMap(page => (byPage.get(page.sourcePageIndex + 1) ?? [])
     .flatMap(e => convert(e, images).map(edit => ({ id: e.id, pageId: page.id, edit }))));
 }
 
@@ -127,8 +127,7 @@ export async function publish(source: Source, pages: OrganizedPage[], edits: Pdf
   if (source.editError) throw source.editError;
   // form_lock is a document edit. Its placeholder page may have been removed.
   const lockForm = edits.some(edit => edit.type === "form_lock");
-  if (lockForm && (source.formLocked !== false || !pages.length ||
-      pages.some(page => page.sourceDocumentId !== source.id))) throw "Unsupported";
+  if (lockForm && (source.formLocked !== false || !pages.length)) throw "Unsupported";
   const items = itemsFor(pages, edits.filter(edit => edit.type !== "form_lock"), images);
   const revision = source.revision + 1;
   const checked = await preview(source, pages, revision, items, lockForm, outputName);

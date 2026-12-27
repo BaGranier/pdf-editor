@@ -2164,7 +2164,7 @@ function OrganizePages({
   const first = Math.min(anchor, end), last = Math.max(anchor, end);
   const range = first >= 0 && first !== last ? plan.pages.slice(first, last + 1) : [];
   const inRange = (index: number) => range.length > 0 && index >= first && index <= last;
-  const rangeLocked = range.length === plan.pages.length || range.some(p => !source?.canDelete[p.sourcePageIndex]);
+  const rangeLocked = range.length === plan.pages.length || range.some(p => p.sourceDocumentId === document.id && !source?.canDelete[p.sourcePageIndex]) || !plan.pages.some(p => p.sourceDocumentId === document.id && !range.includes(p));
   const move = (from: number, to: number) => {
     if (!inRange(from)) return onMovePageByIndex(from, to);
     if (inRange(to) && Math.abs(to - from) > 1) return;
@@ -2184,6 +2184,9 @@ function OrganizePages({
     additionalDocuments.find((openDocument) => openDocument.id === selectedExternalDocumentId) ??
     additionalDocuments[0] ??
     null;
+  const donor = selectedExternalDocument?.nativeSource;
+  const importReason = donor?.editError ? "Document protégé ou en lecture seule." :
+    "Import indisponible pour les pages avec champs ou annotations et les catalogues non pris en charge (signets, actions, libellés, balisage).";
   const missingSourceDocuments = [...new Map(
     plan.pages
       .filter((page) => !documents.some((openDocument) => openDocument.id === page.sourceDocumentId))
@@ -2318,7 +2321,9 @@ function OrganizePages({
           <>
           <button
             type="button"
-            {...unsupported} onClick={() => setIsAddPagesOpen((isOpen) => !isOpen)}
+            disabled={native && !source?.acceptsImports}
+            title={native && !source?.acceptsImports ? "Le catalogue de destination ne permet pas l’insertion de pages." : undefined}
+            onClick={() => setIsAddPagesOpen((isOpen) => !isOpen)}
             aria-expanded={isAddPagesOpen}
           >
             {localize("Ajouter depuis un PDF ouvert")}
@@ -2351,10 +2356,11 @@ function OrganizePages({
                       <button
                         key={sourcePageIndex}
                         type="button"
+                        disabled={native && !donor?.importablePages?.[sourcePageIndex]}
                         className={isSelected ? "external-page is-selected" : "external-page"}
                         aria-label={localize("Ajouter {0}, page {1}", selectedExternalDocument.fileName, sourcePageIndex + 1)}
                         aria-pressed={isSelected}
-                        title={localize("{0} — page {1}", selectedExternalDocument.fileName, sourcePageIndex + 1)}
+                        title={native && !donor?.importablePages?.[sourcePageIndex] ? importReason : localize("{0} — page {1}", selectedExternalDocument.fileName, sourcePageIndex + 1)}
                         onClick={() => {
                           setSelectedExternalPageIndexes((currentIndexes) =>
                             isSelected
@@ -2378,6 +2384,7 @@ function OrganizePages({
               ) : selectedExternalDocument ? (
                 <p className="organize-add-pages__empty">{localize("Ce PDF ne contient aucune page disponible.")}</p>
               ) : null}
+              {native && <p>{donor?.importablePages?.includes(false) ? importReason : "Pages originales, dans l’ordre de sélection. Les modifications de l’autre onglet restent séparées."}</p>}
               <div className="organize-add-pages__actions">
                 <button
                   type="button"
@@ -2395,7 +2402,7 @@ function OrganizePages({
                 </button>
                 <button
                   type="button"
-                  disabled={!selectedExternalDocument}
+                  disabled={!selectedExternalDocument || (native && !donor?.importablePages?.every(Boolean))}
                   onClick={() => {
                     if (!selectedExternalDocument) {
                       return;
@@ -2446,7 +2453,7 @@ function OrganizePages({
             const deleteReason = plan.pages.length === 1
               ? "Gardez au moins une page."
               : "Suppression indisponible pour préserver les destinations, champs et relations.";
-            const deleteLocked = source && (grouped ? rangeLocked : !source.canDelete[page.sourcePageIndex] || plan.pages.length === 1);
+            const deleteLocked = source && (grouped ? rangeLocked : page.sourceDocumentId === document.id && (!source.canDelete[page.sourcePageIndex] || plan.pages.filter(p => p.sourceDocumentId === document.id).length === 1));
             const pageLabel = `Page ${page.displayPageNumber}`;
             const sourceDocument = documents.find((openDocument) => openDocument.id === page.sourceDocumentId);
 
@@ -2538,7 +2545,7 @@ function OrganizePages({
                     className="organize-page__icon-button"
                     onClick={() => onDuplicatePage(page.id)}
                     aria-label={localize("Dupliquer la page {0}", page.displayPageNumber)}
-                    disabled={source && (!source.duplicablePages[page.sourcePageIndex] || plan.pages.length >= 3000)} title={source && plan.pages.length >= 3000 ? "Limite de 3 000 pages atteinte." : source && !source.duplicablePages[page.sourcePageIndex] ? "Duplication indisponible. Références ou annotations partagées." : localize("Dupliquer la page")}
+                    disabled={source && ((page.sourceDocumentId === document.id && !source.duplicablePages[page.sourcePageIndex]) || plan.pages.length >= 3000)} title={source && plan.pages.length >= 3000 ? "Limite de 3 000 pages atteinte." : source && (page.sourceDocumentId === document.id && !source.duplicablePages[page.sourcePageIndex]) ? "Duplication indisponible. Références ou annotations partagées." : localize("Dupliquer la page")}
                   >
                     <OrganizeIcon name="duplicate" />
                   </button>
@@ -4391,6 +4398,12 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
           plan.pages.some((page) => page.sourceDocumentId === documentId),
       );
 
+      if (native && Object.entries(pdfEditsByDocument).some(([id, state]) =>
+        id !== documentId && [state, ...state.past, ...state.future].some(snapshot =>
+          snapshot.plan?.pages.some(p => p.sourceDocumentId === documentId)))) {
+        setStatus("Gardez ce PDF ouvert jusqu’à la fermeture du document qui utilise ses pages dans son historique.");
+        return;
+      }
       if (
         plansUsingDocument.length > 0 &&
         !window.confirm(
@@ -4478,7 +4491,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
         });
       }
     },
-    [activeDocumentId, documents, leaveOrganization, organizationPlans, t],
+    [activeDocumentId, documents, leaveOrganization, organizationPlans, pdfEditsByDocument, t],
   );
 
   const closeDocument = useCallback(
@@ -4631,12 +4644,18 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
       const nextPlan = updatePlan(currentPlan);
       if (native) {
         const source = activeDocument.nativeSource;
+        if (source && source.rotations.length + nextPlan.pages.filter(p => p.sourceDocumentId !== source.id).length > 3000) {
+          setExportFeedback({ kind: "error", message: "Limite de 3 000 pages source et importées atteinte." });
+          return;
+        }
         if (!marksDocumentDirty || !source || source.editError || !nextPlan.pages.length ||
           nextPlan.pages.length > 3000 ||
           (!source.canReorder && nextPlan.pages.some((p, index) => p.sourcePageIndex !== index)) ||
           nextPlan.pages.some(p => p.id.includes("-copy") && !source.duplicablePages[p.sourcePageIndex]) ||
-          currentPlan.pages.some(p => !source.canDelete[p.sourcePageIndex] && !nextPlan.pages.some(n => n.id === p.id)) ||
-          nextPlan.pages.some(p => p.sourceDocumentId !== source.id) ||
+          currentPlan.pages.some(p => p.sourceDocumentId === source.id && !source.canDelete[p.sourcePageIndex] && !nextPlan.pages.some(n => n.id === p.id)) ||
+          !nextPlan.pages.some(p => p.sourceDocumentId === source.id) ||
+          nextPlan.pages.some(p => p.sourceDocumentId !== source.id && (!source.acceptsImports ||
+            !documentsRef.current.find(d => d.id === p.sourceDocumentId)?.nativeSource?.importablePages?.[p.sourcePageIndex])) ||
           JSON.stringify(currentPlan.pages) === JSON.stringify(nextPlan.pages)) return;
         dispatchPdfEdits({ type: "organize", documentId: source.id, plan: nextPlan });
         setExportFeedback(null);
@@ -4722,7 +4741,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
         const pageToDuplicate = pages[currentIndex];
         pages.splice(currentIndex + 1, 0, {
           ...pageToDuplicate,
-          id: native ? `${activeDocument!.id}:page:${pageToDuplicate.sourcePageIndex}-copy${nextOrganizedPageId.current}` : `${pageToDuplicate.id}:copy:${Date.now()}-${nextOrganizedPageId.current}`,
+          id: native ? `${pageToDuplicate.sourceDocumentId}:page:${pageToDuplicate.sourcePageIndex}-${pageToDuplicate.importRotation === undefined ? "copy" : "import"}${nextOrganizedPageId.current}` : `${pageToDuplicate.id}:copy:${Date.now()}-${nextOrganizedPageId.current}`,
         });
         nextOrganizedPageId.current += 1;
         return { ...plan, pages: renumberOrganizedPages(pages) };
@@ -5097,13 +5116,17 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
         return;
       }
 
+      if (native && sourcePageIndexes.some(i => !sourceDocument.nativeSource?.importablePages?.[i])) {
+        setExportFeedback({kind: "error", message: "Import refusé. Champs, annotations ou catalogue incompatible."});
+        return;
+      }
       setExportFeedback(null);
       updateActiveOrganizationPlan((plan) => {
-        const addedPages = [...sourcePageIndexes]
-          .sort((left, right) => left - right)
+        const addedPages = (native ? sourcePageIndexes : [...sourcePageIndexes].sort((left, right) => left - right))
           .filter((sourcePageIndex) => sourcePageIndex >= 0 && sourcePageIndex < sourceDocument.pageCount)
           .map((sourcePageIndex) => ({
-          id: `${sourceDocument.id}:page:${sourcePageIndex}:insert:${Date.now()}-${nextOrganizedPageId.current++}`,
+          ...(native && { importRotation: sourceDocument.nativeSource?.rotations[sourcePageIndex] }),
+          id: native ? `${sourceDocument.id}:page:${sourcePageIndex}-import${nextOrganizedPageId.current++}` : `${sourceDocument.id}:page:${sourcePageIndex}:insert:${Date.now()}-${nextOrganizedPageId.current++}`,
           sourceDocumentId: sourceDocument.id,
           sourceDocumentName: sourceDocument.fileName,
           sourcePageIndex,

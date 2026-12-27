@@ -113,24 +113,37 @@ def verify(before: PdfReader, data: bytes, op: str) -> str:
         order[0], order[1] = order[1], order[0]
     if op == "remove":
         retained = {page.indirect_reference.idnum for page in after.pages}
-        order = [i for i in order if before.pages[i].indirect_reference.idnum in retained]
+        order = [
+            i for i in order if before.pages[i].indirect_reference.idnum in retained
+        ]
         check(len(order) + 1 == len(before.pages), "single removal")
     if op == "repeat":
         copy = after.pages[-1]
-        check(copy.indirect_reference.idnum not in {p.indirect_reference.idnum for p in before.pages}, "fresh id")
-        check(any(
-            p.get_contents() and copy.get_contents() and
-            p.get_contents().get_data() == copy.get_contents().get_data()
-            and list(p.cropbox) == list(copy.cropbox)
-            and (copy.rotation - p.rotation) % 360 == 90 for p in before.pages
-        ), "duplicate")
+        check(
+            copy.indirect_reference.idnum
+            not in {p.indirect_reference.idnum for p in before.pages},
+            "fresh id",
+        )
+        check(
+            any(
+                p.get_contents() is not None
+                and copy.get_contents() is not None
+                and p.get_contents().get_data() == copy.get_contents().get_data()
+                and list(p.cropbox) == list(copy.cropbox)
+                and (copy.rotation - p.rotation) % 360 == 90
+                for p in before.pages
+            ),
+            "duplicate",
+        )
     if "/PageLabels" in before.root_object:
         labels = before.page_labels
-        check([labels[i] for i in order] == after.page_labels[:len(order)], "labels")
+        check([labels[i] for i in order] == after.page_labels[: len(order)], "labels")
     for reader in (before, after):
         for dest in reader.named_destinations.values():
             check(reader.get_destination_page_number(dest) is not None, "destination")
-    for i, page in zip(order, after.pages[:-1] if op == "repeat" else after.pages, strict=True):
+    for i, page in zip(
+        order, after.pages[:-1] if op == "repeat" else after.pages, strict=True
+    ):
         old = before.pages[i]
         check(old.indirect_reference.idnum == page.indirect_reference.idnum, "page")
         delta = 90 if i == 0 and op == "rotate" else 0
@@ -223,12 +236,17 @@ def campaign(path: Path, args: argparse.Namespace) -> dict:
     for op in operations:
         if op == "move" and count < 2:
             continue
-        if args.reference and op not in ("remove", "repeat") and status not in (
-            "Protected",
-            "ReadOnly",
-            "Invalid",
-            "Limit",
-            "FAILED",
+        if (
+            args.reference
+            and op not in ("remove", "repeat")
+            and status
+            not in (
+                "Protected",
+                "ReadOnly",
+                "Invalid",
+                "Limit",
+                "FAILED",
+            )
         ):
             try:
                 result["ref_" + op] = compare_reference(data, count, op, rect)

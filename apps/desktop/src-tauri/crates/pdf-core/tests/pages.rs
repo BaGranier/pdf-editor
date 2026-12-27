@@ -622,3 +622,23 @@ fn duplicate_unreferenced_sheet_next_to_widgets_and_links() {
     );
     save_evidence("repeated.pdf", &bytes);
 }
+
+#[test]
+fn graft_does_not_merge_forms_or_alias_page_resources() {
+    let a = fixture("workspace.pdf");
+    let b = fixture("geometry.pdf");
+    let mut doc = Document::open(&a).unwrap();
+    assert_eq!(
+        doc.import(&Document::open(&a).unwrap(), &[0, 1]),
+        Err(Error::Unsupported)
+    );
+    let donor = Document::open(&b).unwrap();
+    let ids = doc.import(&donor, &[1, 0, 1]).unwrap();
+    let copy = doc
+        .compose(&[(ids[0], 90), (1, 0), (ids[1], 270), (0, 90), (ids[2], 0)])
+        .unwrap();
+    let reopened = Document::open(&copy).unwrap();
+    assert_eq!(reopened.rotations(), [180, 0, 270, 90, 90]);
+    assert_eq!(reopened.can_delete(), [true, false, true, false, true]);
+    save_evidence("merged.pdf", &copy);
+}

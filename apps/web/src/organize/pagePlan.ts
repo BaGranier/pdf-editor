@@ -11,6 +11,7 @@ export type OrganizedPage = {
   sourcePageIndex: number;
   displayPageNumber: number;
   rotation: PageRotation;
+  importRotation?: number;
 };
 
 export type OrganizePagePlan = {

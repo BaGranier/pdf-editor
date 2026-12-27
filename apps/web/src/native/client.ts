@@ -49,7 +49,10 @@ export function composeInput(
   lockForm = false,
   outputName?: string,
 ): ComposeInput & { changes: { occurrenceId: string; edit: Item["edit"] }[] } {
+  const ownerId = pages.find(p => !p.id.includes("-import"))?.sourceDocumentId;
+  if (!ownerId) throw "Conflict";
   return {
+    ...(pages.some(p => p.sourceDocumentId !== ownerId) && { ownerId }),
     changes: items.map(({ pageId, edit }) => {
       if (!pages.some((p) => p.id === pageId)) throw "Conflict";
       return { occurrenceId: "p" + pageId.split(":page:")[1], edit };
@@ -58,7 +61,7 @@ export function composeInput(
     planRevision: revision,
     plan: {
       schemaVersion: 2,
-      ...(lockForm && { formLocks: [{ sourceDocumentId: pages[0].sourceDocumentId, locked: true }] }),
+      ...(lockForm && { formLocks: [{ sourceDocumentId: ownerId, locked: true }] }),
       ...(outputName !== undefined && { outputName }),
       saveToOutputDir: false,
       exportOptions: null,
@@ -110,12 +113,14 @@ export async function open() {
   try {
     task = loadPdfDocument(new Uint8Array(await file.arrayBuffer()));
     const pdf = await task.promise;
-    const { rotations, canReorder, editError, canDelete, canDuplicate, duplicablePages, controls, formLocked } = await invoke<{
+    const { rotations, canReorder, editError, canDelete, canDuplicate, duplicablePages, importablePages, acceptsImports, controls, formLocked } = await invoke<{
       rotations: number[];
       canReorder: boolean;
       canDelete: boolean[];
       canDuplicate: boolean;
       duplicablePages?: boolean[];
+      acceptsImports?: boolean;
+      importablePages?: boolean[];
       formLocked: boolean | null;
       controls: (Controls | null)[];
       editError: "Unsupported" | "PermissionDenied" | null;
@@ -134,6 +139,7 @@ export async function open() {
       rotations,
       canDelete,
       canDuplicate,
+      acceptsImports, importablePages,
       duplicablePages: duplicablePages ?? rotations.map(() => canDuplicate),
       formLocked,
       controls,
@@ -159,7 +165,7 @@ export async function preview(source: Source, pages: OrganizedPage[], revision: 
     for (const [i, page] of pages.entries()) {
       if (
         (await pdf.getPage(i + 1)).rotate !==
-        (source.rotations[page.sourcePageIndex] + page.rotation) % 360
+        ((page.importRotation ?? source.rotations[page.sourcePageIndex]) + page.rotation) % 360
       )
         throw "IntegrityFailed";
     }

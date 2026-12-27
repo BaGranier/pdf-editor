@@ -99,3 +99,14 @@ describe("native Courier layout in PDF points", () => {
     expect(() => itemsFor(plan.pages, [{ ...block, style: { ...block.style, bold: true } }], {})).toThrow(/Courier/);
   });
 });
+
+it("keeps the owner and its edits separate when an imported page moves first", () => {
+  const imported = { ...plan.pages[1], sourceDocumentId: "donor", id: "donor:page:1-import7", importRotation: 90 };
+  const pages = [imported, ...plan.pages];
+  const items = itemsFor(pages, [{ ...note, content: "Corrigé" }], {});
+  expect(items.map(i => i.pageId)).toEqual(["s:page:1"]);
+  expect(composeInput(pages, 3, items)).toMatchObject({
+    ownerId: "s", changes: [{ occurrenceId: "p1" }],
+  });
+  expect(composeInput(pages, 3).occurrences.map(o => o.occurrenceId)).toEqual(["p1-import7", "p0", "p1"]);
+});
