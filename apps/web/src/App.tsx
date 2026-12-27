@@ -420,6 +420,7 @@ type PdfPageCanvasProps = {
   onCommentText: (page: number, rects: PdfRect[], displayPage: number) => void;
   commentDraftAnchor?: CommentDraftAnchor;
   isIncomingPage?: boolean;
+  holdFrame?: boolean;
   renderEnabled: boolean;
   onRenderReady?: (pageNumber: number) => void;
   onRenderError?: (pageNumber: number) => void;
@@ -475,6 +476,7 @@ function PdfPageCanvas({
   activeSearchHitId,
   indexedSelection, indexedHit, onRedactText, onCommentText, commentDraftAnchor,
   isIncomingPage = false,
+  holdFrame = false,
   renderEnabled,
   onRenderReady,
   onRenderError,
@@ -757,6 +759,8 @@ function PdfPageCanvas({
 
   useEffect(() => {
     const canvas = canvasRef.current;
+    // A pending fit of the next slide must not overwrite the visible bitmap.
+    if (holdFrame) return;
     if (!shouldRender || !canvas || !geometryPage || !viewport) {
       setHasFrame(false);
       return;
@@ -828,7 +832,7 @@ function PdfPageCanvas({
       window.clearTimeout(timer);
       renderTask?.cancel();
     };
-  }, [devicePixelRatio, displayPageNumber, geometryPage, onRenderReady, onRenderError, requestedAnnotationMode, shouldRender, sourceImageName, sourcePageNumber, viewport, zoom]);
+  }, [devicePixelRatio, displayPageNumber, geometryPage, holdFrame, onRenderReady, onRenderError, requestedAnnotationMode, shouldRender, sourceImageName, sourcePageNumber, viewport, zoom]);
 
   return (
     <article
@@ -1442,7 +1446,7 @@ function PdfViewer({
     const facing = viewerMode === "facing";
     const size = facing ? Promise.all(pagesRef.current.map(measure)).then(facingSpreadSize) : measure(page);
     void size.then((viewport) => {
-      if (cancelled) return;
+      if (cancelled || viewer.clientWidth <= 0 || viewer.clientHeight <= 0) return;
       const styles = facing ? window.getComputedStyle(viewer) : null;
       const horizontalPadding = styles ? parseFloat(styles.paddingLeft) + parseFloat(styles.paddingRight) : 0;
       const verticalPadding = styles ? parseFloat(styles.paddingTop) + parseFloat(styles.paddingBottom) : 0;
@@ -1923,6 +1927,7 @@ function PdfViewer({
               onCommentText={onCommentText}
               commentDraftAnchor={page.displayPageNumber === commentDraftAnchor?.displayPage && !isIncoming ? commentDraftAnchor : undefined}
               isIncomingPage={isIncoming}
+              holdFrame={viewerMode === "presentation" && page.displayPageNumber !== activePageNumber}
               presentation={viewerMode === "presentation"}
               renderEnabled={!scrolling || continuousRenderPageNumbers?.has(page.displayPageNumber) === true}
               onRenderReady={scrolling ? undefined : commitVisiblePage}
