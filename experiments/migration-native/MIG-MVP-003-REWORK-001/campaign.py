@@ -167,8 +167,14 @@ def verify(before: PdfReader, data: bytes, op: str) -> str:
             check(annot.idnum == target[j].idnum, "annotation-id")
             left, right = annot.get_object(), target[j].get_object()
             for key in ("/Subtype", "/Contents", "/V", "/AS", "/URI"):
-                check(left.get(key) == right.get(key), "annotation")
-            for key in ("/Dest", "/P", "/Parent", "/AP", "/A"):
+                # IndirectObject equality includes the PdfReader instance.
+                # Require both the original object identity and its value.
+                check(relation(left.get(key)) == relation(right.get(key)), "annotation")
+                if key in left:
+                    check(
+                        relation(left[key]) == relation(right[key]), "annotation-value"
+                    )
+            for key in ("/Dest", "/P", "/Parent", "/AP", "/A", "/AA", "/Ff", "/Kids"):
                 check(
                     relation(left.get(key)) == relation(right.get(key)),
                     "target",
@@ -181,6 +187,25 @@ def verify(before: PdfReader, data: bytes, op: str) -> str:
             == getattr(after.root_object.get(key), "idnum", None),
             "root",
         )
+    if "/AcroForm" in before.root_object:
+
+        def fields(reader):
+            result = {}
+            todo = list(reader.root_object["/AcroForm"].get("/Fields", []))
+            while todo:
+                field = todo.pop()
+                obj = field.get_object()
+                key = relation(field)
+                check(isinstance(key, tuple) and key not in result, "field-tree")
+                result[key] = (
+                    relation(obj),
+                    relation(obj["/V"]) if "/V" in obj else None,
+                )
+                if "/Kids" in obj:
+                    todo.extend(obj["/Kids"])
+            return result
+
+        check(fields(before) == fields(after), "form-tree")
     # Render a complete page with Poppler, even for image-only sources.
     with tempfile.TemporaryDirectory(dir=ROOT / "data/output") as temp:
         dest = Path(temp) / "copy.pdf"
