@@ -97,3 +97,18 @@ Replis **U** garder la vue et sa session, **L** fermer la capacité et proposer 
 | H7 | Ancien refus sur PDF balisé, changement historique documenté dans [la recette 0.2.3](../qa/runs/2026-12-01-secure-export-002.md). Le profil de compression a ensuite évolué. | MIG-405, MIG-406. Tester ActualText, OCG et absence de révisions |
 
 Un témoin rouge sur la base est historique, rouge seulement sur le candidat est une régression. Deux résultats identiques mais contraires à l’oracle restent un échec. Conserver les deux traces, ouvrir un amendement ou un ticket de correction distinct avant de changer la référence. Un simple défaut de runner reste NT ou BLOCKED.
+
+## MIG-MVP-004 · inspection avant développement du 27 décembre 2026
+
+Référence en lecture seule `v0.2.0`, moteur historique identique dans la base e192b1f.
+La comparaison des surfaces porte sur App, pagePlan, la barre d’outils et les plans d’export.
+Le clone ne permet pas de vérifier une évolution ultérieure sur main.
+
+| Parcours historique | Documents | Natif e192b1f et cause |
+|---|---|---|
+| MIG-103/104, tourner, déplacer et retirer | Signets, liens, formulaires | Rotation et permutation par référence. OpenAction et PageLabels bloquent même une permutation sûre. Suppression limitée au catalogue simple, hors cibles et widgets. |
+| MIG-103, dupliquer, ajouter depuis un PDF ouvert | Plusieurs sources | Duplication globale interdite dès une annotation. Greffe absente du contrat mono-source. Aucune commande dédiée de page vierge ou extraction trouvée dans la référence. |
+| F36, lire à 25–100 % | Vectoriel, scan | DPR dynamique corrigé, raster direct PDF.js. Écart Firefox signalé. |
+| MIG-201–205, 301–304, 403–405 | Édition | Encre et signature tracée, commentaire, formes simples et texte Courier ASCII disponibles. Flèches, fonds, images, liens, tampons, masques, biffage et polices libres sans contrat complet. |
+| MIG-106/108, finalisation et impression | Toute copie | Publication PDF standard uniquement. Profil et garanties de conservation à qualifier. |
+| MIG-017/018, 501–506 | Scan, mixte, texte, tableaux | OCR, TXT/HTML, PNG/JPEG, DOCX visuel et éditable désactivés. Le profil MuPDF exclut Tesseract et Extract. |

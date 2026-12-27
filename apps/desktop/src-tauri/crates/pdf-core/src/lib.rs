@@ -6,6 +6,7 @@ mod editing;
 mod forms;
 mod notes;
 pub use notes::Note;
+mod navigation;
 mod preserve;
 mod relations;
 mod text;
@@ -118,8 +119,13 @@ impl Document {
             // organization. A failure there does not rule out in-place edits.
             let simple = qualifies_catalog(&catalog)? && qualifies_pages(&pages)?;
             let graph = relations::inspect(&catalog, &pages);
+            let simple = simple
+                && navigation::labels_supported(&catalog, pages.len())
+                && navigation::inspect(&catalog, &pages, &mut relations.required).is_ok();
             if simple && graph.is_ok() {
+                let pinned = relations.required;
                 relations = graph?;
+                relations.required.extend(pinned);
                 Access::Organize
             } else {
                 match preserve::inspect(&catalog, &pages) {
@@ -172,6 +178,16 @@ impl Document {
     }
     pub fn can_duplicate(&self) -> bool {
         self.access == Access::Organize && !self.relations.annotated
+    }
+    pub fn duplicable_pages(&self) -> Result<Vec<bool>> {
+        self.pages
+            .iter()
+            .map(|p| {
+                Ok(self.access == Access::Organize
+                    && !self.relations.required.contains(&p.id)
+                    && !has(&p.object, "Annots")?)
+            })
+            .collect()
     }
     pub fn compose(self, plan: &[(usize, usize)]) -> Result<Vec<u8>> {
         let mut seen = BTreeSet::new();
@@ -274,7 +290,11 @@ impl Document {
             }
             let angle = (original.rotation + delta) % 360;
             let mut page = if blank || !seen.insert(original.id) {
-                if !self.can_duplicate() {
+                if self.access != Access::Organize
+                    || (!blank
+                        && (self.relations.required.contains(&original.id)
+                            || has(&original.object, "Annots")?))
+                {
                     return Err(Error::Unsupported);
                 }
                 let mut copy = original.object.copy_dict()?;
@@ -316,6 +336,7 @@ impl Document {
             }
         }
         if !same_order {
+            navigation::remap(&self.document, self.pages.len(), plan)?;
             self.root.dict_put("Kids", kids)?;
             self.root
                 .dict_put("Count", self.document.new_int(plan.len() as i32)?)?;
@@ -437,6 +458,9 @@ fn qualifies_catalog(catalog: &PdfObject) -> Result<bool> {
                 | b"PageLayout"
                 | b"PageMode"
                 | b"OutputIntents"
+                | b"Outlines"
+                | b"OpenAction"
+                | b"PageLabels"
         ) {
             return Ok(false);
         }

@@ -22,9 +22,9 @@ pub(super) fn inspect(catalog: &PdfObject, pages: &[Page]) -> Result<bool> {
     }
     // Page labels use numeric indices. Actions can also contain numeric or
     // computed destinations. Preserve the order in these cases.
-    let mut reorder = !has(catalog, "PageLabels")?
+    let mut reorder = navigation::labels_supported(catalog, pages.len())
         && !has(catalog, "AA")?
-        && !has(catalog, "OpenAction")?
+        && navigation::opening(catalog, &page_ids, &mut BTreeSet::new()).is_ok()
         && !has(catalog, "Threads")?;
     if let Some(names) = catalog.get_dict("Names")? {
         reorder &= !has(&names, "JavaScript")?;

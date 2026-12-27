@@ -2538,7 +2538,7 @@ function OrganizePages({
                     className="organize-page__icon-button"
                     onClick={() => onDuplicatePage(page.id)}
                     aria-label={localize("Dupliquer la page {0}", page.displayPageNumber)}
-                    disabled={source && (!source.canDuplicate || plan.pages.length >= 3000)} title={source && plan.pages.length >= 3000 ? "Limite de 3 000 pages atteinte." : source && !source.canDuplicate ? "Duplication indisponible. Références ou annotations partagées." : localize("Dupliquer la page")}
+                    disabled={source && (!source.duplicablePages[page.sourcePageIndex] || plan.pages.length >= 3000)} title={source && plan.pages.length >= 3000 ? "Limite de 3 000 pages atteinte." : source && !source.duplicablePages[page.sourcePageIndex] ? "Duplication indisponible. Références ou annotations partagées." : localize("Dupliquer la page")}
                   >
                     <OrganizeIcon name="duplicate" />
                   </button>
@@ -4634,7 +4634,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
         if (!marksDocumentDirty || !source || source.editError || !nextPlan.pages.length ||
           nextPlan.pages.length > 3000 ||
           (!source.canReorder && nextPlan.pages.some((p, index) => p.sourcePageIndex !== index)) ||
-          (!source.canDuplicate && nextPlan.pages.some(p => p.id.includes("-copy"))) ||
+          nextPlan.pages.some(p => p.id.includes("-copy") && !source.duplicablePages[p.sourcePageIndex]) ||
           currentPlan.pages.some(p => !source.canDelete[p.sourcePageIndex] && !nextPlan.pages.some(n => n.id === p.id)) ||
           nextPlan.pages.some(p => p.sourceDocumentId !== source.id) ||
           JSON.stringify(currentPlan.pages) === JSON.stringify(nextPlan.pages)) return;

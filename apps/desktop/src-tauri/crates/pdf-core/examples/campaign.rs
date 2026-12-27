@@ -20,6 +20,24 @@ fn run() -> Result<(), Error> {
     let mut edits = vec![vec![]; n];
     let mut args = std::env::args().skip(1);
     match args.next().as_deref() {
+        Some("remove") if n > 1 => {
+            let i = doc
+                .can_delete()
+                .iter()
+                .rposition(|v| *v)
+                .ok_or(Error::Unsupported)?;
+            plan.remove(i);
+            edits.pop();
+        }
+        Some("repeat") => {
+            let i = doc
+                .duplicable_pages()?
+                .iter()
+                .position(|v| *v)
+                .ok_or(Error::Unsupported)?;
+            plan.push((i, 90, false));
+            edits.push(vec![]);
+        }
         Some("rotate") => plan[0].1 = 90,
         Some("move") if n > 1 => plan.swap(0, 1),
         Some("annotate") => {

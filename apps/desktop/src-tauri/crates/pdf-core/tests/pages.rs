@@ -533,3 +533,92 @@ fn cardinal_free_text_on_intrinsically_rotated_crops() {
     assert_eq!(copy(overflow), Err(Error::Overflow));
     assert!(copy(original.clone()).is_ok());
 }
+
+#[test]
+fn remap_labels_but_keep_open_action_and_bookmark_targets() {
+    use mupdf::pdf::PdfDocument;
+    let mut pdf = PdfDocument::from_bytes(&fixture("geometry.pdf")).unwrap();
+    let mut catalog = pdf.catalog().unwrap();
+    let pages = catalog
+        .get_dict("Pages")
+        .unwrap()
+        .unwrap()
+        .get_dict("Kids")
+        .unwrap()
+        .unwrap();
+    let target = pages.get_array(0).unwrap().unwrap().as_indirect().unwrap();
+    let bookmark = pages.get_array(1).unwrap().unwrap().as_indirect().unwrap();
+    catalog
+        .dict_put(
+            "OpenAction",
+            pdf.new_object_from_str(&format!("<< /S /GoTo /D [{target} 0 R /Fit] >>"))
+                .unwrap(),
+        )
+        .unwrap();
+    let item = pdf
+        .new_object_from_str(&format!("<< /Title (Index) /Dest [{bookmark} 0 R /Fit] >>"))
+        .unwrap();
+    let mut outlines = pdf.new_dict().unwrap();
+    outlines
+        .dict_put("First", pdf.add_object(&item).unwrap())
+        .unwrap();
+    catalog.dict_put("Outlines", outlines).unwrap();
+    catalog
+        .dict_put(
+            "PageLabels",
+            pdf.new_object_from_str("<< /Nums [0 << /S /r /St 5 >> 2 << /P (Appendix) >>] >>")
+                .unwrap(),
+        )
+        .unwrap();
+    let mut bytes = vec![];
+    pdf.write_to_with_options(&mut bytes, Default::default())
+        .unwrap();
+    let doc = Document::open(&bytes).unwrap();
+    assert_eq!(doc.can_delete(), [false, false, true, true]);
+    let out = doc.compose(&[(1, 90), (0, 0)]).unwrap();
+    let copy = PdfDocument::from_bytes(&out).unwrap();
+    let nums = copy
+        .catalog()
+        .unwrap()
+        .get_dict("PageLabels")
+        .unwrap()
+        .unwrap()
+        .get_dict("Nums")
+        .unwrap()
+        .unwrap();
+    for (index, n) in [(1, 6), (3, 5)] {
+        assert_eq!(
+            nums.get_array(index)
+                .unwrap()
+                .unwrap()
+                .get_dict("St")
+                .unwrap()
+                .unwrap()
+                .as_int()
+                .unwrap(),
+            n
+        );
+    }
+    assert_eq!(Document::open(&out).unwrap().can_delete(), [false, false]);
+    save_evidence("navigation.pdf", &out);
+}
+
+#[test]
+fn duplicate_unreferenced_sheet_next_to_widgets_and_links() {
+    let source = fixture("workspace.pdf");
+    let doc = Document::open(&source).unwrap();
+    assert_eq!(doc.duplicable_pages().unwrap(), [false, false, true]);
+    let bytes = doc
+        .organize(&[
+            (2, 90, false),
+            (1, 180, false),
+            (2, 0, false),
+            (0, 0, false),
+        ])
+        .unwrap();
+    assert_eq!(
+        Document::open(&bytes).unwrap().can_delete(),
+        [true, false, true, false]
+    );
+    save_evidence("repeated.pdf", &bytes);
+}

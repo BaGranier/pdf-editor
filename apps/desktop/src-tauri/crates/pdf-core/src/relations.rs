@@ -76,7 +76,7 @@ fn passive(obj: &PdfObject) -> Result<()> {
     Ok(())
 }
 
-fn destination(link: &PdfObject) -> Result<Option<i32>> {
+pub(super) fn destination(link: &PdfObject) -> Result<Option<i32>> {
     let dest = if let Some(action) = link.get_dict("A")? {
         for entry in action.dict_iter()? {
             if !matches!(

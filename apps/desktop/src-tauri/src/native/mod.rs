@@ -103,6 +103,7 @@ struct SourceInfo {
     can_delete: Vec<bool>,
     controls: Vec<Value>,
     can_duplicate: bool,
+    duplicable_pages: Vec<bool>,
     can_reorder: bool,
     edit_error: Option<&'static str>,
 }
@@ -267,6 +268,7 @@ async fn native_open(window: WebviewWindow, state: State<'_, Store>) -> Result<R
             rotations,
             can_delete: document.can_delete(),
             can_duplicate: document.can_duplicate(),
+            duplicable_pages: document.duplicable_pages().map_err(code)?,
             can_reorder: document.can_reorder(),
             edit_error: match document.access() {
                 Access::Organize | Access::Preserve { .. } => None,
@@ -698,6 +700,7 @@ mod tests {
                 can_delete: vec![true; 4],
                 controls: vec![],
                 can_duplicate: true,
+                duplicable_pages: vec![true],
                 can_reorder: true,
                 edit_error: None,
             },

@@ -110,11 +110,12 @@ export async function open() {
   try {
     task = loadPdfDocument(new Uint8Array(await file.arrayBuffer()));
     const pdf = await task.promise;
-    const { rotations, canReorder, editError, canDelete, canDuplicate, controls, formLocked } = await invoke<{
+    const { rotations, canReorder, editError, canDelete, canDuplicate, duplicablePages, controls, formLocked } = await invoke<{
       rotations: number[];
       canReorder: boolean;
       canDelete: boolean[];
       canDuplicate: boolean;
+      duplicablePages?: boolean[];
       formLocked: boolean | null;
       controls: (Controls | null)[];
       editError: "Unsupported" | "PermissionDenied" | null;
@@ -133,6 +134,7 @@ export async function open() {
       rotations,
       canDelete,
       canDuplicate,
+      duplicablePages: duplicablePages ?? rotations.map(() => canDuplicate),
       formLocked,
       controls,
       editError,
