@@ -1,3 +1,4 @@
+import { dependsOn } from "./native/importHistory";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { native, toolReason, unavailable, unsupported } from "./native/profile";
 import { open as openNative, release, message as nativeMessage } from "./native/client";
@@ -2168,7 +2169,10 @@ function OrganizePages({
   const first = Math.min(anchor, end), last = Math.max(anchor, end);
   const range = first >= 0 && first !== last ? plan.pages.slice(first, last + 1) : [];
   const inRange = (index: number) => range.length > 0 && index >= first && index <= last;
-  const rangeLocked = range.length === plan.pages.length || range.some(p => p.sourceDocumentId === document.id && !source?.canDelete[p.sourcePageIndex]) || !plan.pages.some(p => p.sourceDocumentId === document.id && !range.includes(p));
+  const ownerPages = plan.pages.filter(p => p.sourceDocumentId === document.id).length;
+  const ownerRange = range.filter(p => p.sourceDocumentId === document.id);
+  const rangeLocked = ownerRange.length === ownerPages ||
+    ownerRange.some(p => !source?.canDelete[p.sourcePageIndex]);
   const move = (from: number, to: number) => {
     if (!inRange(from)) return onMovePageByIndex(from, to);
     if (inRange(to) && Math.abs(to - from) > 1) return;
@@ -2457,7 +2461,7 @@ function OrganizePages({
             const deleteReason = plan.pages.length === 1
               ? "Gardez au moins une page."
               : "Suppression indisponible pour préserver les destinations, champs et relations.";
-            const deleteLocked = source && (grouped ? rangeLocked : page.sourceDocumentId === document.id && (!source.canDelete[page.sourcePageIndex] || plan.pages.filter(p => p.sourceDocumentId === document.id).length === 1));
+            const deleteLocked = source && (grouped ? rangeLocked : page.sourceDocumentId === document.id && (!source.canDelete[page.sourcePageIndex] || ownerPages === 1));
             const pageLabel = `Page ${page.displayPageNumber}`;
             const sourceDocument = documents.find((openDocument) => openDocument.id === page.sourceDocumentId);
 
@@ -5121,6 +5125,10 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
         return;
       }
 
+      if (native && activeDocument && dependsOn(latestPdfEdits.current, sourceDocumentId, activeDocument.id)) {
+        setExportFeedback({ kind: "error", message: "Import circulaire. L’historique du PDF source dépend déjà de cet onglet." });
+        return;
+      }
       if (native && sourcePageIndexes.some(i => !sourceDocument.nativeSource?.importablePages?.[i])) {
         setExportFeedback({kind: "error", message: "Import refusé. Champs, annotations ou catalogue incompatible."});
         return;
@@ -5142,7 +5150,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
         return { ...plan, pages: renumberOrganizedPages([...plan.pages, ...addedPages]) };
       });
     },
-    [documents, updateActiveOrganizationPlan],
+    [activeDocument, documents, updateActiveOrganizationPlan],
   );
 
   const generatePdfForDocument = useCallback(async (
