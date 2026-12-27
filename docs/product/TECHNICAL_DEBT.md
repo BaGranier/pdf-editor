@@ -1,5 +1,13 @@
 # Dette technique
 
+## Correctif du 27 décembre 2026
+
+- Étendre la suppression et la greffe aux familles dont les relations globales, champs et balises peuvent être préservés. Les arbres nommés imbriqués et cibles non qualifiées restent limités. Le retrait de pages ne purge pas les objets résiduels.
+- Restent ouverts les tampons, les images et signatures image, les liens éditables, les polices libres, le pavage, la finalisation et le biffage irréversible.
+- OCR natif sans Python à intégrer après décision sur Tesseract/Leptonica, modèles hors ligne, licences, binaire MSVC et interruption des traitements. MIG-001 reste BLOCKED.
+- DOCX éditable restitue les lignes en ordre d’extraction. Colonnes, tableaux, images et styles éditables nécessitent des heuristiques qualifiées. Comparaison de rendu Word/LibreOffice et recette Windows et WSLg à faire.
+- [Limites, mesures et recette](../migration-native/tickets/MIG-MVP-004_FONCTIONNALITES_AVANCEES_ET_PDF_COMPLEXES.md#exécution-du-27-décembre-2026).
+
 ## Correctif du 26 décembre 2026
 
 - Le texte ajouté natif est qualifié aux quarts de tour. Un angle libre exige un modèle de zone locale pour les emprises obliques et des oracles interopérables de sélection, de dépassement et d'apparence FreeText.

@@ -1,5 +1,35 @@
 # Faisabilité Rust et C au 15 décembre 2026
 
+## Évolutions du 27 décembre 2026
+
+Le contrat ci-dessous s’ajoute à celui du 24 décembre. Le couple IPC/moteur reste `1.1` et `mupdf-1.27.2-rs-0.8.0`.
+
+- `native_info` ajoute `duplicablePages`, `importablePages` et `acceptsImports`.
+  La duplication tient compte des cibles, widgets et annotations de la page. Les libellés de pages à arbre plat suivent leurs pages.
+- `ownerId` désigne la source propriétaire d’un plan avec import. Les occurrences
+  `pN-importR` désignent une page donneuse. Le shell vérifie les sources, les indices,
+  les permissions et la cohérence du plan. Au moins une page propriétaire reste dans
+  la composition. Le Core greffe les pages originales qualifiées, avec leurs ressources
+  et boîtes héritées. Les éditions non exportées du donneur restent dans son onglet.
+  Les sources restent ouvertes tant qu’un historique peut les réutiliser.
+- `mark` accepte `fill` RGB pour les rectangles et ellipses, et `arrow` avec quatre points
+  normalisés. Le masque visuel utilise un rectangle rempli. Les inscriptions
+  Courier ajoutées et le filigrane texte acceptent le sous-ensemble Latin-1 imprimable
+  encodable en WinAnsi, avec Unicode dans `/Contents`.
+- `native_convert` reçoit le nombre d’octets du JSON (u32 little-endian), le JSON UTF-8
+  `{id, format, name, indices, sizes, dpi}`, puis les données de chaque page.
+  Formats `txt`, `html`, `docx`, `visual`, `png` et `jpeg`. Les indices sont uniques,
+  dans l’ordre demandé et basés sur zéro. Le maximum de la trame est de 96 Mio.
+  Les parties contiennent des chaînes UTF-8 ou des bitmaps du PDF source rendus
+  localement. Le Core contrôle les plages, l’accès, les formats, les dimensions
+  (8 192 px par axe, 16 777 216 pixels) et assemble les sorties. Le mode Word
+  visuel réserve 1 pt en hauteur par page et utilise des PNG à 150 ppp.
+- La commande ouvre un dialogue de destination, valide le nom et publie vers un
+  fichier neuf. Elle relit les octets après publication et retourne le nombre de
+  pages converties. Le client peut annuler la collecte ou le rendu avant l’IPC.
+  Le dialogue de destination est annulable. Une fois la publication engagée, la
+  commande termine le contrôle d’intégrité.
+
 ## Contrat du profil natif au 24 décembre 2026
 
 Le reste du document conserve l’étude de faisabilité initiale. La réalisation locale est dans

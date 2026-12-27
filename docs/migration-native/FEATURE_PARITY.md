@@ -1,5 +1,25 @@
 # Parité observable et écarts historiques
 
+## Profil natif du 27 décembre 2026
+
+[Campagnes, limites et recette](tickets/MIG-MVP-004_FONCTIONNALITES_AVANCEES_ET_PDF_COMPLEXES.md#exécution-du-27-décembre-2026).
+Les tableaux datés ci-dessous décrivent les étapes antérieures. L’état courant est PARTIAL.
+
+| Fonction et ticket | PDF ou usage | Base e192b1f | Profil livré et limites |
+|---|---|---|---|
+| MIG-103 · Tourner, déplacer, sélectionner une plage | PDF passif, liens, signets, formulaire, balisage | Rotation et permutation selon le graphe. D06 et D08 bloqués au déplacement. | D06 et D08 déplacés avec leurs relations. Graphe inconnu, actions en chaîne, scripts ou actions de widget peuvent encore bloquer le déplacement. |
+| MIG-103/104 · Retirer, dupliquer, extraire par composition | Pages et catalogue passifs | Duplication globale bloquée par la présence d’annotations. | Disponibilité par page. Cibles de navigation et widgets protégés. Copie d’un sous-ensemble par retrait des autres pages qualifiées puis export. PDF balisés et catalogues complexes limités à la préservation des pages. |
+| MIG-103/104 · Ajouter et fusionner | Feuilles autonomes, onglets PDF | Plan mono-source. | Greffe des feuilles d’origine dans l’ordre choisi. Les éléments du destinataire restent associés à ses pages. Pages donneuses annotées ou champs, signets et catalogues donneurs incompatibles refusés avant mutation. |
+| F36 · Rendu | Faible zoom, DPR entier ou fractionnaire | Rendu PDF.js recalculé après changement de DPR. Interpolation du navigateur. | Échantillonnage direct jusqu’à 100 % lorsque la densité du canvas le permet. Gain mesuré en DPR fractionnaire. Comparaison Windows/Firefox et pincement physique à qualifier. |
+| MIG-202/301 · Flèches, formes, dessin, masque | Annotations visuelles | Tracés, formes sans fond, notes, markup. | Flèche, fonds de formes et masque réversible exportés. Le texte sous un masque reste extractible. Biffage irréversible indisponible (MIG-401/402/405/406). |
+| MIG-203/403/404 · Texte ajouté, remplacement | Texte numérique, blocs et flux compatibles | Courier ASCII et remplacement borné aux spans qualifiés. | Courier ASCII et Latin-1 imprimable, orientations cardinales. Polices importées, Unicode général, rotation libre et remplacement hors spans qualifiés restent ouverts. |
+| MIG-201/204/205/104/105 · Image, signature, tampon, lien, filigrane | Objets visuels et liens | Signature tracée et filigrane texte simple. | Signature tracée toujours disponible. Filigrane texte simple accentué, réglages d’angle et d’opacité existants. Image, recadrage, signature image, tampons, création de liens et pavage désactivés. |
+| MIG-106/108/302–304 · Verrouillages, traitement final, impression | Copie PDF | Sauvegarde standard et ReadOnly AcroForm qualifié. | Même contrat. Compression, aplatissement, chiffrement et impression restent indisponibles pour ce profil. |
+| MIG-017/501 · OCR, deskew, orientation | Scan, mixte | Désactivé. | Désactivé. Sonde Tesseract locale en QA, intégration et distribution à décider. |
+| MIG-502/503/504 · Formats texte et image | PDF numérique ou image | Désactivés. | TXT UTF-8 et HTML autonome depuis texte présent, PNG/JPEG depuis rendu à 96/150/300 ppp. ZIP d’images en multipage. |
+| MIG-018/505/506 · DOCX | PDF numérique et scan | Désactivé. | Éditable avec lignes de texte et sauts de page sur PDF textuel. Images de page à 150 ppp en mode visuel. Reconstruction éditable de tableaux, styles, images et colonnes en attente. |
+
+
 ## Correctif du 24 décembre 2026
 
 [Preuves et limites](tickets/MIG-MVP-003-REWORK-002_STABILISATION_GEOMETRIE_TEXTE_FORMULAIRES.md#exécution-du-24-décembre-2026) · PARTIAL, Windows et T1–T6 à rejouer.

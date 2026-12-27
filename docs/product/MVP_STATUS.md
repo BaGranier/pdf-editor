@@ -346,3 +346,12 @@ MVP-004 reste une référence historique.
 - Paramètres historiques de recompression conservés pour les PDF standard et texte toujours sélectionnable.
 - Copies biffées rendues à 200, 180 ou 100 DPI avec remplacement des pixels et vérification après réouverture.
 - Livraison Linux 0.2.4. Recette Windows native et essai sur le fichier original `jbl.pdf` à poursuivre.
+
+
+### 2026-12-27 — MIG-MVP-004
+
+- Le déplacement progresse sur les PDF à destinations et libellés complexes. La fusion accepte les pages donneuses autonomes.
+- Le gain de netteté à faible zoom sur DPR fractionnaire reste à comparer par le mainteneur sous Windows.
+- Les conversions locales couvrent TXT, HTML, PNG, JPEG et deux modes DOCX. La mise en page éditable reste limitée.
+- Tauri Linux et les oracles passent. OCR produit, Windows, WSLg et plusieurs outils avancés restent ouverts.
+- [Rapport et commande unique de recette](../migration-native/tickets/MIG-MVP-004_FONCTIONNALITES_AVANCEES_ET_PDF_COMPLEXES.md#exécution-du-27-décembre-2026).

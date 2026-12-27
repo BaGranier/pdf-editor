@@ -42,7 +42,7 @@ la copie avant le dialogue de destination. Si une opération est refusée, corri
 annuler le geste. Après réouverture, les notes texte simples restent modifiables.
 
 Pour ajouter du texte, tracer un cadre avec **Texte → Ajouter du texte**.
-Saisir une ligne ASCII imprimable en Courier, 256 caractères maximum. Si le texte
+Saisir une ligne de caractères ASCII ou Latin-1 imprimables en Courier, 256 caractères maximum. Si le texte
 dépasse, élargir le cadre ou réduire la taille. Après export, le texte est visible
 dans une annotation FreeText distincte des commentaires.
 
@@ -58,7 +58,15 @@ depuis la racine. Le lanceur prend le fichier exécutable le plus récent par da
 de modification sous `build/native-mvp-*` et ignore les répertoires QA. Conserver les
 builds locaux de confiance uniquement.
 
-### Vérifier le profil natif
+### Smoke Windows et WSL
+
+Depuis la racine, lancer `npm.cmd --prefix apps/desktop run native:smoke` dans
+Developer PowerShell x64, ou `npm --prefix apps/desktop run native:smoke` sous WSLg.
+Le journal `data/output/MIG-MVP-004/smoke-*/result.log` donne le résultat et le
+dossier des copies. Les outils d’oracle sont facultatifs pour cette commande.
+[Recette manuelle M1–M6](../migration-native/tickets/MIG-MVP-004_FONCTIONNALITES_AVANCEES_ET_PDF_COMPLEXES.md#recette-mainteneur).
+
+### Campagne de qualification approfondie
 
 Avec QPDF, pypdf 6.14.2, Poppler et Pillow pour les contrôles indépendants, exécuter
 depuis la racine dans un shell Bash. Utiliser un dossier neuf à chaque passage.

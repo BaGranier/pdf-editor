@@ -281,3 +281,304 @@ git show --stat --oneline HEAD
 - Commandes exactes de smoke test et lancement Windows/WSL, PDF de test et checklist M1–M6.
 - Reste à faire hiérarchisé (sans créer automatiquement de nouveaux tickets), recommandation de passage à MVP-005 ou de correctif ciblé.
 - Commits locaux, HEAD, état du worktree ; push : non effectué.
+
+## Exécution du 27 décembre 2026
+
+**Statut proposé — PARTIAL.** Le prototype progresse sur les deux priorités P0. La parité historique et la recette mainteneur restent ouvertes.
+
+### Références et visa
+
+- Base Git `e192b1ff78b17aa23d0466c2a6a92deb66524add`, branche `agent/20261227T180850748016Z` issue de `migration/python-to-native`.
+- `main`, le tag `v0.2.0` et `8443a8d` sont absents du clone. Le commit historique `6f7ad881c9c6084d225e5a1d19b5435e306035b5`, déjà identifié comme `v0.2.0` dans les reworks, est un ancêtre vérifié. `git diff` confirme que `services/pdf-engine` est identique à la base. App, commandes, plans et moteur historiques servent de référence fonctionnelle et d’interface. Les mesures d’affichage comparent la base REWORK-003 intégrée et le correctif, avec les lecteurs indépendants. Une révision ultérieure de `main` et son rendu ne sont pas vérifiables ici.
+- Rework intégré dans `30b9763`, `3ed9ab8`, `5edbe97` et `a476d0c`. Visa REWORK-003 Windows favorable pour U1, U2, U5, U3 hors pincement et U4 hors comparaison Firefox contrôlée. WSL avait affiché `PASS step=15` pour le parcours Tauri précédent. Recette manuelle WSL et oracles mainteneur non exécutés. MIG-001 reste BLOCKED.
+- [Matrice avant/après, familles et tickets historiques](../FEATURE_PARITY.md#profil-natif-du-27-décembre-2026) et [contrats](../NATIVE_API.md#évolutions-du-27-décembre-2026).
+
+| Lot | État | Modifications et preuves | Limites |
+|---|---|---|---|
+| A | PARTIAL | 16 PDF publics, 12 réellement tournés et annotés et 7 déplacés. Libellés plats et cibles explicites ou nommées conservés. Retrait et duplication sur D11 et témoins avec annotations/champs. Greffe multipage, Annuler/Rétablir et export dans Tauri. | Retrait sur PDF balisés et greffe des pages annotées non qualifiés. Permutation des cinq AcroForms avec actions refusée. Aucun import de deux formulaires indépendants. |
+| B | PARTIAL | Mesures à 25–200 %, DPR 1/1,25/1,5/2, Firefox ESR intégré et Poppler. Gain à 50–100 % sur plusieurs DPR fractionnaires. 250 pages et cinq onglets. Diapositive conservée pendant le changement de page. | Parité visuelle Windows/Firefox, mise à l’échelle réelle et pincement NOT_RUN. WebKitGTK réel utilisé pour le parcours intégré. Comparatif de pixels réalisé dans Chromium et Firefox. |
+| C | PARTIAL | Flèche, fonds de formes, masque réversible, ajout de texte et filigrane simple accentués. QPDF, pypdf, Poppler et tests de géométrie. | Biffage, images, signature image, tampons, création de liens, fontes libres, filigranes pavés/image, finalisation et impression restent indisponibles. |
+| D | BLOCKED pour le produit | Sonde locale Tesseract avec six pages reconnues et lecture indépendante. | Le profil natif verrouillé exclut les bibliothèques OCR. Décision de distribution et liaison native à prendre. |
+| E | PARTIAL | TXT, HTML, PNG, JPEG, DOCX texte et DOCX visuel écrits via Tauri. Lectures indépendantes de chaque format. | L’ordre de lecture est celui des fragments PDF.js. Mode éditable sans reconstruction des tableaux, colonnes, styles ou images et sans OCR automatique. Word/LibreOffice visuellement NOT_RUN. |
+| F | PARTIAL | Suites Rust, Vitest, historique et Playwright, smoke Tauri Linux et oracles exécutés. Une commande de smoke par plateforme. | Windows et WSLg de ce ticket NOT_RUN. Les dialogues de destination réels sont à valider au poste. |
+
+### A · Organisation des PDF
+
+Le manifeste [corpus.jsonl](../../../experiments/migration-native/MIG-MVP-004/corpus.jsonl)
+donne les URL, SHA-256, tailles, capacités et résultats par PDF. D01–D11 ont les
+empreintes de REWORK-001. C01–C05 sont cinq formulaires publics vierges de
+l’Administrative Office of the U.S. Courts. Les copies publiques restent dans
+`.cache/m4/corpus` et `.cache/m4/courts`. Les URL peuvent servir de nouvelles versions.
+Aucun fichier du corpus public n’est versionné ou redistribué.
+
+| Famille | Natif avant → après sur le corpus | Historique éprouvé |
+|---|---|---|
+| D01–D04, sources protégées | 4 refus de chaque opération, lecture seule. | Édition non tentée. |
+| D05–D10, PDF balisés et liens | 6 rotations, 6 annotations et 4 → 6 déplacements sur six. 6 refus de retrait et de duplication. | 5 exports sur 6 pour rotation et déplacement. Pour annotation, 3 exports, 2 délais dépassés (110 s) et 1 PdfReadError. |
+| D11 NASA, 526 pages, sommaire vide | Rotation, déplacement, annotation, retrait et répétition réussis. Retrait et répétition nouvellement permis. | PdfReadError pour rotation, réorganisation et annotation. |
+| C01–C05 AcroForms publics | 5 rotations et 5 annotations vérifiées. 5 refus de déplacement, retrait et répétition avec actions `/AA` et de widget. | Exporte les trois opérations essayées sur les cinq. L’essai historique contrôle le nombre de pages. |
+
+Au total, 12 mutations réussies et 4 refus en rotation et annotation, 7 succès
+et 9 refus en déplacement, 1 succès et 15 refus en retrait et duplication sur
+les 16 documents. Le décompte porte sur des opérations réouvertes et vérifiées,
+pas sur la seule ouverture. D06 NIST (492 pages, 7 692 liens, `OpenAction`) et D08
+IRS (142 pages, 2 958 annotations et liens, `PageLabels`) progressent. L’oracle
+vérifie l’ordre des objets pages, flux, boîtes, rotations, annotations, cibles
+nommées, champs, drapeaux et libellés, puis QPDF et Poppler relisent une page.
+Aucune perte détectée dans ces contrôles. Les 16 empreintes source sont stables.
+L’égalité des objets indirects de l’oracle compare désormais la référence et la
+valeur. Les instances de lecteurs pypdf sont distinctes d’un fichier à l’autre.
+
+Les cibles explicites de signets et d’ouverture restent épinglées. La table de
+destinations nommées qualifiée est une feuille triée. La suppression d’une cible
+ou d’une page portant un widget est refusée avant export. Les témoins `named.pdf`,
+`navigation.pdf`, `repeated.pdf` et `merged.pdf` vérifient les destinations, les
+préfixes et compteurs de labels, le popup et ses deux liens, les champs et les
+boîtes héritées. L’import crée de nouvelles références au moyen d’une table de
+greffe par donneur et conserve le catalogue propriétaire. Les identifiants
+des pages importées restent stables. Un donneur dont l’historique dépend déjà
+du destinataire ne peut pas être utilisé pour créer une dépendance circulaire.
+Les champs indépendants de même nom sont refusés à la greffe. Les protections
+signature, permissions, chiffrement et XFA restent en place. Les PDF balisés
+peuvent rester en préservation à taille constante selon leur graphe.
+
+Le parcours Tauri reprend deux pages du second original dans l’ordre inverse,
+annule puis rétablit l’insertion, déplace une page, tourne et exporte. La copie
+rouverte présente quatre pages dans l’ordre texte français, B, texte anglais,
+A, aux angles `0,90,0,0`. En UI, la copie d’un sous-ensemble se prépare par retrait
+des pages éligibles et enregistrement dans une nouvelle copie. La référence
+historique inspectée ne présentait ni outil d’extraction dédié ni bouton page
+vierge. Le Core conserve sa primitive de page vierge. Le retrait n’est pas une
+suppression confidentielle des objets.
+
+### B · Rendu à taille effective égale
+
+Scénarios et mesures [display.csv](../../../experiments/migration-native/MIG-MVP-004/display.csv).
+Chromium 151.0.7922.34, PDF.js 6.2.108 et Firefox ESR 140.12.0. Firefox a chargé
+le même témoin vectoriel dans son lecteur intégré, piloté via Marionette après
+l’échec de Playwright Firefox dans le conteneur. Mesures du bitmap original PDF
+dans Firefox à DPR 1, et du canvas tel que composé à l’écran dans Chromium.
+À 25, 50, 75, 100, 150 et 200 %, les fenêtres donnent respectivement 150×200,
+300×400, 450×600, 600×800, 900×1 200 et 1 200×1 600 pixels au DPR 1.
+Le niveau interne de Firefox est ajusté pour retrouver ces dimensions.
+
+Le choix conserve le raster de PDF.js calculé directement à densité du dispositif
+et supprime un lissage supplémentaire de composition à zoom ≤ 100 % lorsque la
+densité du bitmap est celle du dispositif. Images candidates comparées à taille
+physique égale avec interpolation automatique, composition directe et essais de
+suréchantillonnage. Les canvas plafonnés et le haut zoom conservent leur chemin
+d’affichage. Là où le raster coïncide avec la grille, l’effet peut être nul.
+
+| Zone | Taille CSS et bitmap | Bords par encre, auto → retenu | Poppler / Firefox |
+|---|---|---|---|
+| Vectoriel 50 %, DPR 1 | 300×400 / 300×400 | 1,722 → 1,722 | 1,770 / 1,792 |
+| Vectoriel 50 %, DPR 1,25 | 300×400 / 375×500 | 1,024 → 1,838 | 1,871 / — |
+| Vectoriel 75 %, DPR 1,5 | 450×600 / 675×900 | 1,405 → 1,840 | 1,905 / — |
+| Vectoriel 150 % puis 200 %, DPR 1 | 900×1 200 puis 1 200×1 600, CSS = bitmap | 1,695 et 1,457, chemin identique | 1,712 et 1,465 / 1,609 et 1,347 |
+| D07 p15, 75 %, DPR 1,25 | Capture de la zone visible à sa taille native | 0,454 → 0,598 | — |
+
+Ces rapports mesurent les contours et dépendent du placement subpixel. Le trait
+à 50 % et DPR 1 reste à 103 de contraste dans l’éditeur contre 204 pour Poppler.
+Le canvas Firefox donne 103 sur le même trait. Une campagne répétée donne des
+rapports légèrement différents avec la même correction. La lisibilité réelle
+et le fort zoom restent à comparer au poste. Le collecteur contrôle canvas,
+couches et recalcul du DPR. Modes Continu, Page unique et Présentation essayés
+sur témoins. 41 comparaisons Poppler sans remise à l’échelle après capture et
+40 captures D07. Captures et métadonnées conservées localement sous
+`.cache/m4/base`, `.cache/m4/final3`, `.cache/m4/real` et `.cache/m4/ff-*.png`.
+
+Sur la dernière campagne, médiane de 107 ms pour le vectoriel, d’après la fin
+du geste jusqu’à stabilisation. Sur 250 pages à 200 %, DPR 2 et cinq onglets,
+179 ms, 30,90 Mio de canvas visibles et 775 Mio RSS Chromium. Le pic des canvas
+sur la série atteint 40,01 Mio. Les temps de base et finaux proviennent de
+passages distincts dans le conteneur. Le RSS comprend les processus Chromium
+et ne représente pas uniquement le canvas. Ctrl+molette ancré vérifié avec IPC
+simulée. Geste physique et WebView2/WSLg NOT_RUN.
+
+### C à E · Export, OCR et formats
+
+Les flèches utilisent `/Line`, `/LE` et une apparence, les fonds `/IC` et une
+apparence remplie. Le masque ajoute une annotation visuelle et laisse le
+texte source extractible. Le FreeText et le filigrane simple utilisent Courier
+avec le sous-ensemble Latin-1 imprimable encodable en WinAnsi, et stockent
+l’inscription Unicode dans `/Contents`. Les quatre orientations cardinales
+restent couvertes. Le remplacement de texte, la signature dessinée et le
+verrouillage d’AcroForm gardent leur portée initiale. La matrice répertorie les
+fonctions toujours désactivées et les contrats qui manquent.
+
+Les ressources binaires d’édition restent à raccorder au plan natif avec
+contrôle de format, limites et cycle de vie (MIG-201). Le contrat d’apparence
+sur lequel s’appuient les tampons ne couvre pas encore leurs réglages
+indépendants de texte, date, contour et fond (MIG-204). Pour les liens ajoutés
+et retouchés, il reste à valider la destination après déplacement et à
+restreindre les actions externes (MIG-104). Pour la finalisation et
+l’impression, il reste à qualifier le PDF final transmis au lecteur cible
+avec les options destructrices explicites (MIG-106/108/304). Les masques ne
+constituent pas une preuve de biffage et ne modifient pas les flux d’origine.
+
+
+OCR éprouvé uniquement dans la campagne QA. Tesseract 5.3.0 et Leptonica
+1.82.0 proviennent des paquets Debian 12. Les données `tessdata_fast` Debian
+`eng` (4 113 088 octets) et `fra` (1 130 365 octets) portent la licence Apache
+2.0, comme Tesseract. Leptonica utilise une licence de type BSD. Les modèles
+sont fournis localement. Poppler produit le raster à 180 ppp, Tesseract produit
+une couche texte seule et QPDF la superpose. Vérifications sur scan français,
+90°, mixte, document de trois pages, langue inexistante et délai forcé. La
+campagne compare les pixels avant/après, vérifie les mots, la position du
+premier mot accentué, l’absence de relecture de la page numérique et les SHA
+source. Le délai QA borne un processus de test, la charge de production et le
+redressement robuste restent hors qualification. `with_ocr` du wrapper est
+conditionné par la feature Tesseract, absente du profil. La compilation GNU
+fixe `USE_TESSERACT=no` et MSVC exclut Tesseract/Leptonica. Prochaine décision
+pour D après audit du packaging et des licences, choisir une liaison native
+maintenable avec modèles hors ligne versionnés et annulation. Aucun OCR ni
+processus Python dans l’application native.
+
+La conversion lit le PDF source en mémoire et utilise le rendu ou les glyphes
+de PDF.js avec les assets locaux. Le Core valide les données et le shell publie
+un nouveau fichier relu. Annulation disponible pendant la lecture et le rendu,
+ainsi qu’au dialogue. Les oracles ont rouvert les six sorties réelles avec
+Python-docx, lxml, Pillow et zipfile. DOCX éditable de deux pages, accents et
+saut de page contrôlés. DOCX visuel de deux sections avec une image 150 ppp par
+page, non éditable. HTML échappé sans références externes, TXT UTF-8, PNG
+multipage dans un ZIP et JPEG de la seule page 2 confirmés par leur contenu.
+Les scans sont convertibles en image ou DOCX visuel. Une page sans texte
+interrompt les formats textuels avec une erreur OCR explicite. L’aperçu et les
+modifications non enregistrées de l’onglet restent en dehors de ce contrat.
+Aucune nouvelle dépendance majeure. `crc32fast` 1.5.0, déjà verrouillée, devient
+une dépendance directe pour vérifier les éléments des archives ZIP.
+
+### Campagnes exécutées dans le conteneur
+
+Debian 12 x86-64, Node 22.22.0, Rust 1.101.0, MuPDF 1.27.2 / mupdf-rs 0.8.0,
+WebKitGTK 2.50.6 sur Xvfb et rendu logiciel. Python 3.12.16 côté QA, QPDF 11.3.0,
+Poppler 22.12.0, pypdf 6.14.2, Pillow 13.0.0, python-docx 1.2.0 et lxml 6.1.1.
+Premier `uv sync` hérité de l’environnement conteneur vers `/opt/venv`. Les
+opérations suivantes ciblent explicitement `.cache/m4/venv`. Les preuves et
+copies restent dans les répertoires ignorés.
+
+| Commande ou campagne | Code et résultat | Preuve locale |
+|---|---|---|
+| `cargo test --workspace --locked --features native-mvp` | 0, 47 réussis | `.cache/m4/rustfinal.log`, `.cache/m4/core.4HIamQ/` |
+| `cargo fmt --all -- --check`, `cargo clippy --workspace --locked --features native-mvp --all-targets -- -D warnings`, `cargo clippy --locked --features native-qa --bin pdf-studio-local -- -D warnings` | 0, 0, 0 | `.cache/m4/{fmt,clippy,clippyqa}.log` |
+| `npm test -- --run --maxWorkers=3` dans `apps/web` | 0, 504 réussis dans 90 fichiers | `.cache/m4/vitest3.log` |
+| `npm run lint`, `npm run typecheck:e2e`, `npm run build` dans `apps/web` | 0, 0, 0. Vite signale la taille de certains chunks. | `.cache/m4/{lint3,e2etype3,webbuild3}.log` |
+| `python -B -m pytest -q tests/{test_conversion*,test_ocr*,test_export_organize,test_editor_export_profiles}.py` depuis le moteur historique | 0, 179 réussis, 16 ignorés par la suite | `.cache/m4/py3.log` |
+| `playwright test -c e2e/native/playwright.config.ts` sous Vite en mode natif | 0, 5 réussis, Chromium et IPC simulée. La lecture radio inclut la copie de Tauri. | `.cache/m4/e2e-final.log` |
+| `npm --prefix apps/desktop run native:smoke` | 0, deux builds et inspections MuPDF, vrai Tauri `PASS step=15` avec sélecteurs de fichiers instrumentés | `data/output/MIG-MVP-004/smoke-BP6NEG/result.log`, copies `data/output/MIG-MVP-002/desktop-XCIy3F/` |
+| `npm --prefix apps/desktop run native:start` sous Xvfb | Démarrage normal confirmé. Code 124 après l’arrêt volontaire par `timeout 10`. | `.cache/m4/start-final.log` |
+| `campaign.py` avec `--core` compilation courante, `--before` Core de la base et `--organize` | 0 pour D01–D11, 0 pour C01–C05 avec `--reference`. Référence historique aussi réexécutée sur D05–D11. | `.cache/m4/{public4,courts2}.jsonl`, `.cache/m4/reflog` et manifeste versionné |
+| `display.mjs` avec `QA_COMPARE_SAMPLING=1`, `verify.py --display`, `firefox.py` | 0. Analyse des variantes et des captures natives. | `.cache/m4/final3/`, `.cache/m4/ff-verify.log` et CSV versionné |
+| `ocr_probe.py .cache/m4/ocr-final` | 0, 6 pages, cas mixtes et erreurs | `.cache/m4/ocr-final.log` |
+| Oracles autonomes MVP002/003/004 et contrôle SHA-256 des fichiers source de Tauri | 0 au total par script et empreintes inchangées | `.cache/m4/{v2,v3,vdesk,cardinal,visual,v4,conv}.log`, `.cache/m4/inputs.sha` |
+| `ruff check` sur les scripts QA modifiés et `python3 -B docs/migration-native/check.py` | 0, 0 | Sortie des contrôles de session |
+
+La campagne historique utilise OCRmyPDF 16.10.4 avec Ghostscript 10.03.1 et
+pikepdf 9.11.0 dans la QA locale. Ghostscript 10.00.0 et pikepdf 10.19.0
+échouaient respectivement sur `skip-text` et l’API `Pdf.check()`. Un premier
+Vitest avait chargé PDF.js trop tôt dans un test de hook. L’import est différé
+et la suite complète passe avec le correctif de cadrage de présentation.
+Le conteneur utilise un environnement graphique isolé avec les chemins
+WebKit/DBus des paquets extraits et une adaptation de lancement QA au Xvfb
+local. Le parcours n’a pas utilisé Python dans le binaire. Les sélecteurs et le
+choix de destination système sont instrumentés dans le binaire QA. Le test de
+refus d’écrasement et la vérification des octets publiés sont effectifs.
+
+Pour réexécuter les contrôles approfondis, `PDF_CORE_QA_DIR` désigne un
+répertoire neuf de sorties dans le dépôt et `PDF_DESKTOP_QA_DIR` le parent de
+`copy.pdf` affiché par le smoke. Avec les dépendances QA du conteneur, depuis
+la racine exécuter les commandes suivantes.
+
+```bash
+D=experiments/migration-native
+python -B "$D/MIG-MVP-002/verify.py" --source complex "$PDF_DESKTOP_QA_DIR/copy.pdf"
+python -B "$D/MIG-MVP-003/verify.py" "$PDF_CORE_QA_DIR"
+python -B "$D/MIG-MVP-003/verify.py" --desktop "$PDF_DESKTOP_QA_DIR/edited/copy.pdf"
+python -B "$D/MIG-MVP-003/visual.py" "$PDF_CORE_QA_DIR" --desktop "$PDF_DESKTOP_QA_DIR/edited/copy.pdf"
+python -B "$D/MIG-MVP-003-REWORK-003/verify.py" --cardinals "$PDF_CORE_QA_DIR/cardinal-text.pdf"
+python -B "$D/MIG-MVP-004/verify.py" "$PDF_CORE_QA_DIR"
+python -B "$D/MIG-MVP-004/conversions.py" "$PDF_DESKTOP_QA_DIR"
+```
+
+### Recette mainteneur
+
+Après les [prérequis desktop](../../getting-started/DEVELOPMENT.md#prototype-desktop-natif)
+et le premier `npm ci --prefix apps/web`, lancer une commande depuis la racine.
+Elle affiche les étapes, le verdict et le dossier de preuve
+`data/output/MIG-MVP-004/smoke-*/result.log`. Aucun oracle n’est requis.
+La recette réelle de ce ticket est **NOT_RUN sous Windows** et **NOT_RUN sous WSLg**.
+
+| Plateforme | Build et smoke | Lancement normal sans reconstruction |
+|---|---|---|
+| Windows · Developer PowerShell x64 avec MSVC et WebView2 | `npm.cmd --prefix apps/desktop run native:smoke` | `npm.cmd --prefix apps/desktop run native:start` |
+| WSL · shell dans une session WSLg avec WebKitGTK 4.1 | `npm --prefix apps/desktop run native:smoke` | `npm --prefix apps/desktop run native:start` |
+
+Copier la checklist une fois pour chaque poste. Compter 15–25 minutes hors
+installation et build. Toutes les destinations doivent être neuves. Un lecteur
+PDF distinct et un éditeur Word ou LibreOffice suffisent pour la recette.
+
+- [ ] **M1 — PDF complexe (4 min)**. Ouvrir D07 du manifeste sous
+  `data/input/recette-mvp4/p15.pdf`. Tourner sa première page et déplacer la
+  deuxième. Exporter. Un lien interne doit atteindre la même section et les
+  signets rester lisibles. Attendre le refus du retrait sur ce PDF balisé.
+  Dans `experiments/migration-native/MIG-MVP-003/fixtures/workspace.pdf` retirer
+  la page 3, tourner et déplacer l’une des deux pages restantes. Vérifier le
+  champ `code` et le lien dans le lecteur indépendant.
+- [ ] **M2 — Duplication et import (3 min)**. Dans le même `workspace.pdf`
+  partir de l’original, dupliquer la page 3 et ajouter depuis l’onglet
+  `experiments/migration-native/MIG-MVP-002/fixtures/complex.pdf` les pages 2 puis
+  1 si proposées. Annuler puis rétablir. Vérifier l’ordre de la copie et les
+  onglets source. Essayer de prendre une page annotée de `workspace.pdf` comme
+  donneur et constater le refus sans changement du plan.
+- [ ] **M3 — Zoom (4 min)**. Ouvrir `apps/web/e2e/fixtures/pdf-render-sharpness.pdf`
+  dans les deux lecteurs. Aligner la largeur effective de page à 300, 450 et
+  600 px à DPR 1 pour les zooms 50/75/100 % de l’éditeur. Ajuster Firefox à largeur
+  équivalente et reproduire à fort zoom. Faire un Ctrl+molette à un point de
+  la page et comparer les couches. Joindre deux captures à taille native si
+  l’écart persiste. Pincement physique à noter séparément, NOT_RUN si absent.
+- [ ] **M4 — Graphisme (3 min)**. Sur `experiments/migration-native/MIG-003/fixtures/geometry.pdf`
+  ajouter une flèche, une forme remplie, un masque et le texte « Été ». Annuler,
+  rétablir et rouvrir dans un autre lecteur. Le masque est visible et le texte
+  d’origine reste récupérable. Biffage et tampons N/A pour ce prototype.
+- [ ] **M5 — Conversion (3 min)**. Ouvrir `apps/web/e2e/fixtures/conversion-simple-text.pdf`.
+  Exporter Word éditable, Word visuel ou TXT. Contrôler « été, élève, Noël » et
+  la deuxième page. Le visuel comporte deux images et le texte éditable figure
+  dans le mode correspondant. Avec `apps/web/e2e/fixtures/conversion-scan-french.pdf`,
+  tester PNG et le refus de TXT si aucun texte n’est présent. OCR produit NOT_RUN.
+- [ ] **M6 — Socle (3 min)**. Ouvrir `experiments/migration-native/MIG-MVP-003/fixtures/radio.pdf`,
+  sélectionner B, demander le verrouillage pour l’export puis réouvrir la copie
+  et vérifier que A est inaccessible en remplissage normal. Sur un autre onglet
+  ajouter un texte tourné et une note, vérifier la demande de confirmation
+  en fermant avant sauvegarde. Tester un nom accentué en choisissant une nouvelle
+  copie.
+
+### Suite recommandée et Git
+
+1. Rejouer M1–M6 sur les deux postes et confirmer en priorité la netteté
+   fractionnaire et le déplacement réel. Garder la preuve matérielle du pincement
+   distincte. Un écart perceptible à taille égale appelle un correctif ciblé.
+2. Étendre l’organisation aux graphes passifs encore refusés, aux arbres de
+   destinations imbriqués et aux cas de formulaires indépendants. Exiger une
+   conservation démontrée des relations avant de lever les restrictions.
+3. Décider du profil OCR et de son installation hors ligne. Qualifier les
+   heuristiques DOCX et les chemins avancés encore désactivés selon leurs
+   tickets. GO avec réserves pour les travaux indépendants de MVP-005, sans
+   fermer les écarts P0 ni lever la porte de distribution MIG-001.
+
+Commits locaux de réalisation, dans l’ordre de la branche
+
+- `456bcb7` réservation et contrôle documentaire
+- `61daaac` relations explicites, libellés et duplication
+- `83d15c3` greffe multipage et plan propriétaire
+- `5c67c2c` netteté à faible zoom
+- `7e92987` flèches, fonds, masques et texte accentué
+- `7a2fb41` sonde OCR hors application
+- `3137a24` formats de conversion et vérifications
+- `27097aa` garde des historiques intersources
+- `5a3fd3f` continuité des diapositives
+- `bc090ef` destinations nommées
+- `3fb7f27` smoke et résultats de campagne
+
+HEAD de réalisation `3fb7f27d031803882a7ecf195e66eac9fcada467`.
+Le commit documentaire suit ces commits. Arbre de travail vérifié après
+livraison. Aucun push.

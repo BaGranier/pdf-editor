@@ -7,11 +7,12 @@ Installation et dossier de redistribution : [Windows Preview](docs/getting-start
 desktop Tauri. Le mode historique utilise le moteur FastAPI local.
 
 **Prototype Rust avec MuPDF** · Après installation des [prérequis desktop](docs/getting-started/DEVELOPMENT.md#prototype-desktop-natif),
-lancer `npm run native:dev` dans `apps/desktop`, puis `npm run native:start` pour rouvrir
-le dernier build normal. Le profil expérimental utilise le même éditeur React, avec
-des onglets en mémoire, des opérations limitées selon le PDF et l’export dans une
-nouvelle copie. Les outils indisponibles restent visibles. Le contenu retiré peut
-rester récupérable. [Recette et limites du profil natif](docs/migration-native/tickets/MIG-MVP-003-REWORK-001_PARITE_INTERFACE_ET_COMPATIBILITE_PDF.md#exécution-du-22-décembre-2026).
+lancer `npm --prefix apps/desktop run native:smoke` pour construire l’application
+et vérifier un parcours dans la WebView. `npm --prefix apps/desktop run native:start`
+relance le dernier build normal. Le profil expérimental utilise le même éditeur React,
+avec des onglets en mémoire, des opérations limitées selon le PDF, des conversions
+locales et l’export dans une nouvelle copie. Le contenu retiré peut rester récupérable.
+[Recette Windows et WSL et limites du profil](docs/migration-native/tickets/MIG-MVP-004_FONCTIONNALITES_AVANCEES_ET_PDF_COMPLEXES.md#recette-mainteneur).
 
 La voie de distribution **AGPL-3.0** a été approuvée pour la campagne Windows
 006 ; le texte est dans [LICENSE](LICENSE). Les composants tiers conservent leurs
