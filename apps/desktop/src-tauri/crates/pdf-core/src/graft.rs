@@ -9,8 +9,10 @@ impl Document {
 
     pub fn importable_pages(&self) -> Result<Vec<bool>> {
         let catalog = self.document.catalog()?;
-        let local =
-            self.accepts_imports()? && !has(&catalog, "Outlines")? && !has(&catalog, "OpenAction")?;
+        let local = self.accepts_imports()?
+            && !has(&catalog, "Names")?
+            && !has(&catalog, "Outlines")?
+            && !has(&catalog, "OpenAction")?;
         self.pages
             .iter()
             .map(|p| Ok(local && !has(&p.object, "Annots")?))

@@ -122,10 +122,13 @@ impl Document {
             // Complete graph qualification is required only for destructive
             // organization. A failure there does not rule out in-place edits.
             let simple = qualifies_catalog(&catalog)? && qualifies_pages(&pages)?;
-            let graph = relations::inspect(&catalog, &pages);
+            let targets = navigation::named_targets(&catalog, &pages);
+            let simple = simple && targets.is_ok();
+            let names = targets.unwrap_or_default();
+            let graph = relations::inspect(&catalog, &pages, &names);
             let simple = simple
                 && navigation::labels_supported(&catalog, pages.len())
-                && navigation::inspect(&catalog, &pages, &mut relations.required).is_ok();
+                && navigation::inspect(&catalog, &pages, &names, &mut relations.required).is_ok();
             if simple && graph.is_ok() {
                 let pinned = relations.required;
                 relations = graph?;
@@ -463,6 +466,7 @@ fn qualifies_catalog(catalog: &PdfObject) -> Result<bool> {
                 | b"PageLayout"
                 | b"PageMode"
                 | b"OutputIntents"
+                | b"Names"
                 | b"Outlines"
                 | b"OpenAction"
                 | b"PageLabels"

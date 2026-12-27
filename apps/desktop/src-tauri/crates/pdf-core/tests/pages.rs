@@ -703,3 +703,45 @@ fn conversion_keeps_accents_selection_and_rejects_empty_text() {
         .convert("txt", &[0], &[b"test"], 96)
         .is_err());
 }
+
+#[test]
+fn pin_named_destinations_before_removing_unrelated_pages() {
+    use mupdf::pdf::PdfDocument;
+    let mut pdf = PdfDocument::from_bytes(&fixture("geometry.pdf")).unwrap();
+    let mut catalog = pdf.catalog().unwrap();
+    let pages = catalog
+        .get_dict("Pages")
+        .unwrap()
+        .unwrap()
+        .get_dict("Kids")
+        .unwrap()
+        .unwrap();
+    let id = pages.get_array(2).unwrap().unwrap().as_indirect().unwrap();
+    let names = pdf
+        .new_object_from_str(&format!(
+            "<< /Dests << /Names [(anchor) << /D [{id} 0 R /Fit] >>] >> >>"
+        ))
+        .unwrap();
+    catalog.dict_put("Names", names).unwrap();
+    let item = pdf
+        .new_object_from_str("<< /Title (Index) /Dest (anchor) >>")
+        .unwrap();
+    let mut outlines = pdf.new_dict().unwrap();
+    outlines
+        .dict_put("First", pdf.add_object(&item).unwrap())
+        .unwrap();
+    catalog.dict_put("Outlines", outlines).unwrap();
+    let mut bytes = vec![];
+    pdf.write_to_with_options(&mut bytes, Default::default())
+        .unwrap();
+    let doc = Document::open(&bytes).unwrap();
+    assert_eq!(doc.can_delete(), [true, true, false, true]);
+    assert_eq!(doc.importable_pages().unwrap(), [false; 4]);
+    assert_eq!(doc.compose(&[(0, 0), (1, 0)]), Err(Error::Unsupported));
+    let out = Document::open(&bytes)
+        .unwrap()
+        .compose(&[(2, 90), (1, 0)])
+        .unwrap();
+    assert_eq!(Document::open(&out).unwrap().can_delete(), [false, true]);
+    save_evidence("named.pdf", &out);
+}

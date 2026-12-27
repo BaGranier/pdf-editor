@@ -2,6 +2,59 @@
 //! when the link owner might itself be removed. Never follow external actions.
 use super::{relations::get, *};
 
+pub(super) type Targets = std::collections::BTreeMap<Vec<u8>, i32>;
+
+// Only a single, sorted name-tree leaf with no other namespaces. Every
+// destination stays pinned, even when no surviving annotation uses its name.
+pub(super) fn named_targets(catalog: &PdfObject, pages: &[Page]) -> Result<Targets> {
+    let mut targets = Targets::new();
+    let Some(names) = catalog.get_dict("Names")? else {
+        return Ok(targets);
+    };
+    for pair in names.dict_iter()? {
+        if pair?.0.as_name()? != b"Dests" {
+            return Err(Error::Unsupported);
+        }
+    }
+    let tree = get(&names, "Dests")?;
+    if has(&tree, "Kids")? {
+        return Err(Error::Unsupported);
+    }
+    let pairs = get(&tree, "Names")?;
+    if !pairs.is_array()? || pairs.len()? % 2 != 0 || pairs.len()? > MAX_OBJECTS {
+        return Err(Error::Unsupported);
+    }
+    let ids: BTreeSet<_> = pages.iter().map(|page| page.id).collect();
+    let mut budget = MAX_BYTES;
+    for i in (0..pairs.len()? as i32).step_by(2) {
+        let key = pairs.get_array(i)?.ok_or(Error::Unsupported)?;
+        if !key.is_string()? {
+            return Err(Error::Unsupported);
+        }
+        let name = key.as_bytes()?;
+        budget = budget.checked_sub(name.len()).ok_or(Error::Limit)?;
+        if name.is_empty()
+            || targets
+                .last_key_value()
+                .is_some_and(|(prev, _)| prev >= &name)
+        {
+            return Err(Error::Unsupported);
+        }
+        let value = pairs.get_array(i + 1)?.ok_or(Error::Unsupported)?;
+        let dest = if value.is_dict()? {
+            get(&value, "D")?
+        } else {
+            value
+        };
+        let id = relations::explicit(&dest)?;
+        if !ids.contains(&id) {
+            return Err(Error::Unsupported);
+        }
+        targets.insert(name, id);
+    }
+    Ok(targets)
+}
+
 fn pin(dest: &PdfObject, ids: &BTreeSet<i32>, required: &mut BTreeSet<i32>) -> Result<()> {
     if !dest.is_array()? {
         return Err(Error::Unsupported);
@@ -37,10 +90,12 @@ pub(super) fn opening(
 pub(super) fn inspect(
     catalog: &PdfObject,
     pages: &[Page],
+    names: &Targets,
     required: &mut BTreeSet<i32>,
 ) -> Result<()> {
     let ids = pages.iter().map(|p| p.id).collect();
     opening(catalog, &ids, required)?;
+    required.extend(names.values().copied());
     let mut budget = MAX_OBJECTS;
     if let Some(tree) = catalog.get_dict("Outlines")? {
         let mut stack = Vec::new();
@@ -54,7 +109,7 @@ pub(super) fn inspect(
                 return Err(Error::Unsupported);
             }
             if has(&node, "Dest")? || has(&node, "A")? {
-                if let Some(id) = relations::destination(&node)? {
+                if let Some(id) = relations::destination(&node, names)? {
                     if !ids.contains(&id) {
                         return Err(Error::Unsupported);
                     }

@@ -77,7 +77,7 @@ fn passive(obj: &PdfObject) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn destination(link: &PdfObject) -> Result<Option<i32>> {
+pub(super) fn destination(link: &PdfObject, names: &navigation::Targets) -> Result<Option<i32>> {
     let dest = if let Some(action) = link.get_dict("A")? {
         for entry in action.dict_iter()? {
             if !matches!(
@@ -108,6 +108,17 @@ pub(super) fn destination(link: &PdfObject) -> Result<Option<i32>> {
     } else {
         get(link, "Dest")?
     };
+    if dest.is_string()? {
+        return names
+            .get(&dest.as_bytes()?)
+            .copied()
+            .map(Some)
+            .ok_or(Error::Unsupported);
+    }
+    explicit(&dest).map(Some)
+}
+
+pub(super) fn explicit(dest: &PdfObject) -> Result<i32> {
     if !dest.is_array()? {
         return Err(Error::Unsupported);
     }
@@ -134,12 +145,14 @@ pub(super) fn destination(link: &PdfObject) -> Result<Option<i32>> {
             return Err(Error::Unsupported);
         }
     }
-    Ok(Some(reference(
-        &dest.get_array(0)?.ok_or(Error::Unsupported)?,
-    )?))
+    reference(&dest.get_array(0)?.ok_or(Error::Unsupported)?)
 }
 
-pub(super) fn inspect(catalog: &PdfObject, pages: &[Page]) -> Result<Relations> {
+pub(super) fn inspect(
+    catalog: &PdfObject,
+    pages: &[Page],
+    names: &navigation::Targets,
+) -> Result<Relations> {
     let page_ids: BTreeSet<_> = pages.iter().map(|p| p.id).collect();
     let mut relations = Relations::default();
     let mut widgets = BTreeMap::new();
@@ -189,7 +202,7 @@ pub(super) fn inspect(catalog: &PdfObject, pages: &[Page]) -> Result<Relations> 
                     if has(&a, "Popup")? {
                         return Err(Error::Unsupported);
                     }
-                    if let Some(target) = destination(&a)? {
+                    if let Some(target) = destination(&a, names)? {
                         if !page_ids.contains(&target) {
                             return Err(Error::Unsupported);
                         }

@@ -28,6 +28,10 @@ def verify(folder: Path) -> None:
     assert text["/Contents"] == "Été (à)" and b"\\311t\\351" in text["/AP"]["/N"].get_data()
     assert mask["/IC"] == [0, 0, 0] and b" re B" in mask["/AP"]["/N"].get_data()
     assert "GEOMETRY" in page.extract_text()
+    named = check(folder / "named.pdf")
+    assert named.get_destination_page_number(named.named_destinations["anchor"]) == 0
+    assert named.root_object["/Outlines"]["/First"]["/Dest"] == "anchor"
+    assert [page.rotation for page in named.pages] == [270, 90]
     navigation = check(folder / "navigation.pdf")
     assert navigation.page_labels == ["vi", "v"]
     root = navigation.root_object
