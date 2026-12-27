@@ -796,6 +796,10 @@ function PdfPageCanvas({
         visible.dataset.renderPixelRatio = String(outputScale);
         visible.dataset.renderTransform = transform.join(",");
         visible.dataset.renderZoom = String(zoom);
+        // PDF.js already antialiases at device resolution. Fractional desktop
+        // scaling can place that bitmap between pixels during compositing.
+        // Leave previews and memory-capped surfaces on normal interpolation.
+        visible.dataset.deviceRaster = String(zoom <= 1 && outputScale === devicePixelRatio);
         visibleContext.drawImage(staging, 0, 0);
         if (context.isContextLost?.() || visibleContext.isContextLost?.()) {
           throw new Error("Le contexte du canvas a été perdu.");

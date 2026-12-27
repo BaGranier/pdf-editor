@@ -14,10 +14,13 @@ const corpus = [
   ["mixed", fixture + "pdf-landscape-portrait.pdf", 4],
   ["large", fixture + "pdf-multipage-250.pdf", 250],
 ];
+if (process.env.QA_PUBLIC_PDF) {
+  corpus.splice(0, corpus.length, ["public", process.env.QA_PUBLIC_PDF, Number(process.env.QA_PUBLIC_PAGES)]);
+}
 const sources = await Promise.all(corpus.map(async ([name, path, pages]) => ({
   name, path, pages, bytes: Array.from(await readFile(path)),
 })));
-const zooms = [50, 100, 150, 200];
+const zooms = [25, 75, 100, 50, 150, 200];
 const ratios = [1, 1.25, 1.5, 2];
 const browser = await chromium.launch({ env: process.env });
 const system = await browser.newBrowserCDPSession();
@@ -74,7 +77,8 @@ try {
           return box ? [box.width, box.height] : null;
         };
         return {
-          ...details, dpr: devicePixelRatio, renderZoom: Number(el.dataset.renderZoom),
+          ...details, sampling: getComputedStyle(el).imageRendering, filter: getComputedStyle(el).filter,
+          cssTransform: getComputedStyle(el).transform, fonts: document.fonts.status, dpr: devicePixelRatio, renderZoom: Number(el.dataset.renderZoom),
           css: size(el), surface: size(el.parentElement),
           text: size(el.parentElement.querySelector(".textLayer")),
           overlay: size(el.parentElement.querySelector(".pdf-edit-layer")),
@@ -106,12 +110,13 @@ try {
       await click("Ouvrir un PDF");
       await page.locator(`.document-select[title="${name}.pdf"]`).waitFor();
       let previous = 100;
-      const levels = name === "vector" ? zooms : [100, 200];
+      const levels = ["vector", "public"].includes(name) ? zooms : [100, 200];
       for (const zoom of levels) {
         const started = performance.now();
         const control = zoom > previous ? "Augmenter le zoom" : "Réduire le zoom";
         const steps = Math.round(Math.abs(zoom - previous) / 10);
-        if (steps) await page.getByRole("button", { name: control, exact: true }).evaluate((button, count) => {
+        if (previous === 75 && zoom === 100) await page.keyboard.press("Control+0");
+        else if (steps) await page.getByRole("button", { name: control, exact: true }).evaluate((button, count) => {
           for (let step = 0; step < count; step++) button.click();
         }, steps);
         const lastInput = performance.now();
@@ -123,6 +128,11 @@ try {
         const info = await read(zoom, { name, burstMs: Math.round(performance.now() - started), settleMs: Math.round(performance.now() - lastInput) });
         measures.push(info);
         await snapshot(name, zoom, info.css.map(value => value / (zoom / 100)));
+        if (process.env.QA_COMPARE_SAMPLING && zoom <= 100) {
+          const css = await page.addStyleTag({ content: ".pdf-canvas { image-rendering: auto !important }" });
+          await snapshot(name + "-auto", zoom, info.css.map(value => value / (zoom / 100)));
+          await css.evaluate(node => node.remove());
+        }
         previous = zoom;
       }
       if (name === "vector" && dpr === 1) {

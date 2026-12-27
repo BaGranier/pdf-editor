@@ -127,5 +127,6 @@ test("wheel burst anchors the page, stays local and settles at the new DPR", asy
   });
   await expect(zoom).toHaveText("25%");
   await expect(canvas).toHaveAttribute("data-render-zoom", "0.25");
+  await expect(canvas).toHaveCSS("image-rendering", "pixelated");
   await expect(page.locator(".document-tab__dirty")).toHaveCount(0);
 });

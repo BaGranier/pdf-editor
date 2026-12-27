@@ -1882,6 +1882,10 @@ button:disabled {
   box-shadow: var(--page-shadow);
 }
 
+.pdf-page[data-render-state="ready"] .pdf-canvas[data-device-raster="true"] {
+  image-rendering: pixelated;
+}
+
 .pdf-search-highlights {
   position: absolute;
   z-index: 3;
