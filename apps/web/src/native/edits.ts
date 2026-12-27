@@ -7,6 +7,7 @@ export const tools = {
   rectangle: "Rectangle",
   ellipse: "Ellipse",
   line: "Ligne",
+  arrow: "Flèche",
   highlight: "Surligner",
   underline: "Souligner",
   strikeout: "Barrer",
@@ -33,6 +34,7 @@ export type Mark = {
   rect: Rect;
   text: string;
   color: [number, number, number];
+  fill?: [number, number, number];
   opacity: number;
   size: number;
   points: Point[];

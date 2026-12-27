@@ -19,6 +19,7 @@ pub struct Mark {
     pub angle: f32,
     pub offset: [f32; 2],
     pub rect: [f32; 4],
+    pub fill: Option<[u8; 3]>,
     pub color: [u8; 3],
     pub opacity: f32,
     pub size: f32,
@@ -67,6 +68,27 @@ pub(super) fn literal(text: &str) -> String {
         .replace(')', "\\)")
 }
 
+// Encode the printable Latin-1 subset of WinAnsi as PDF octal escapes.
+// /Contents separately carries the original Unicode string.
+fn courier(text: &str) -> Result<String> {
+    let mut out = String::new();
+    if text.chars().count() > 256 {
+        return Err(Error::InvalidPlan);
+    }
+    for ch in text.chars() {
+        match ch {
+            '(' | ')' | '\\' => {
+                out.push('\\');
+                out.push(ch);
+            }
+            ' '..='~' => out.push(ch),
+            '¡'..='ÿ' if ch != '\u{ad}' => write!(out, "\\{:03o}", ch as u32).unwrap(),
+            _ => return Err(Error::Unsupported),
+        }
+    }
+    Ok(out)
+}
+
 pub(super) fn appearance(
     doc: &mut PdfDocument,
     w: f32,
@@ -97,7 +119,7 @@ fn add_mark(doc: &mut PdfDocument, page: &mut PdfObject, mark: &Mark) -> Result<
         || h < 1.
         || !(0.0..=1.).contains(&mark.opacity)
         || !(0.5..=96.).contains(&s)
-        || (mark.kind != "comment" && !ascii(&mark.text))
+        || (mark.fill.is_some() && !matches!(mark.kind.as_str(), "rectangle" | "ellipse"))
         || (mark.kind != "text" && !(-180.0..=180.0).contains(&mark.angle))
         || mark.offset.iter().any(|v| !(-0.4..=0.4).contains(v))
         || mark.points.len() > 2048
@@ -108,7 +130,8 @@ fn add_mark(doc: &mut PdfDocument, page: &mut PdfObject, mark: &Mark) -> Result<
     let text = matches!(kind, "text" | "watermark" | "comment");
     let ink = matches!(kind, "ink" | "signature");
     if text == mark.text.trim().is_empty()
-        || (kind != "line" && ink == mark.points.is_empty())
+        || (!matches!(kind, "line" | "arrow") && ink == mark.points.is_empty())
+        || (kind == "arrow" && mark.points.len() != 4)
         || (kind == "line" && !matches!(mark.points.len(), 0 | 2))
         || (!text && s > w.min(h))
     {
@@ -121,6 +144,15 @@ fn add_mark(doc: &mut PdfDocument, page: &mut PdfObject, mark: &Mark) -> Result<
         mark.opacity
     ))?;
     let mut paint = format!("{rgb} rg {rgb} RG {s:.4} w 1 J 1 j\n");
+    let op = if let Some(fill) = mark.fill {
+        let [red, green, blue] = fill.map(|v| v as f32 / 255.);
+        let ic = format!("{red:.5} {green:.5} {blue:.5}");
+        annot.dict_put("IC", doc.new_object_from_str(&format!("[{ic}]"))?)?;
+        writeln!(paint, "{ic} rg").unwrap();
+        "B"
+    } else {
+        "S"
+    };
     let d = s / 2.;
     let subtype = match kind {
         "comment" => {
@@ -154,7 +186,10 @@ fn add_mark(doc: &mut PdfDocument, page: &mut PdfObject, mark: &Mark) -> Result<
             } else {
                 (w, h)
             };
-            if s < 4. || s * 0.6 * mark.text.len() as f32 + 2. > width || s * 1.25 > height {
+            if s < 4.
+                || s * 0.6 * mark.text.chars().count() as f32 + 2. > width
+                || s * 1.25 > height
+            {
                 return Err(Error::Overflow);
             }
             if kind == "watermark" {
@@ -170,16 +205,16 @@ fn add_mark(doc: &mut PdfDocument, page: &mut PdfObject, mark: &Mark) -> Result<
                 writeln!(
                     paint,
                     "BT /F0 {s:.4} Tf {:.4} {:.4} Td ({}) Tj ET",
-                    -s * 0.3 * mark.text.len() as f32,
+                    -s * 0.3 * mark.text.chars().count() as f32,
                     -s * 0.35,
-                    literal(&mark.text)
+                    courier(&mark.text)?
                 )
                 .unwrap();
             } else {
                 paint.push_str(&format!(
                     "BT /F0 {s:.4} Tf 1 {:.4} Td ({}) Tj ET",
                     height - s,
-                    literal(&mark.text)
+                    courier(&mark.text)?
                 ));
             }
             annot.dict_put("DA", doc.new_string(&format!("/F0 {s:.4} Tf {rgb} rg"))?)?;
@@ -190,14 +225,14 @@ fn add_mark(doc: &mut PdfDocument, page: &mut PdfObject, mark: &Mark) -> Result<
             }
         }
         "rectangle" => {
-            paint.push_str(&format!("{d} {d} {} {} re S", w - s, h - s));
+            paint.push_str(&format!("{d} {d} {} {} re {op}", w - s, h - s));
             "Square"
         }
         "ellipse" => {
             let (a, b) = (w / 2., h / 2.);
             let (u, v) = ((a - d) * 0.5522848, (b - d) * 0.5522848);
             let (e, f) = (w - d, h - d);
-            paint.push_str(&format!("{a} {d} m {} {d} {e} {} {e} {b} c {e} {} {} {f} {a} {f} c {} {f} {d} {} {d} {b} c {d} {} {} {d} {a} {d} c S",a+u,b-v,b+v,a+u,a-u,b+v,b-v,a-u));
+            paint.push_str(&format!("{a} {d} m {} {d} {e} {} {e} {b} c {e} {} {} {f} {a} {f} c {} {f} {d} {} {d} {b} c {d} {} {} {d} {a} {d} c {op}",a+u,b-v,b+v,a+u,a-u,b+v,b-v,a-u));
             "Circle"
         }
         "highlight" | "underline" | "strikeout" => {
@@ -218,7 +253,7 @@ fn add_mark(doc: &mut PdfDocument, page: &mut PdfObject, mark: &Mark) -> Result<
                 }
             }
         }
-        "ink" | "signature" | "line" => {
+        "ink" | "signature" | "line" | "arrow" => {
             let line = [[0., 0.], [1., 1.]];
             let points = if mark.points.is_empty() {
                 &line[..]
@@ -234,6 +269,17 @@ fn add_mark(doc: &mut PdfDocument, page: &mut PdfObject, mark: &Mark) -> Result<
                     return Err(Error::InvalidPlan);
                 }
                 let (u, v) = (d + px * (w - s), d + py * (h - s));
+                if kind == "arrow" && i >= 2 {
+                    let [ex, ey] = points[1];
+                    writeln!(
+                        paint,
+                        "{u:.4} {v:.4} m {:.4} {:.4} l",
+                        d + ex * (w - s),
+                        d + ey * (h - s)
+                    )
+                    .unwrap();
+                    continue;
+                }
                 coords.array_push(doc.new_real(x + u)?)?;
                 coords.array_push(doc.new_real(y + v)?)?;
                 writeln!(paint, "{u:.4} {v:.4} {}", if i == 0 { "m" } else { "l" }).unwrap();
@@ -245,6 +291,9 @@ fn add_mark(doc: &mut PdfDocument, page: &mut PdfObject, mark: &Mark) -> Result<
                 annot.dict_put("InkList", list)?;
                 "Ink"
             } else {
+                if kind == "arrow" {
+                    annot.dict_put("LE", doc.new_object_from_str("[/None /OpenArrow]")?)?;
+                }
                 annot.dict_put("L", coords)?;
                 "Line"
             }

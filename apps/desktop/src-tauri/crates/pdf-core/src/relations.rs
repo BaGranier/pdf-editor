@@ -49,6 +49,7 @@ fn passive(obj: &PdfObject) -> Result<()> {
                 | b"IC"
                 | b"Border"
                 | b"QuadPoints"
+                | b"LE"
                 | b"L"
                 | b"InkList"
                 | b"Name"

@@ -34,6 +34,7 @@ enum Payload {
         #[serde(default)]
         author: String,
         rect: [f32; 4],
+        fill: Option<[u8; 3]>,
         color: [u8; 3],
         opacity: f32,
         size: f32,
@@ -71,6 +72,7 @@ pub(super) fn group(occurrences: &[Occurrence], changes: &[Change]) -> Result<Ve
                 offset,
                 author,
                 rect,
+                fill,
                 color,
                 opacity,
                 size,
@@ -86,6 +88,7 @@ pub(super) fn group(occurrences: &[Occurrence], changes: &[Change]) -> Result<Ve
                     offset: *offset,
                     author: author.clone(),
                     rect: *rect,
+                    fill: *fill,
                     color: *color,
                     opacity: *opacity,
                     size: *size,

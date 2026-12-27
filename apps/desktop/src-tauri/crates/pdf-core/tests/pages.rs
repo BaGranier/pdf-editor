@@ -189,6 +189,7 @@ fn independent_copies_and_blank() {
 use pdf_core::{Edit, Mark};
 fn mark(kind: &str, x: f32, y: f32) -> Edit {
     Edit::Mark(Mark {
+        fill: None,
         angle: 0.,
         offset: [0., 0.],
         author: String::new(),
@@ -349,6 +350,7 @@ fn browser_preview_witnesses() {
         (
             "marked.pdf",
             vec![Edit::Mark(Mark {
+                fill: None,
                 angle: 0.,
                 offset: [0., 0.],
                 author: String::new(),
@@ -641,4 +643,39 @@ fn graft_does_not_merge_forms_or_alias_page_resources() {
     assert_eq!(reopened.rotations(), [180, 0, 270, 90, 90]);
     assert_eq!(reopened.can_delete(), [true, false, true, false, true]);
     save_evidence("merged.pdf", &copy);
+}
+
+#[test]
+fn appearance_and_semantics_of_advanced_marks() {
+    let Edit::Mark(mut arrow) = mark("arrow", 30., 90.) else {
+        unreachable!()
+    };
+    arrow.points = vec![[0., 0.5], [1., 0.5], [0.8, 0.2], [0.8, 0.8]];
+    let Edit::Mark(mut ellipse) = mark("ellipse", 30., 50.) else {
+        unreachable!()
+    };
+    ellipse.fill = Some([255, 0, 0]);
+    let Edit::Mark(mut text) = mark("text", 30., 20.) else {
+        unreachable!()
+    };
+    text.text = "Été (à)".into();
+    let mut mask = ellipse.clone();
+    mask.kind = "rectangle".into();
+    mask.rect = [10., 120., 100., 140.];
+    mask.fill = Some([0; 3]);
+    mask.color = [0; 3];
+    mask.opacity = 1.;
+    let out = Document::open(&fixture("geometry.pdf"))
+        .unwrap()
+        .edit(
+            &[(0, 0, false)],
+            &[vec![
+                Edit::Mark(arrow),
+                Edit::Mark(ellipse),
+                Edit::Mark(text),
+                Edit::Mark(mask),
+            ]],
+        )
+        .unwrap();
+    save_evidence("advanced.pdf", &out);
 }

@@ -1,3 +1,4 @@
+import { arrowHead } from "../editing/objectGeometry";
 import { textLayout } from "./textLayout";
 import type { PdfEdit, PdfRect, SignatureImage } from "../editing/types";
 import type { OrganizedPage } from "../organize/pagePlan";
@@ -84,8 +85,15 @@ function convert(edit: PdfEdit, images: Record<string, SignatureImage>): Edit[] 
       const ink = edit.type === "freehand";
       const kind = ink ? "ink" : edit.shapeType === "circle" ? "ellipse" : edit.shapeType === "square" ? "rectangle" : edit.shapeType;
       const m = mark(kind, box, ink ? edit.style.color : edit.style.strokeColor, edit.style.strokeWidth, edit.style.opacity);
-      if (!ink && (edit.style.fillColor || edit.lineStyle === "arrow")) throw new Error(unavailable);
+      if (!ink && edit.shapeType !== "line" && edit.style.fillColor) m.fill = rgb(edit.style.fillColor);
       const points = ink ? edit.points : edit.start && edit.end ? [edit.start, edit.end] : [];
+      if (!ink && edit.shapeType === "line" && edit.lineStyle === "arrow") {
+        const start = edit.start ?? { x: box.x0, y: box.y1 };
+        const end = edit.end ?? { x: box.x1, y: box.y0 };
+        const [left, , right] = arrowHead(start, end, m.size);
+        m.kind = "arrow";
+        points.splice(0, points.length, start, end, left, right);
+      }
       if (points.length) {
         const d = m.size / 2;
         const x = Math.min(...points.map(p => p.x)), y = Math.min(...points.map(p => p.y));
@@ -99,7 +107,7 @@ function convert(edit: PdfEdit, images: Record<string, SignatureImage>): Edit[] 
     case "stamp": {
       if (edit.purpose !== "watermark" || edit.watermarkMode === "tiled" || !edit.text)
         throw new Error(unavailable);
-      if (/[^ -~]/.test(edit.text)) throw new Error("Filigrane · Utilisez une ligne de caractères ASCII.");
+      if (/[^ -~¡-¬®-ÿ]/.test(edit.text)) throw new Error("Filigrane · Utilisez une ligne de caractères ASCII ou Latin-1 imprimables.");
       const width = box.x1 - box.x0, height = box.y1 - box.y0;
       const size = edit.fontSizeMode === "manual" ? edit.fontSize :
         Math.min(96, (edit.watermarkScale ?? 0.9) * width / (0.6 * edit.text.length + 1), height / 2);

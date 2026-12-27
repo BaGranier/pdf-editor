@@ -43,6 +43,7 @@ fn run() -> Result<(), Error> {
         Some("annotate") => {
             let coords: Vec<f32> = args.map(|s| s.parse().unwrap_or(f32::NAN)).collect();
             edits[0].push(Edit::Mark(Mark {
+                fill: None,
                 angle: 0.,
                 offset: [0., 0.],
                 author: String::new(),

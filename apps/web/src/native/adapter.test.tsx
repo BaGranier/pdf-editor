@@ -94,7 +94,8 @@ describe("native Courier layout in PDF points", () => {
       { rect: { ...block.rect, x1: 49.99 } }, { rect: { ...block.rect, y1: 20.49 } },
       { style: { ...block.style, fontSize: 11 } }, { text: "QA (1) " },
     ]) expect(() => itemsFor(plan.pages, [{ ...block, ...patch }], {})).toThrow(/dépasse/);
-    for (const text of ["é", "a\nb"])
+    expect(itemsFor(plan.pages, [{ ...block, text: "Été" }], {})[0].edit).toMatchObject({ text: "Été" });
+    for (const text of ["漢", "a\nb", "€", "\u00ad"])
       expect(() => itemsFor(plan.pages, [{ ...block, text }], {})).toThrow(/ASCII/);
     expect(() => itemsFor(plan.pages, [{ ...block, style: { ...block.style, bold: true } }], {})).toThrow(/Courier/);
   });
@@ -109,4 +110,13 @@ it("keeps the owner and its edits separate when an imported page moves first", (
     ownerId: "s", changes: [{ occurrenceId: "p1" }],
   });
   expect(composeInput(pages, 3).occurrences.map(o => o.occurrenceId)).toEqual(["p1-import7", "p0", "p1"]);
+});
+
+it("includes arrow wings in the export footprint and keeps the fill separate", () => {
+  const shape = { id: "s", type: "shape" as const, page: 1, shapeType: "rectangle" as const, rect,
+    style: { strokeColor: "#123456", fillColor: "#ff0000", strokeWidth: 2, opacity: 1 } };
+  const [box, arrow] = itemsFor(plan.pages, [shape, { ...shape, id: "a", shapeType: "line",
+    lineStyle: "arrow", start: { x: 12, y: 34 }, end: { x: 30, y: 34 } }], {});
+  expect(box.edit).toMatchObject({fill: [255, 0, 0]});
+  expect(arrow.edit).toMatchObject({kind: "arrow", rect: [11, 29, 31, 39]});
 });

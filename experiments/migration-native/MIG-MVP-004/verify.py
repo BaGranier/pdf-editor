@@ -19,6 +19,15 @@ def check(path: Path) -> PdfReader:
 
 
 def verify(folder: Path) -> None:
+    graphics = check(folder / "advanced.pdf")
+    page = graphics.pages[0]
+    arrow, ellipse, text, mask = [ref.get_object() for ref in page["/Annots"]]
+    assert arrow["/LE"] == ["/None", "/OpenArrow"] and len(arrow["/L"]) == 4
+    assert arrow["/AP"]["/N"].get_data().count(b" m") == 3
+    assert ellipse["/IC"] == [1, 0, 0] and b" c B" in ellipse["/AP"]["/N"].get_data()
+    assert text["/Contents"] == "Été (à)" and b"\\311t\\351" in text["/AP"]["/N"].get_data()
+    assert mask["/IC"] == [0, 0, 0] and b" re B" in mask["/AP"]["/N"].get_data()
+    assert "GEOMETRY" in page.extract_text()
     navigation = check(folder / "navigation.pdf")
     assert navigation.page_labels == ["vi", "v"]
     root = navigation.root_object

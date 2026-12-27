@@ -108,6 +108,8 @@ for (const dpr of [1, 2]) {
       await click("Rétablir");
       await expect(orientation).toHaveValue("90");
       await input.fill("é");
+      await expect(page.getByRole("tooltip")).toHaveCount(0);
+      await input.fill("漢");
       await expect(page.getByRole("tooltip")).toContainText("ASCII");
       await input.fill("ABCDEFGHIJKLMNOPQRSTUVWXYZ");
       await expect(page.getByRole("tooltip")).toContainText("dépasse");

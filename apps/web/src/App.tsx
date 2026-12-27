@@ -3875,7 +3875,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
       const page = await activeDocument.pdfDocument.getPage(sourceIndex + 1);
       if (generation !== watermarkGeneration.current) return;
       const [x0, y0, x1, y1] = page.view;
-      if (native && /[^ -~]/.test(draft.text)) throw new Error("Utilisez une seule ligne de caractères ASCII pour ce filigrane.");
+      if (native && /[^ -~¡-¬®-ÿ]/.test(draft.text)) throw new Error("Utilisez une seule ligne de caractères ASCII ou Latin-1 imprimables pour ce filigrane.");
       edits.push(createWatermark(sourceIndex + 1, { x0, y0, x1, y1 }, draft, groupId));
     }
     if (generation === watermarkGeneration.current) setWatermarkPreview({ documentId: activeDocument.id, edits });
