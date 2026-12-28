@@ -63,7 +63,11 @@ git rev-parse HEAD
 git tag --list
 ```
 
-Appliquer le [contrôle de session](FIRST_WAVE.md#3-ouvrir-la-session) avant toute écriture et les [prompts individuels](FIRST_WAVE_PROMPTS.md) pour les cinq racines. Vérifier chaque parent DONE sur la base de départ confirmée. En cas de nouvel identifiant Git, de clone différent, de reprise ou de branche inattendue, suspendre et faire reconfirmer l’identité et la base. Ne jamais substituer le dernier HEAD à la réservation. Conserver les commits et les travaux précédents.
+Pour les tickets MIG-NNN qui relèvent du profil de première vague, appliquer le [contrôle de session](FIRST_WAVE.md#3-ouvrir-la-session) avant toute écriture et utiliser les [prompts individuels](FIRST_WAVE_PROMPTS.md) pour les cinq racines. Vérifier chaque parent DONE sur la base de départ confirmée.
+
+Pour un mandat transversal direct, vérifier avant toute écriture la racine du dépôt, l’état Git, la branche et le HEAD attendus, la référence confirmée du registre central et le commit de réservation. Vérifier dans le registre l’autorisation du mainteneur, la réservation unique IN_PROGRESS, l’identité de l’exécutant et le périmètre. Vérifier aussi les prérequis applicables et l’ascendance de leurs SHA intégrés. Le profil de contrôle DOC reste obligatoire, avec consignation des résultats et traitement de tout échec selon les règles de qualification du programme.
+
+En cas de nouvel identifiant Git, de clone différent, de reprise ou de branche inattendue, suspendre et faire reconfirmer l’identité et la base. Ne jamais substituer le dernier HEAD à la réservation. Conserver les commits et les travaux précédents.
 
 Vérifier le chemin avec git rev-parse --show-toplevel. Réserver ports Vite et FastAPI, répertoires de rapports, caches npm/uv et environnement virtuel par ticket et tentative, CARGO_TARGET_DIR et profil de données de test. Vérifier la réécriture de target dans le script Linux. Si ports historiques nécessaires, sérialiser, ou lancer ses propres serveurs et configurer QA_SKIP_WEBSERVERS, QA_BASE_URL et QA_BACKEND_URL dans les origines permises. Sérialiser les tests installés qui partagent un identifiant d’application, un profil ou l’instance unique. Le répertoire QA de debug ne suffit pas à isoler une installation. Contrôler PID, hash et challenge. Ne jamais réutiliser un processus inconnu. Ne pas supprimer un worktree, stasher, reset, clean, rebase, amend, fetch/pull implicite, forcer, pousser ou fusionner sans autorisation. Préserver les travaux parallèles, ne pas s’approprier une branche existante.
 
