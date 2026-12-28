@@ -12,6 +12,8 @@ LINK = re.compile(r"\]\(\s*(?:<([^>]+)>|([^\s)]+))")
 REFERENCE = re.compile(r"^ {0,3}\[[^\]]+\]:\s*(?:<([^>]+)>|(\S+))")
 HEADING = re.compile(r"^ {0,3}#{1,6}\s+(.*?)\s*#*\s*$")
 ANCHOR = re.compile(r"""\b(?:id|name)=["']([^"']+)["']""")
+MUPDF_README = "apps/desktop/src-tauri/vendor/mupdf-0.8.0/README.md"
+MUPDF_EXAMPLE = "./examples/shape_demo.rs"
 
 
 def markdown_lines(path):
@@ -49,6 +51,7 @@ def main():
     ).decode().strip("\0").split("\0")
     checked = 0
     evidence = 0
+    exceptions = []
     broken = []
     cache = {}
     for name in files:
@@ -66,7 +69,18 @@ def main():
                     continue
                 checked += 1
                 if not target.is_relative_to(ROOT) or not target.exists():
-                    broken.append(f"{name}:{number}: missing {raw}")
+                    if (
+                        name == MUPDF_README
+                        and raw == MUPDF_EXAMPLE
+                        and target == source.parent / "examples/shape_demo.rs"
+                        and not exceptions
+                    ):
+                        # WORKFLOW-001: this upstream example is absent from the vendored subset.
+                        exceptions.append(
+                            f"{name}:{number}: {raw} absent from vendored subset (WORKFLOW-001)"
+                        )
+                    else:
+                        broken.append(f"{name}:{number}: missing {raw}")
                 elif dest.fragment and target.suffix.lower() == ".md":
                     if target not in cache:
                         cache[target] = anchors(target)
@@ -74,7 +88,12 @@ def main():
                         broken.append(f"{name}:{number}: unknown anchor {raw}")
     for error in broken:
         print(error)
-    print(f"{checked} internal links checked, {len(broken)} broken, {evidence} local evidence links exempt.")
+    for reason in exceptions:
+        print(f"Documented exception: {reason}")
+    print(
+        f"{checked} internal links checked, {len(broken)} broken, "
+        f"{evidence} local evidence links exempt, {len(exceptions)} documented exceptions."
+    )
     return bool(broken)
 
 

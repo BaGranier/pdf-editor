@@ -14,6 +14,9 @@ from urllib.parse import unquote, urlsplit
 DOC = Path(__file__).resolve().parent
 ROOT = DOC.parents[1]
 ID = r"MIG-\d{3}"
+FEATURE_ID = r"[A-Z][A-Z0-9]*(?:-[A-Z][A-Z0-9]*)*-[0-9]{3}"
+FEATURE_SECTION = "## Mandats documentaires et par fonctionnalité"
+FEATURE_HEADER = "| Mandat | Agent | Statut | Branche |"
 STATES = {"BACKLOG", "READY", "IN_PROGRESS", "REVIEW", "VALIDATED", "DONE", "BLOCKED"}
 
 
@@ -97,6 +100,80 @@ def check_session(ticket: str, owner: str, base: str) -> None:
     print(f"{ticket} {branch} {base} — verify resources and permissions separately")
 
 
+def feature_mandates(content: str, approved: bool) -> dict[Path, str]:
+    lines = content.splitlines()
+    require(lines.count(FEATURE_SECTION) == 1, "Missing or duplicate feature section")
+    start = lines.index(FEATURE_SECTION) + 1
+    end = next(
+        (i for i in range(start, len(lines)) if lines[i].startswith("## ")), len(lines)
+    )
+    section = lines[start:end]
+    require(section.count(FEATURE_HEADER) == 1, "Missing or duplicate feature table")
+    rows = {}
+    for i, line in enumerate(lines):
+        line = line.strip()
+        if not line.startswith("|"):
+            continue
+        if not start <= i < end:
+            require(
+                not re.match(r"\|\s*\[(?!MIG-)" + FEATURE_ID + r"\]", line),
+                "Feature mandate outside its table",
+            )
+            continue
+        if line in {FEATURE_HEADER, "|---|---|---|---|"}:
+            continue
+        match = re.fullmatch(
+            rf"\| \[({FEATURE_ID})\]\(([^)]+)\) \| ([^|]+) \| (\w+) \| ([^|]+) \|",
+            line,
+        )
+        require(match, f"Malformed feature mandate: {line}")
+        key, link, owner, state, branch = match.groups()
+        owner, branch = owner.strip(), branch.strip()
+        require(not key.startswith("MIG-"), f"{key} reserved migration namespace")
+        require(link == f"tickets/{key}.md", f"{key} noncanonical ticket path")
+        ticket = DOC / link
+        require(ticket not in rows, f"{key} duplicated")
+        require(
+            re.fullmatch(rf"# {key} — .+", read(ticket).partition("\n")[0]),
+            f"{key} title mismatch",
+        )
+        require(state in STATES and (approved or state == "BACKLOG"), f"{key} gate")
+        rows[ticket] = state
+        if state in {"BACKLOG", "READY"} or (
+            state == "BLOCKED" and owner == branch == "—"
+        ):
+            require(owner == branch == "—", f"{key} unexpected assignment")
+            continue
+        require(
+            owner not in {"", "—"}
+            and re.fullmatch(rf"(?:agent/|migration/{key}-)[A-Za-z0-9][A-Za-z0-9_-]*", branch),
+            f"{key} invalid assignment",
+        )
+        log = [line for line in lines if re.match(rf"\|\s*{key}\s*\|", line)]
+        require(log, f"{key} missing reservation log")
+        entry = [value.strip() for value in log[-1].strip("|").split("|")]
+        require(
+            len(entry) == 9
+            and all(value not in {"", "—"} for value in entry)
+            and re.fullmatch(r"[a-f0-9]{40}", entry[1])
+            and entry[2] == owner
+            and entry[3].casefold() != owner.casefold(),
+            f"{key} invalid reservation log",
+        )
+        dates = entry[5].split("/")
+        require(
+            len(dates) == 2 and all(value.endswith("Z") for value in dates),
+            f"{key} reservation interval must be UTC",
+        )
+        require(
+            datetime.fromisoformat(dates[0]) < datetime.fromisoformat(dates[1]),
+            f"{key} invalid reservation interval",
+        )
+        if state == "IN_PROGRESS":
+            integrated(entry[1], f"{key} reservation base")
+    return rows
+
+
 def registry() -> dict[str, list[str]]:
     content = read(DOC / "TICKET_REGISTRY.md")
     gate = re.findall(r"^PLAN_(APPROVED|APPROVAL_REQUIRED)$", content, re.M)
@@ -110,6 +187,7 @@ def registry() -> dict[str, list[str]]:
         integrated(sha, "Approved plan")
     else:
         require(not decisions, "Decision conflicts with pending plan")
+    features = feature_mandates(content, gate == ["APPROVED"])
     # The maintainer's cross-cutting mandates are registered outside the 71-node DAG.
     missions = {
         "MIG-MVP-001": "MIG-MVP-001_NATIVE_BACKEND_MVP.md",
@@ -234,13 +312,17 @@ def registry() -> dict[str, list[str]]:
         require(len(parents) == len(set(parents)), f"{key} duplicate edge")
         rows[key] = (ticket, parents, state)
     require(
-        sum(state == "IN_PROGRESS" for _, _, state in rows.values()) + active_missions <= 1,
+        sum(state == "IN_PROGRESS" for _, _, state in rows.values())
+        + active_missions
+        + sum(state == "IN_PROGRESS" for state in features.values())
+        <= 1,
         "Multiple tickets in progress",
     )
     require(
         rows and {
             *(DOC / "tickets" / name for name in missions.values()),
             *(v[0] for v in rows.values()),
+            *features,
         } == set((DOC / "tickets").rglob("*.md")) - {DOC / "tickets" / "QA_WINDOWS_MIG_MVP_002.md"},
         "Missing or unregistered tickets",
     )

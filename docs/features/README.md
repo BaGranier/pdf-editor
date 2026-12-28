@@ -17,11 +17,12 @@ Chaque ligne est un point d’entrée pour préparer un ticket. Le contrat décr
 
 Les nouveaux mandats utilisent `FAMILLE-NNN` avec un numéro à trois chiffres, dans le chemin canonique `docs/migration-native/tickets/FAMILLE-NNN.md`. `WORKFLOW`, `QA-CORPUS` et `INFRA` désignent les mandats transversaux. Le coordinateur vérifie l’unicité de l’ID dans le registre et les fiches avant inscription. Les nouveaux tickets suivent le [modèle par fonctionnalité](../migration-native/FEATURE_TICKET_TEMPLATE.md), citent les lignes Fxx et MIG applicables et décrivent leur chevauchement avec les mandats déjà présents. Les fiches MIG-NNN et MIG-MVP conservent leurs chemins, dépendances, amendements, rapports, SHA et preuves. Tout effet sur un critère, une dépendance ou un gate historique relève de l’autorité du programme.
 
-Le [contrôle documentaire de migration](../migration-native/check.py) vérifie un
-inventaire fermé de fiches historiques et transversales. Au prévol de
-WORKFLOW-001, sa présence sous `tickets/` déclenche déjà un échec d’inventaire.
-La convention d’emplacement requiert l’extension autorisée du contrôleur avant
-validation des nouvelles fiches. Cette extension relève d’un mandat ultérieur.
+Le [contrôle documentaire de migration](../migration-native/check.py) vérifie
+les fiches de la table des mandats par fonctionnalité et les compte dans la
+réservation unique. Une affectation pointe vers la branche de session
+`agent/…` ou `migration/FAMILLE-NNN-…` et doit correspondre à la dernière
+entrée du journal. Les fiches READY et BACKLOG restent sans affectation.
+Le graphe historique et son contrôle `--session` restent propres aux MIG-NNN.
 
 ## Briefs à instruire
 
