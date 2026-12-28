@@ -144,7 +144,7 @@ Voir le [modèle par fonctionnalité](FEATURE_TICKET_TEMPLATE.md) et les [briefs
 
 | Mandat | Agent | Statut | Branche |
 |---|---|---|---|
-| [WORKFLOW-001](tickets/WORKFLOW-001.md) | Codex | IN_PROGRESS | agent/20261228T095356153328Z |
+| [WORKFLOW-001](tickets/WORKFLOW-001.md) | Codex | VALIDATED | agent/20261228T095356153328Z |
 
 **28 décembre 2026.** [Remise et recette WORKFLOW-001](tickets/WORKFLOW-001.md#exécution-du-28-décembre-2026).
 Candidat `64d00f1ced989bd33842ed9f000016922fe98362`. QA indépendante par
@@ -152,6 +152,12 @@ Candidat `64d00f1ced989bd33842ed9f000016922fe98362`. QA indépendante par
 de `check.py` et le lien du README MuPDF. USER reste NOT_RUN, intégration PENDING.
 Reprise après arbitrage du mainteneur sur les contrôles DOC. La réservation
 de réalisation locale est rendue. Aucune décision sur les autres lignes.
+
+**28 décembre 2026 · reprise après arbitrage.** [Requalification et recette](tickets/WORKFLOW-001.md#17-requalification-indépendante-et-recette).
+Terra Medium a rendu PASS sur `8650f23f008aba008b772959879aef47caff16ae`
+pour les contrôles du registre et des liens. L’unique exception autorisée
+concerne l’exemple documentaire absent du vendor MuPDF 0.8.0. USER reste
+NOT_RUN et l’intégration PENDING. La réservation de reprise est rendue.
 
 ## Mission transversale du 20 décembre 2026
 

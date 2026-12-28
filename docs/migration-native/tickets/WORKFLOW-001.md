@@ -437,3 +437,63 @@ concordaient à `f2d261837d61b06ef4e383525a19335d3306a4d7` avant réservation.
 Le clone courant présente les précédents commits de remise sous de nouveaux
 identifiants. Les anciens SHA cités plus haut restent les références des
 verdicts historiques et ne sont pas utilisés pour qualifier cet amendement.
+
+## §16 Reprise et contrôles après arbitrage
+
+La réservation `c7d4b1c592d171a82dc707daed710abec6d4539a` fixe le périmètre et
+la base de reprise. Candidat `8650f23f008aba008b772959879aef47caff16ae`.
+Dans le clone courant, les commits locaux de la remise précédente apparaissent
+sous les références `dc8a067`, `c139b00`, `3f49eb0` et `f2d2618`, dans
+l’ordre des mêmes sujets. Les verdicts datés ci-dessus restent attachés aux SHA
+sur lesquels ils ont été rendus.
+
+- [Contrôleur du registre](../check.py) · contrôle des identifiants, de la
+  correspondance entre lignes et fiches, des états, de l’affectation et de sa
+  dernière entrée au journal. Les mandats directs participent à la réservation
+  unique avec les missions MVP et le graphe MIG-NNN. Le calcul du graphe et le
+  contrôle de session de la première vague restent en place.
+- [Tests ciblés](../test_session.py) · mandat inédit, cas nominal et conflits
+  entre familles, fiche manquante ou non inscrite, chemin non canonique,
+  doublon, état ou dernière réservation invalides et contrôles historiques.
+- [Contrôleur des liens](../../../scripts/check-doc-links.py) · une seule
+  occurrence de `./examples/shape_demo.rs` depuis
+  `apps/desktop/src-tauri/vendor/mupdf-0.8.0/README.md` est signalée comme
+  exception quand le fichier manque dans ce sous-ensemble vendored. Tout autre
+  lien cassé et tout doublon restent des erreurs. Réexaminer l’exception à la
+  prochaine mise à jour du vendor. Cette décision porte sur le lien
+  documentaire. Le vendor et les réserves de MIG-001 sont conservés.
+
+## §17 Requalification indépendante et recette
+
+Le 28 décembre 2026, `workflow_unblock_qa` a rendu **PASS DOC** sur
+`8650f23f008aba008b772959879aef47caff16ae` dans le checkout propre
+`/workspace`, Linux x86_64 et Python 3.12.16. Luna étant indisponible,
+le lanceur a exécuté la revue sur **Terra Medium (`gpt-6.1-terra`, `medium`)**
+en contexte neuf, avec le mandat et le SHA candidat. Le relecteur était
+distinct de l’auteur.
+
+| Contrôle indépendant | Résultat |
+|---|---|
+| `git diff --check f2d2618..HEAD` et `git diff --cached --check` | Codes 0. Branche, ascendance, réservation et périmètre vérifiés. |
+| `python -B docs/migration-native/check.py` | Code 0. 71 tickets, 104 arêtes, 34 niveaux, 1 083 liens locaux. |
+| `python -B -m unittest discover -s docs/migration-native -p test_session.py -v` | Code 0. 9 tests réussis, avec régressions d’inventaire et de réservation. |
+| `python -B scripts/check-doc-links.py` | Code 0. 1 548 liens contrôlés, 0 cassé, 4 liens de preuves locales exemptés, 1 exception MuPDF approuvée. |
+| Simulation de liens manquants en mémoire | Autre exemple, autre README, autre version, fragment et doublon rejetés. |
+| `sha256sum --quiet -c docs/migration-native/fixtures.sha256` | Code 0. Empreintes conformes. |
+
+Build produit, campagnes fonctionnelles et nettoyage `NOT_RUN`.
+Le [registre](../TICKET_REGISTRY.md) porte `VALIDATED` pour la QA du candidat.
+DEV `IMPLEMENTED`, QA `PASS` sur `8650f23`, USER `NOT_RUN`,
+intégration `PENDING`. Aucun SHA de recette ou d’intégration n’est renseigné.
+
+### Recette mainteneur après amendement
+
+1. Rejouer les deux contrôles documentaires et les tests ciblés ci-dessus.
+   Vérifier le code 0, l’absence de lien cassé et la seule exception MuPDF.
+2. Relire le registre. Vérifier la qualification de WORKFLOW-001, l’absence de
+   réservation active et le maintien de MIG-001 à `BLOCKED`.
+3. Reprendre [la recette documentaire initiale](#recette-mainteneur-préparée-5-à-10-minutes)
+   pour l’index, le relais PAGES-001 et la conservation des artefacts.
+   Examiner la politique sur un cas fictif, sans exécuter d’archivage.
+4. Consigner le SHA de recette, le résultat et les réserves éventuelles.
+   L’autorisation d’intégration appartient au mainteneur.
