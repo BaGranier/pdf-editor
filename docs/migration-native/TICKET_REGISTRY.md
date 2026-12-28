@@ -143,7 +143,14 @@ Voir le [modèle par fonctionnalité](FEATURE_TICKET_TEMPLATE.md) et les [briefs
 
 | Mandat | Agent | Statut | Branche |
 |---|---|---|---|
-| [WORKFLOW-001](tickets/WORKFLOW-001.md) | Codex, DEV workflow_dev | IN_PROGRESS | agent/20261228T092307159530Z |
+| [WORKFLOW-001](tickets/WORKFLOW-001.md) | Codex, DEV workflow_dev | BLOCKED | agent/20261228T092307159530Z |
+
+**28 décembre 2026.** [Remise et recette WORKFLOW-001](tickets/WORKFLOW-001.md#exécution-du-28-décembre-2026).
+Candidat `64d00f1ced989bd33842ed9f000016922fe98362`. QA indépendante par
+`workflow_qa`, Luna indisponible. Qualification FAIL sur l’inventaire fermé
+de `check.py` et le lien du README MuPDF. USER reste NOT_RUN, intégration PENDING.
+Reprise après arbitrage du mainteneur sur les contrôles DOC. La réservation
+de réalisation locale est rendue. Aucune décision sur les autres lignes.
 
 ## Mission transversale du 20 décembre 2026
 

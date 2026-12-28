@@ -317,3 +317,106 @@ git show --stat --oneline HEAD
 ```
 
 Ne pas pousser, ne pas intégrer sur la branche de référence et ne pas inscrire un visa humain fictif. La clôture est subordonnée à l'approbation du mainteneur.
+
+## Exécution du 28 décembre 2026
+
+### Réservation et réalisation
+
+Branche de session `agent/20261228T092307159530Z`, checkout unique `/workspace`
+sous Linux x86_64. Le mainteneur a mandaté cette intervention documentaire.
+La base centrale locale et le HEAD avant réservation étaient
+`ff7880d9f47d2d73a89c6a4c62dce3eaadda160b`. La réservation unique est enregistrée
+dans le [registre](../TICKET_REGISTRY.md) par `bf3e0912a1721ba4a48df775a3d214f53ede6b1e`.
+La comparaison avec `main` est indisponible dans ce clone. La branche centrale est
+restée sur la base de départ.
+
+| Phase | Référence et résultat |
+|---|---|
+| DEV | `08e4aac3330b1e442b5254c6a6e08dab1644f1d9` · index des dix familles et sept briefs à instruire, relais séquentiels, modèle ciblé, niveaux de QA et politique de conservation. |
+| QA initiale | `08e4aac3330b1e442b5254c6a6e08dab1644f1d9` · FAIL sur les deux contrôles documentaires obligatoires détaillés ci-dessous. |
+| FIX | `64d00f1ced989bd33842ed9f000016922fe98362` · protocole Git des mandats directs et limites d’écriture de QA rendus explicites. |
+| Nouvelle QA | `64d00f1ced989bd33842ed9f000016922fe98362` · clarifications vérifiées. FAIL réitéré sur les deux contrôles obligatoires. |
+
+Codex a coordonné la réservation et les commits. DEV et FIX ont été confiés à
+`workflow_dev` avec la sélection `gpt-6.2-sol` et l’effort `medium` acceptés
+par le lanceur. La QA a été confiée à `workflow_qa`, exécutant distinct en
+lecture seule avec un contexte neuf, le mandat et le SHA. Luna était absent du
+catalogue. Le relecteur a utilisé les réglages par défaut du lanceur, dont la
+variante et l’effort exacts restent indisponibles. L’effort exact de la session
+de coordination et la consommation de tokens par rôle n’étaient pas exposés.
+Les profils persistants du harnais Podman restent à qualifier.
+
+- Les deux AGENTS.md et le [protocole de relais](../../agent-workflow.md)
+  couvrent les rôles, la reprise et le passage des résultats au registre. Le
+  guide contient une [passation PAGES-001](../../agent-workflow.md#exemple-pédagogique-pages-001).
+- L’[index des familles](../../features/README.md), les index documentaire et
+  migration et la [parité](../FEATURE_PARITY.md) relient les contrats aux preuves
+  et chantiers historiques. Le [modèle par fonctionnalité](../FEATURE_TICKET_TEMPLATE.md)
+  complète le modèle MIG. La [stratégie QA](../TEST_STRATEGY.md) garde les profils
+  existants et précise la preuve attendue selon la couche et le plan de corpus.
+- La [politique de conservation](../../artifact-retention.md) est référencée
+  depuis les guides agents et développement. `retire_session()` déplace
+  intégralement le clone et son état sous `.agent/archive/`, fichiers ignorés
+  compris, tandis que les volumes dédiés restent à part. Il manque un inventaire
+  et un export sélectif avec exclusions effectives. Les preuves uniquement
+  présentes dans les sorties ignorées ou les temporaires doivent être promues.
+  INFRA-001 devra démontrer ces propriétés sur un workspace factice. La
+  taille récupérable reste à mesurer.
+
+### Contrôles DOC et revue indépendante
+
+| Contrôle | Résultat et portée |
+|---|---|
+| `git diff --check`, `git diff --cached --check` et contrôle des deltas depuis la base et entre candidats | Code 0. Périmètre Markdown vérifié. |
+| `sha256sum --quiet -c docs/migration-native/fixtures.sha256` | Code 0. Empreintes des fixtures de référence. |
+| `python -B scripts/check-doc-links.py` | Code 1 sur la base et les deux candidats. De 5 à 1 lien cassé et 4 liens de preuves locales exemptés. Les candidats contrôlent 1 533 liens. Quatre liens historiques ont retrouvé leur ancre dans DEVELOPMENT.md. Le lien du README MuPDF vers `./examples/shape_demo.rs` demeure cassé dans le vendor. |
+| `python -B docs/migration-native/check.py` | Code 1, `Missing or unregistered tickets`, reproduit sur la base `ff7880d` et les deux candidats. Le contrôleur ignore les mandats directs dans le comptage automatique des réservations et son inventaire fermé rejette WORKFLOW-001 depuis l’ajout de la fiche. Une seule réservation active a été vérifiée par lecture du registre. Le profil `--session` de la première vague cible les IDs MIG-NNN et ne qualifie pas ce mandat direct. |
+
+La revue indépendante a vérifié les deux SHA, la comparaison Git, le registre,
+les portes, le template, le protocole de QA et les scripts d’archivage en lecture
+seule. Ses deux verdicts sont **FAIL**. La nouvelle QA confirme l’absence
+d’anomalie introduite par le FIX sur les deux documents revus. Les échecs
+hérités restent bloquants pour le gate DOC. Aucune exception du mainteneur
+n’a été enregistrée. Builds, compilation, tests produit, essais Podman,
+génération de corpus, nettoyage et archivage effectif sont `NOT_RUN`.
+
+### État de reprise
+
+```yaml
+base_sha: bf3e0912a1721ba4a48df775a3d214f53ede6b1e
+candidate_sha: 64d00f1ced989bd33842ed9f000016922fe98362
+qa_tested_sha: 64d00f1ced989bd33842ed9f000016922fe98362
+user_tested_sha: null
+dev: IMPLEMENTED
+qa: FAIL
+user: NOT_RUN
+integration: PENDING
+integrated_sha: null
+next_action: Arbitrage mainteneur sur les deux échecs DOC avant reprise de la qualification.
+```
+
+Le registre porte `BLOCKED`. Pour rouvrir la qualification, autoriser la prise
+en charge des mandats directs dans le contrôleur du registre et la résolution du
+lien du vendor dans un périmètre approprié, ou consigner une décision explicite
+et bornée selon [le protocole](../AGENTS.md). Les briefs restent à instruire.
+MIG-001 reste `BLOCKED`, les missions MIG-MVP `PARTIAL` et les ADR `PROPOSED`.
+
+### Recette mainteneur préparée (5 à 10 minutes)
+
+Le mainteneur peut parcourir le dossier dès maintenant. Reporter le visa formel
+jusqu’à une QA admissible sur un SHA explicite.
+
+1. Depuis [l’index documentaire](../../README.md), retrouver les familles,
+   les contrats et la fiche de parité. Vérifier que les tickets historiques
+   restent accessibles aux chemins d’origine.
+2. Lire le [relais PAGES-001](../../agent-workflow.md#exemple-pédagogique-pages-001)
+   avec le [modèle](../FEATURE_TICKET_TEMPLATE.md). Suivre base, candidat, QA,
+   FIX, requalification et visa dans un seul checkout. Le brief reste sans réservation.
+3. Vérifier le [registre](../TICKET_REGISTRY.md) et les deux échecs DOC ci-dessus.
+   Une QA bloquante laisse le ticket ouvert et le visa humain en attente.
+4. Examiner un cas fictif dans la [politique de conservation](../../artifact-retention.md).
+   Une session active garde sa cible Cargo. L’archive sélective garde une
+   recette et les preuves récupérables, avec exclusion des builds, caches et
+   fichiers privés. L’archive locale de reprise conserve le clone entier.
+5. Après levée du blocage et nouvelle qualification, inscrire le SHA de recette,
+   le résultat, les réserves éventuelles et la décision d’intégration.
