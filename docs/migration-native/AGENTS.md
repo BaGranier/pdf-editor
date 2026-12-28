@@ -18,6 +18,26 @@ Lire [README](README.md), [décision du mainteneur](PLAN_APPROVAL.md), [revue](A
 
 Le registre est seul officiel. Le statut initial dans le ticket est immuable. Les journaux portent des propositions datées. L’accord global du mainteneur est enregistré pour le plan à `be3a13f56ba0c72282a040cc21c2118e9974bf20`. Codex est mandaté comme coordinateur et intégrateur du programme. Il tient seul le registre, vérifie les autorisations propres à chaque phase et ne se substitue ni au mainteneur ni au relecteur indépendant. Les types, priorités et tailles du [modèle](TICKET_TEMPLATE.md) correspondent au registre. XS/S/M/L/XL = estimations relatives, scinder tout XL avant réservation si deux résultats peuvent être validés séparément. P0 bloque le programme ou l’intégrité, P1 préserve une fonction attendue, P2 amélioration secondaire, sans dispense de parité.
 
+## Mandats documentaires et par fonctionnalité
+
+Pour les mandats transversaux directs inscrits au registre, compléter la lecture
+par l’[index des fonctionnalités](../features/README.md), le
+[modèle ciblé](FEATURE_TICKET_TEMPLATE.md), le [protocole de relais](../agent-workflow.md)
+et la [politique de conservation](../artifact-retention.md). Le mainteneur
+autorise chaque mandat. Le coordinateur applique la même réservation unique et
+consigne séparément le SHA de référence central, le commit de réservation et le
+HEAD exact à recevoir dans la session si la réservation est enregistrée sur
+cette branche. Les règles historiques de la première vague restent applicables
+aux tickets MIG-NNN qui en relèvent. Un mandat direct peut être hors du graphe
+historique. Les portes, dépendances et preuves du programme restent applicables
+dès qu’il affecte le périmètre correspondant.
+
+Le registre conserve ses états. Le rapport du ticket garde séparément le
+résultat DEV, la QA indépendante, le visa USER et l’intégration. Garder les
+caches actifs et le même checkout d’une phase à l’autre. Avant reprise,
+vérifier le journal, le SHA candidat et la disponibilité des preuves. La
+qualification du candidat et l’autorisation d’application restent distinctes.
+
 ## Lecture des amendements et attribution
 
 ARCH-003 autorise la révision du dossier. Les §§1–14 historiques restent conservés. Une correction explicite au §15 prime, y compris pour les prérequis du §4 et les observations contradictoires. Lire et prouver les critères complémentaires A1… avec C1… aux §§16 et 17. Les listes du registre et les [portes d’entrée](MIGRATION_PLAN.md) s’appliquent ensemble. Une autorisation documentaire ne constitue ni une réservation ni une décision d’ADR.
@@ -30,7 +50,7 @@ Sol High par défaut pour une implémentation délimitée. Sol Medium convient �
 
 ## Réserver sans service externe
 
-Un coordinateur séquentiel sur la branche d’intégration traite toutes les demandes. Consigner le SHA de registre attendu, l’auteur, le tiers de revue, le périmètre exact des chemins et interfaces, l’hôte, les ports, le profil OS et l’échéance. Une réservation expirée impose réexamen et transfert explicite avec conservation de la branche et du journal. Protéger /workspace/.cache/arch-001 contre toute purge. Vérifier deux fois HEAD et état de la ligne avant d’attribuer l’ID, consulter git worktree list --porcelain et git branch --list 'migration/*', vérifier absence d’autre branche pour l’ID et de conflit de contrat. Dans des clones indépendants, exiger un seul registre de référence et un acquittement nominatif du coordinateur, jamais une auto-réservation locale. Bloquer les demandes concurrentes jusqu’à décision. Consigner IN_PROGRESS, agent réel et branche dans un commit du coordinateur. Le SHA de ce commit ou un descendant convenu est la base de départ. Au départ, la base doit correspondre à HEAD et à la tête locale du registre central. La branche de session peut être celle fournie par le lanceur (`agent/…`) ou une branche `migration/MIG-NNN-…` préparée par le coordinateur dans le même checkout. La consigner exactement. Ne pas travailler sur main, sur la branche d’intégration ou en HEAD détachée. Le coordinateur ne réserve aucun autre ticket tant qu’une ligne est IN_PROGRESS. En fin de session, transmettre les SHA et les preuves, puis attendre la prise en compte du statut par le coordinateur avant une nouvelle exécution. Vérifier que les SHA intégrés des dépendances sont ancêtres avec `git merge-base --is-ancestor SHA BASE`. Un statut sans preuve ne suffit pas.
+Un coordinateur séquentiel sur la branche d’intégration traite toutes les demandes. Consigner le SHA de registre attendu, l’auteur, le tiers de revue, le périmètre exact des chemins et interfaces, l’hôte, les ports, le profil OS et l’échéance. Une réservation expirée impose réexamen et transfert explicite avec conservation de la branche et du journal. Protéger /workspace/.cache/arch-001 contre toute purge. Vérifier deux fois HEAD et état de la ligne avant d’attribuer l’ID, consulter git worktree list --porcelain et git branch --list 'migration/*', vérifier absence d’autre branche pour l’ID et de conflit de contrat. Dans des clones indépendants, exiger un seul registre de référence et un acquittement nominatif du coordinateur, jamais une auto-réservation locale. Bloquer les demandes concurrentes jusqu’à décision. Consigner IN_PROGRESS, agent réel et branche dans un commit du coordinateur. Le SHA de ce commit ou un descendant convenu est la base de départ. Au départ, la base doit correspondre à HEAD et à la tête locale du registre central pour les tickets du graphe. Pour une réservation transversale directe consignée sur la branche de session, vérifier HEAD contre le commit de réservation et le registre central contre sa référence confirmée. La branche de session peut être celle fournie par le lanceur (`agent/…`) ou une branche `migration/MIG-NNN-…` préparée par le coordinateur dans le même checkout. La consigner exactement. Ne pas travailler sur main, sur la branche d’intégration ou en HEAD détachée. Le coordinateur ne réserve aucun autre ticket tant qu’une ligne est IN_PROGRESS. En fin de session, transmettre les SHA et les preuves, puis attendre la prise en compte du statut par le coordinateur avant une nouvelle exécution. Vérifier que les SHA intégrés des dépendances sont ancêtres avec `git merge-base --is-ancestor SHA BASE`. Un statut sans preuve ne suffit pas.
 
 ```bash
 git status --short --branch

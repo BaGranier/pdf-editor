@@ -54,6 +54,43 @@ Rendre les deux sorties avec la même version de Poppler, profil sRGB, fond blan
 - **OCR et conversion.** Fra, eng et mélange, orientation des pixels distincte de /Rotate, scan, image et texte, erreur par page, sélection et contrôle de la couche, origine déjà OCRisée, détection autour de huit caractères alphanumériques, timeout et modèle altéré. Vérifier contenus UTF-8/HTML inertes, MIME et CRC du ZIP, DPI et ordres, OOXML relations et sections puis rendu LibreOffice et édition réelle.
 - **Résilience.** Chiffrement, source vide, très grande, malformée et données tronquées. Tester avant et après limites, accès refusé, chemin Unicode, alias, volume plein, fichiers verrouillés, interruption avant et après rename, ACK perdu, enfant orphelin et récupération au redémarrage. Vérifier les modes legacy et natif, capacité manquante, génération révoquée et annulation pendant transfert/traitement.
 
+## Qualification des tickets par fonctionnalité
+
+Les [relais DEV, QA, FIX et USER](../agent-workflow.md) s’appuient sur les
+profils existants, en choisissant les contrôles selon le risque et les critères
+du mandat. Chaque tentative indique son SHA, son niveau effectivement exécuté
+et ses limites. Consigner NOT_RUN pour chaque étape non exécutée.
+
+| Niveau | Preuve attendue |
+|---|---|
+| Unitaire ou Core isolé | Logique déterministe, géométrie, cas limites, état et erreurs locales. |
+| IPC simulée | Contrat côté interface, erreurs et transitions avec réponses contrôlées. |
+| Vraie WebView Tauri et IPC | Appel au binaire candidat par la WebView de l’OS, réponses et effets vérifiés avec le Core réel. |
+| Dialogues réels | Sélecteur OS dans une session graphique, annulation et destination choisie, résultat contrôlé sur disque. Un dialogue simulé conserve le niveau correspondant à ses limites. |
+| Paquet installé | Installation et fonctionnement du paquet exact sur cible qualifiée, démarrage, dépendances et comportement hors ligne requis. |
+| Recette matérielle USER | Gestes et environnement réels, poste et SHA relevés. Le mainteneur renseigne le visa. |
+
+Après une mutation PDF, rouvrir le fichier effectivement écrit et contrôler le
+résultat avec un oracle indépendant proportionné, par exemple QPDF pour la
+structure, pypdf pour les objets et destinations, Poppler pour le rendu ou
+l’extraction. Comparer les SHA des sources pertinentes avant et après,
+inventorier les contenus non ciblés et contrôler les refus légitimes avant
+mutation. Un refus systématique sur un cas ordinaire attendu compte comme un
+écart de compatibilité. Le masque visuel laisse des contenus récupérables. Le
+biffage sécurisé suit le protocole EXP. Une sonde ou un oracle OCR externe mesure
+ses propres résultats. La qualification de l’OCR produit exige l’exécution du
+profil natif concerné.
+
+[QA-CORPUS-001](../features/README.md#briefs-à-instruire) préparera des
+reproductions synthétiques déterministes et oracles pour trois profils réels.
+C01 couvre la structure et la navigation. C02 couvre la complexité graphique et
+les anomalies tolérables. C03 couvre un scan avec couche textuelle invisible et
+modification vectorielle. Conserver les fixtures et manifestes existants.
+Garder les originaux de recette privés et autoriser explicitement toute
+réutilisation avec provenance vérifiée. Le corpus futur ne constitue une preuve
+qu’après une exécution documentée. Suivre la [politique de
+conservation](../artifact-retention.md) pour les témoins et résultats filtrés.
+
 ## Quatre protocoles de refus et de non-régression
 
 ### GREF · copie, extraction, fusion et greffe

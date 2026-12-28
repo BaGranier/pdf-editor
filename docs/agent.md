@@ -68,6 +68,19 @@ Official references: [Claude Code setup](https://code.claude.com/docs/en/setup),
 [authentication](https://code.claude.com/docs/en/authentication).
 
 
+## Sequential feature work
+
+For migration and feature tickets, follow the [role handoff protocol](agent-workflow.md)
+and the [official register](migration-native/TICKET_REGISTRY.md). DEV, independent
+QA and FIX use the same mounted checkout and runtime in sequence. Leave the
+runtime running between phases. Record the candidate SHA, phase, report paths
+and next action on disk before any later stop or restart.
+
+The [retention policy](artifact-retention.md) governs evidence, caches and
+private files. The current `agent-archive` command retires the whole clone by
+moving it on the host. A selective archive needs an explicit inventory and
+filtered evidence.
+
 ## Lifecycle and persistence
 
 

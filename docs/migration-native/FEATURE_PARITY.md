@@ -1,5 +1,11 @@
 # Parité observable et écarts historiques
 
+L’[index par fonctionnalité](../features/README.md) renvoie aux identifiants Fxx
+et aux chantiers MIG correspondants, avec le contrat et la preuve datée de
+chaque famille. Ajouter aux nouveaux tickets les identifiants réellement
+concernés et leur profil. Les verdicts et limites des campagnes ci-dessous
+restent attachés à leur date et à leur périmètre.
+
 ## Profil natif du 27 décembre 2026
 
 [Campagnes, limites et recette](tickets/MIG-MVP-004_FONCTIONNALITES_AVANCEES_ET_PDF_COMPLEXES.md#exécution-du-27-décembre-2026).

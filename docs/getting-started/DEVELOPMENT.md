@@ -1,6 +1,12 @@
 # Développement et contrats locaux
 
+Le [guide de conservation des artefacts](../artifact-retention.md) couvre les
+cibles Cargo, builds locaux, caches, preuves de QA et archives de session.
+Conserver les caches actifs pendant les relais de réalisation et de qualification.
+
 ## Prototype desktop natif
+
+<a id="vérifier-le-profil-natif"></a>
 
 Prévoir Node 22, npm, Rust (1.94.0 testé) et les prérequis Tauri. Sous Linux,
 le build MuPDF utilise un compilateur C/C++, Make, binutils et libclang. Le lancement

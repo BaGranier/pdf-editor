@@ -133,12 +133,13 @@ Le coordinateur ajoute une ligne lors du passage à IN_PROGRESS, dans le même c
 | MIG-MVP-003-REWORK-002 | 869245657273b8ac15ff455a0483cdd73c0297a6 | Codex | Mainteneur (recette et revue) | d91ed038f79b Debian 12 x86_64 | 2026-12-24T09:51:00Z/2026-12-24T23:59:59Z | Vite 5173/5174 et référence QA 8000 | apps/web, apps/desktop, scripts, docs, expériences migration, .cache/r2 et sorties QA | Codex GPT-6, effort non exposé |
 | MIG-MVP-003-REWORK-003 | aec2a9d09e8a2bbbe62f0644ee34080da660e2fb | Codex | Mainteneur (recettes Windows et WSLg et revue) | Debian 12 x86-64, WebKitGTK/Xvfb | 2026-12-26 21:29Z à la remise | Vite 5173/5174/5183, référence 8000, Xvfb :77 | apps/web, apps/desktop, expériences MIG-MVP-003 et REWORK-003, documentation, .cache/rework-003 et sorties QA | Codex GPT-6, variante et effort non exposés |
 | MIG-MVP-004 | e192b1ff78b17aa23d0466c2a6a92deb66524add | Codex | Mainteneur (recettes et revue) | 7b0d4cd9b45d Debian 12 x86-64 | 2026-12-27 18:10Z à la remise | Vite 5173/5174, QA 8000, Xvfb :77 | apps/web, apps/desktop, expériences migration, documentation, scripts, .cache/m4 et sorties QA | Codex GPT-6, variante et effort non exposés |
-
 | WORKFLOW-001 | ff7880d9f47d2d73a89c6a4c62dce3eaadda160b | Codex, DEV workflow_dev | Luna si disponible, sinon revue mainteneur à organiser | /workspace · Linux x86_64 · DOC | 2026-12-28T09:26:00Z/2026-12-28T23:59:59Z | aucun | AGENTS.md, index et guides sous docs/, protocole, parité, stratégie, template, registre et fiche WORKFLOW-001 sous docs/migration-native/ · rédaction documentaire exclusive | GPT-6.2 Sol Medium demandé au lanceur pour DEV |
 
 ## Mandats documentaires et par fonctionnalité
 
 Le mainteneur a mandaté directement WORKFLOW-001 sur la branche de session. Les mandats de cette table partagent la réservation unique du registre avec les lignes MIG et les missions transversales. Le tableau historique et son graphe restent les références de couverture de la migration.
+
+Voir le [modèle par fonctionnalité](FEATURE_TICKET_TEMPLATE.md) et les [briefs à instruire](../features/README.md#briefs-à-instruire). Les briefs attendent un mandat et une inscription au registre avant réservation. Le [workflow](../agent-workflow.md#état-de-reprise-et-registre) définit la correspondance avec les statuts historiques.
 
 | Mandat | Agent | Statut | Branche |
 |---|---|---|---|

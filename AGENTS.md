@@ -31,6 +31,21 @@ contract; Python and TypeScript models must not be duplicated there manually.
 - Do not add large binary files unless explicitly requested.
 - Ask before adding new major dependencies.
 
+## Feature tickets and agent handoffs
+
+Use the [feature index](docs/features/README.md) to find the current contract,
+coverage and dated evidence. For migration and feature work under that program,
+read [the migration instructions](docs/migration-native/AGENTS.md) even when
+editing outside its directory. The [official register](docs/migration-native/TICKET_REGISTRY.md)
+maintains a single active reservation and the [feature ticket template](docs/migration-native/FEATURE_TICKET_TEMPLATE.md)
+records the agreed scope and evidence.
+
+Follow the [sequential handoff protocol](docs/agent-workflow.md) in the same
+checkout. Keep development, independent qualification, maintainer acceptance and
+authorized integration tied to their respective SHAs. Follow the
+[artifact retention policy](docs/artifact-retention.md) for active caches, private
+input, recoverable evidence and release material.
+
 ## Functional scope
 
 ### Implemented and covered by automated tests

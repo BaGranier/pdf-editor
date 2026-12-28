@@ -3,6 +3,19 @@
 Cette première section décrit la migration de STAB-2026-11. Les emplacements
 courants sont dans le [bilan DOC-CLEANUP-001](#doc-cleanup-001--centralisation-des-markdown).
 
+## Points d’entrée WORKFLOW-001
+
+Le [catalogue des fonctionnalités](features/README.md) relie les contrats, la
+[matrice de parité](migration-native/FEATURE_PARITY.md), les tickets et les preuves
+datées. Le [registre](migration-native/TICKET_REGISTRY.md) reste l’autorité du
+cycle de vie. Le [protocole de relais](agent-workflow.md), le
+[modèle ciblé](migration-native/FEATURE_TICKET_TEMPLATE.md) et la
+[politique de conservation](artifact-retention.md) complètent les consignes
+permanentes. Les emplacements historiques du programme et de leurs preuves
+restent valides.
+
+## Inventaire STAB-2026-11
+
 L'inventaire initial comprend 27 Markdown suivis, dont un rapport de
 qualification ajouté au lot A. Les consommateurs ont été recensés dans les
 liens Markdown, les consignes agents, la CI, les scripts de redistribution et de

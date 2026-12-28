@@ -14,6 +14,18 @@ Commencer par le [rapport ARCH-003 et sa matrice de suivi](ARCH-003_PLAN_REMEDIA
 4. Consulter [le plan et ses portes](MIGRATION_PLAN.md), [le graphe, les vagues et les verrous](DEPENDENCIES.md) et [la stratégie de tests](TEST_STRATEGY.md). [Le futur moteur d’affichage](FUTURE_RENDERER.md) relève d’un programme indépendant.
 5. Le [registre central](TICKET_REGISTRY.md) lie chaque cahier des charges. Lire les journaux des prérequis, vérifier les SHA réellement intégrés et réserver auprès du coordinateur avant toute intervention. [Modèle autonome](TICKET_TEMPLATE.md) pour les nouveaux tickets. Le modèle historique de ticket n’a pas été trouvé dans ce clone.
 
+## Mandats documentaires et par fonctionnalité
+
+L’[index des fonctionnalités](../features/README.md) relie les contrats, les
+lignes de parité, les tickets et leurs preuves datées. Utiliser le
+[modèle par fonctionnalité](FEATURE_TICKET_TEMPLATE.md) pour les nouveaux
+mandats ciblés. Le [modèle MIG historique](TICKET_TEMPLATE.md) reste applicable
+aux fiches du graphe. Les briefs proposés demandent une réservation dans le
+[registre officiel](TICKET_REGISTRY.md) avant réalisation. Le
+[workflow séquentiel](../agent-workflow.md) et la
+[politique de conservation](../artifact-retention.md) décrivent les relais dans
+le même checkout et la garde des preuves.
+
 ## Archive de la remise ARCH-001
 
 Les chiffres, résultats et commandes qui suivent concernent la remise initiale à `fab4e6c1f3ef6a4c433e6492dccb81e818aa6808`. Pour la version en vigueur du plan, utiliser le [rapport ARCH-003](ARCH-003_PLAN_REMEDIATION.md).
