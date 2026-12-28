@@ -420,3 +420,20 @@ jusqu’à une QA admissible sur un SHA explicite.
    fichiers privés. L’archive locale de reprise conserve le clone entier.
 5. Après levée du blocage et nouvelle qualification, inscrire le SHA de recette,
    le résultat, les réserves éventuelles et la décision d’intégration.
+
+## §15 Amendement approuvé le 28 décembre 2026
+
+Le mainteneur autorise, dans son message « WORKFLOW-001 — Arbitrage mainteneur
+et levée des blocages », l’adaptation du contrôleur du registre, ses tests
+ciblés et une exception traçable pour le seul exemple MuPDF absent du vendor.
+La qualification indépendante, le rapport et la recette sont à rejouer sur
+le nouveau candidat. Les verdicts précédents et les réserves de MIG-001 sont
+conservés. Le vendor, le produit et les archives restent hors périmètre.
+
+Le maintien sur la branche fournie
+`agent/20261228T095356153328Z` a été vérifié avec un worktree unique, propre,
+sans autre réservation active. HEAD et la référence centrale locale
+concordaient à `f2d261837d61b06ef4e383525a19335d3306a4d7` avant réservation.
+Le clone courant présente les précédents commits de remise sous de nouveaux
+identifiants. Les anciens SHA cités plus haut restent les références des
+verdicts historiques et ne sont pas utilisés pour qualifier cet amendement.
