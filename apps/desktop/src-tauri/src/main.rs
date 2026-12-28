@@ -5,6 +5,8 @@ fn main() {
     pdf_studio_local_lib::run();
 }
 
+#[cfg(all(feature = "native-mvp", not(feature = "native-qa")))]
+mod file_dialog;
 #[cfg(feature = "native-mvp")]
 mod native;
 #[cfg(feature = "native-mvp")]

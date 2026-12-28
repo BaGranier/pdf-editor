@@ -1,5 +1,6 @@
 use serde::Serialize;
 mod desktop_open;
+mod file_dialog;
 #[cfg(target_os = "linux")]
 mod linux_backend;
 mod native_open_payload;
@@ -29,7 +30,7 @@ use std::sync::{
 use std::thread;
 use std::time::{Duration, Instant};
 use tauri::ipc::Response;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 #[cfg(all(not(debug_assertions), not(target_os = "linux")))]
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
@@ -752,30 +753,37 @@ fn get_backend_status(runtime: State<'_, BackendRuntime>) -> BackendStatus {
 }
 
 #[tauri::command]
-fn open_pdf(
-    files: State<'_, DesktopFileStore>,
-    locale: Option<String>,
-) -> Result<Response, String> {
-    let (title, filter) = if locale.as_deref() == Some("en") {
-        ("Open a PDF or image", "PDF and images")
+async fn open_pdf(window: WebviewWindow, locale: Option<String>) -> Result<Response, String> {
+    let (title, filter, buttons) = if locale.as_deref() == Some("en") {
+        ("Open a PDF or image", "PDF and images", ("Cancel", "Open"))
     } else {
-        ("Ouvrir un PDF ou une image", "PDF et images")
+        (
+            "Ouvrir un PDF ou une image",
+            "PDF et images",
+            ("Annuler", "Ouvrir"),
+        )
     };
-    let selected_path = rfd::FileDialog::new()
-        .set_title(title)
-        .add_filter(
+    tauri::async_runtime::spawn_blocking(move || {
+        let selected = file_dialog::pick(
+            &window,
+            title,
             filter,
             &[
                 "pdf", "PDF", "png", "PNG", "jpg", "JPG", "jpeg", "JPEG", "webp", "WEBP",
             ],
+            None,
+            buttons,
         )
-        .pick_file();
-    let mut payload = native_open_payload::OpenPayload::default();
-    if let Some(path) = selected_path {
-        let file = read_native_pdf(path, &files)?;
-        payload.push_file(file.document_id, file.file_name, file.bytes);
-    }
-    payload.encode().map(Response::new)
+        .map_err(|_| "Le sélecteur de fichiers est indisponible.")?;
+        let mut payload = native_open_payload::OpenPayload::default();
+        if let Some(path) = selected {
+            let file = read_native_pdf(path, &window.state::<DesktopFileStore>())?;
+            payload.push_file(file.document_id, file.file_name, file.bytes);
+        }
+        payload.encode().map(Response::new)
+    })
+    .await
+    .map_err(|_| "L’ouverture du fichier a échoué.".to_owned())?
 }
 
 // A raw body avoids expanding every PDF byte into a JSON array on the WebView thread.
@@ -815,11 +823,11 @@ fn save_pdf(
 }
 
 #[tauri::command]
-fn save_pdf_as(
+async fn save_pdf_as(
+    window: WebviewWindow,
     request: tauri::ipc::Request<'_>,
-    files: State<'_, DesktopFileStore>,
 ) -> Result<Option<NativePdfSave>, String> {
-    let content = raw_pdf_body(request.body())?;
+    let content = raw_pdf_body(request.body())?.to_vec();
     let suggested_name = request
         .headers()
         .get("x-pdf-name")
@@ -834,55 +842,63 @@ fn save_pdf_as(
         .filter(|name| !name.is_empty())
         .ok_or_else(|| "Le nom proposé est invalide.".to_owned())?
         .to_owned();
-    let title = if request
+    let flag = |header| {
+        request
+            .headers()
+            .get(header)
+            .and_then(|value| value.to_str().ok())
+            == Some("true")
+    };
+    let preserve = flag("x-preserve-open-sources");
+    let verify = flag("x-verify-written-copy");
+    let (title, buttons) = if request
         .headers()
         .get("x-ui-locale")
         .and_then(|value| value.to_str().ok())
         == Some("en")
     {
-        "Save PDF as"
+        ("Save PDF as", ("Cancel", "Save"))
     } else {
-        "Enregistrer le PDF sous"
+        ("Enregistrer le PDF sous", ("Annuler", "Enregistrer"))
     };
-    let selected_path = rfd::FileDialog::new()
-        .set_title(title)
-        .add_filter("PDF", &["pdf", "PDF"])
-        .set_file_name(&suggested_name)
-        .save_file();
-    let Some(selected_path) = selected_path else {
-        return Ok(None);
-    };
-    let path = pdf_save_path(selected_path);
-    if request
-        .headers()
-        .get("x-preserve-open-sources")
-        .and_then(|value| value.to_str().ok())
-        == Some("true")
-    {
-        files.ensure_copy_destination(&path)?;
-    }
-    write_pdf_atomically(&path, content)?;
-    if request
-        .headers()
-        .get("x-verify-written-copy")
-        .and_then(|value| value.to_str().ok())
-        == Some("true")
-    {
-        verify_written_pdf(&path, content).map_err(|error| {
-            eprintln!("pdf_copy_verification_failed kind={:?}", error.kind());
-            "La copie écrite n’a pas pu être vérifiée.".to_owned()
-        })?;
-    }
-    let file_name = path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .filter(|name| !name.is_empty())
-        .ok_or_else(|| "Le nom de destination est invalide.".to_owned())?
-        .to_owned();
-    Ok(Some(NativePdfSave {
-        document_id: files.register(path)?,
-        file_name,
-    }))
+    tauri::async_runtime::spawn_blocking(move || {
+        let selected_path = file_dialog::pick(
+            &window,
+            title,
+            "PDF",
+            &["pdf", "PDF"],
+            Some(&suggested_name),
+            buttons,
+        )
+        .map_err(|_| "Le sélecteur de destination est indisponible.")?;
+        let Some(selected_path) = selected_path else {
+            return Ok(None);
+        };
+        let files = window.state::<DesktopFileStore>();
+        let path = pdf_save_path(selected_path);
+        if preserve {
+            files.ensure_copy_destination(&path)?;
+        }
+        write_pdf_atomically(&path, &content)?;
+        if verify {
+            verify_written_pdf(&path, &content).map_err(|error| {
+                eprintln!("pdf_copy_verification_failed kind={:?}", error.kind());
+                "La copie écrite n’a pas pu être vérifiée.".to_owned()
+            })?;
+        }
+        let file_name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .filter(|name| !name.is_empty())
+            .ok_or_else(|| "Le nom de destination est invalide.".to_owned())?
+            .to_owned();
+        Ok(Some(NativePdfSave {
+            document_id: files.register(path)?,
+            file_name,
+        }))
+    })
+    .await
+    .map_err(|_| "L’enregistrement du PDF a échoué.".to_owned())?
 }
 
 #[tauri::command]

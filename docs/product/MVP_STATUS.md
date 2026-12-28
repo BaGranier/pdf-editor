@@ -355,3 +355,10 @@ MVP-004 reste une référence historique.
 - Les conversions locales couvrent TXT, HTML, PNG, JPEG et deux modes DOCX. La mise en page éditable reste limitée.
 - Tauri Linux et les oracles passent. OCR produit, Windows, WSLg et plusieurs outils avancés restent ouverts.
 - [Rapport et commande unique de recette](../migration-native/tickets/MIG-MVP-004_FONCTIONNALITES_AVANCEES_ET_PDF_COMPLEXES.md#exécution-du-27-décembre-2026).
+
+### 2026-12-28 — Sélecteurs de fichiers Linux
+
+- Les dialogues GTK sont modaux et rattachés à la fenêtre Tauri. Le thread graphique continue de traiter les événements.
+- Ouverture, annulation et enregistrement PDF/DOCX vérifiés dans le binaire normal sous X11 et Weston/Wayland.
+- Le profil historique a ouvert un original et écrit une copie PDF avec les dialogues GTK sous X11.
+- Recette sur le poste WSLg et sous Windows à confirmer. [Parcours](../getting-started/DEVELOPMENT.md#vérifier-les-sélecteurs-système).

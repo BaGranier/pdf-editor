@@ -81,12 +81,15 @@ pub(super) async fn native_convert(
         #[cfg(feature = "native-qa")]
         let dest = qa::converted(&meta.format, ext).ok_or("Io")?;
         #[cfg(not(feature = "native-qa"))]
-        let dest = rfd::FileDialog::new()
-            .set_title("Enregistrer la conversion")
-            .add_filter(ext, &[ext])
-            .set_file_name(&meta.name)
-            .save_file()
-            .ok_or("Cancelled")?;
+        let dest = crate::file_dialog::pick(
+            &window,
+            "Enregistrer la conversion",
+            ext,
+            &[ext],
+            Some(&meta.name),
+            ("Annuler", "Enregistrer"),
+        )?
+        .ok_or("Cancelled")?;
         if !dest
             .file_name()
             .and_then(|n| n.to_str())

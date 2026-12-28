@@ -2526,6 +2526,7 @@ dependencies = [
 name = "pdf-studio-local"
 version = "0.2.0"
 dependencies = [
+ "gtk",
  "libc",
  "pdf-core",
  "percent-encoding",

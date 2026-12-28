@@ -479,6 +479,13 @@ Rust utilise le plugin shell pour le sidecar déclaré et pour la commande
 `open_pdf_web_link`. Cette commande valide le protocole HTTP(S) et ouvre le
 navigateur système. Le WebView conserve ses autorisations IPC minimales.
 
+Sous Linux, les deux profils ouvrent et enregistrent via GTK 3. Tauri crée
+le dialogue sur le thread graphique. Le dialogue est modal et rattaché à
+la fenêtre qui l’a demandé. Un signal GTK transmet le choix ou l’annulation
+au travailleur chargé du fichier. Ce chemin utilise directement GTK, sans
+portail XDG ni exécutable de sélection. Sous Windows, le sélecteur système
+de rfd reçoit la fenêtre Tauri comme parent et s’exécute sur un travailleur.
+
 `open_pdf` et `get_startup_pdfs` renvoient les fichiers en binaire avec
 leurs métadonnées UTF-8. Rust choisit le type MIME et le frontend crée ses
 objets `File`. Le format et les mesures figurent dans

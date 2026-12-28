@@ -6,8 +6,6 @@ mod publication;
 mod qa;
 use crate::native_open_payload::OpenPayload;
 use pdf_core::{Access, Document, Error, ENGINE_BUILD, MAX_BYTES, MAX_PAGES};
-#[cfg(feature = "native-qa")]
-use qa::choose;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
@@ -204,17 +202,30 @@ fn valid_pdf_suggestion(name: &str) -> bool {
         && !numbered_device
 }
 
-#[cfg(not(feature = "native-qa"))]
-fn choose(suggestion: Option<&str>) -> Option<std::path::PathBuf> {
-    let dialog = rfd::FileDialog::new().add_filter("PDF", &["pdf", "PDF"]);
-    if let Some(name) = suggestion {
-        dialog
-            .set_title("Enregistrer une nouvelle copie")
-            .set_file_name(name)
-            .save_file()
-    } else {
-        dialog.set_title("Ouvrir un PDF").pick_file()
-    }
+fn choose(_window: &WebviewWindow, suggestion: Option<&str>) -> Result<std::path::PathBuf> {
+    #[cfg(feature = "native-qa")]
+    let path = qa::choose(suggestion);
+    #[cfg(not(feature = "native-qa"))]
+    let path = crate::file_dialog::pick(
+        _window,
+        if suggestion.is_some() {
+            "Enregistrer une nouvelle copie"
+        } else {
+            "Ouvrir un PDF"
+        },
+        "PDF",
+        &["pdf", "PDF"],
+        suggestion,
+        (
+            "Annuler",
+            if suggestion.is_some() {
+                "Enregistrer"
+            } else {
+                "Ouvrir"
+            },
+        ),
+    )?;
+    path.ok_or("Cancelled")
 }
 
 // A repeated choice reactivates the existing immutable snapshot. The path
@@ -225,7 +236,7 @@ async fn native_open(window: WebviewWindow, state: State<'_, Store>) -> Result<R
     let store = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let mut session = store.try_lock().map_err(|_| "Conflict")?;
-        let path = choose(None).ok_or("Cancelled")?;
+        let path = choose(&window, None)?;
         if !path.symlink_metadata().is_ok_and(|m| m.is_file()) {
             return Err("Io");
         }
@@ -571,14 +582,16 @@ async fn native_compose(
             .ok_or("Conflict")?
             .accepted
             .take();
-        let dest = choose(Some(
-            request
-                .plan
-                .output_name
-                .as_deref()
-                .unwrap_or(DEFAULT_COPY_NAME),
-        ))
-        .ok_or("Cancelled")?;
+        let dest = choose(
+            &window,
+            Some(
+                request
+                    .plan
+                    .output_name
+                    .as_deref()
+                    .unwrap_or(DEFAULT_COPY_NAME),
+            ),
+        )?;
         session.next += 1;
         session.uncertain = true;
         let source = session.sources.get(request.id()).ok_or("Conflict")?;

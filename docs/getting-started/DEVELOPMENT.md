@@ -4,8 +4,9 @@
 
 Prévoir Node 22, npm, Rust (1.94.0 testé) et les prérequis Tauri. Sous Linux,
 le build MuPDF utilise un compilateur C/C++, Make, binutils et libclang. Le lancement
-utilise WebKitGTK 4.1, GTK 3 et une session graphique avec portail de sélection de
-fichiers ou Zenity. Sous Windows, utiliser un terminal développeur x64 avec MSVC
+utilise WebKitGTK 4.1, GTK 3 et une session graphique. Les sélecteurs de fichiers
+utilisent la fenêtre GTK de l’application comme parent. Sous Windows, utiliser
+un terminal développeur x64 avec MSVC
 v143, MSBuild, le SDK Windows, LLVM x64 et WebView2 Runtime.
 [Prérequis desktop](../architecture/DESKTOP.md) · [Recette Windows](../migration-native/tickets/QA_WINDOWS_MIG_MVP_002.md)
 
@@ -65,6 +66,25 @@ Developer PowerShell x64, ou `npm --prefix apps/desktop run native:smoke` sous W
 Le journal `data/output/MIG-MVP-004/smoke-*/result.log` donne le résultat et le
 dossier des copies. Les outils d’oracle sont facultatifs pour cette commande.
 [Recette manuelle M1–M6](../migration-native/tickets/MIG-MVP-004_FONCTIONNALITES_AVANCEES_ET_PDF_COMPLEXES.md#recette-mainteneur).
+
+### Vérifier les sélecteurs système
+
+Lancer le binaire normal avec `native:start`. Le smoke automatique utilise
+des sélections instrumentées. Pour vérifier le dialogue système, ouvrir
+`apps/web/e2e/fixtures/conversion-simple-text.pdf` depuis le sélecteur. Annuler
+une première fois, vérifier le retour du focus, puis rouvrir le dialogue,
+parcourir les dossiers et ouvrir le PDF. Utiliser **Enregistrer sous** puis
+**Convertir** pour écrire un PDF et un DOCX dans un autre dossier. Vérifier les
+deux copies. Les profils actuels choisissent un dossier en naviguant dans le
+sélecteur de fichiers. Ils n’ont pas de commande autonome de sélection de dossier.
+
+Le 28 décembre 2026, le binaire normal du prototype a passé ce parcours
+sous GTK 3/X11 et sur Wayland avec Weston imbriqué. Le profil historique
+a passé l’ouverture et l’enregistrement sur X11. La trace Wayland confirme
+le rattachement au parent pour les trois sélecteurs du prototype. Le binaire
+précédent passait par le portail XDG, qui ouvrait un sélecteur avec
+`set_parent(nil)` dans cette trace. Le comportement exact de la session WSLg
+du mainteneur et les dialogues Windows restent à valider sur ces postes.
 
 ### Campagne de qualification approfondie
 
