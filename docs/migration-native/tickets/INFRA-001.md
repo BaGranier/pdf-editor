@@ -500,3 +500,33 @@ le test a été relancé avec succès. Aucun fichier réel de session ni archive
 historique n'a été supprimé. La procédure manuelle dépend de l'exclusivité et de
 la revue humaine ; elle ne constitue pas un outil de suppression automatique.
 QA indépendante et recette USER à consigner séparément.
+
+#### QA et correction de la reprise
+
+QA indépendante Terra Medium (Luna non proposé par le lanceur) : **FAIL** sur
+`e1fdc30b96b91d950fd8f1b0afd57c4d42582fc2` : la procédure exigeait une nouvelle
+publication alors qu'une archive du même HEAD existe déjà ; contradiction avec
+la section précédente. Corrections `77a7fd7` et `5119f84` : clarification de la
+libération manuelle et vérification fraîche de l'archive existante sans la
+modifier. La comparaison d'inventaire inclut une revue séparée des éléments
+exclus, absents du manifeste.
+
+Requalification indépendante : **PASS sur le périmètre de cette reprise**, SHA
+`5119f84d98771f0b0479ba151371c86b614e5342`. Sur une session factice déjà
+archivée, QA a exécuté le bloc documentaire, contrôlé l'intégrité, le bundle, la
+récupération Git, les empreintes des preuves et les champs communs du manifeste
+et de l'inventaire ; archive inchangée. `python -m unittest -v
+scripts.tests.test_agent_final` : 13 OK ; `git diff --check 28ee417..HEAD` :
+code 0. Contrôles de sélection et comparaisons manuels ; les essais automatisés
+ne couvrent pas tous les refus de nettoyage. Aucun nettoyage de session réelle ni
+montage Podman n'a été exécuté. Ce PASS ne constitue pas un visa USER ni une
+intégration et ne modifie pas les limites antérieures hors périmètre.
+
+Recette mainteneur : sur une session factice arrêtée, suivre les cinq étapes de
+[libération manuelle](../../agent.md#reclaiming-a-reviewed-rebuildable-file-after-selective-export),
+y compris l'essai avec archive déjà publiée, comparer l'archive et le dépôt
+récupéré, puis autoriser et supprimer un seul marqueur régénérable. Confirmer
+que la preuve, le clone, l'état et l'archive restent présents. Tester les refus
+sur chemins ambigus sans supprimer ces chemins. USER : NOT_RUN ; intégration :
+PENDING. Toute intervention sur une session réelle requiert une autorisation
+séparée pour chaque fichier.
