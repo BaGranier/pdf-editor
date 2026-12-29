@@ -477,3 +477,26 @@ integration: PENDING
 integrated_sha: null
 next_action: recette USER et décision du mainteneur
 ```
+
+### 29 décembre 2026 — reprise limitée à la libération d'espace
+
+Le mainteneur demande une procédure sûre en deux temps et confirme la reprise
+sur `agent/20261229T184544577775Z`, base `f9b69bb412299fdbe2278f54e6342e8dc0a5d1ed` ;
+transfert de réservation `28ee417`. La réalisation documentaire et le témoin
+synthétique sont au candidat `e1fdc30b96b91d950fd8f1b0afd57c4d42582fc2`.
+La procédure concerne uniquement des fichiers régénérables individuellement
+revus ; elle ne supprime ni clone ni répertoire et exige l'accès exclusif et une
+autorisation distincte pour chaque fichier. Elle conserve l'archive et l'état.
+Le montage Podman en lecture seule reste hors périmètre de cette reprise.
+
+DEV Codex : `python -m unittest -q scripts.tests.test_agent_final` : 13 OK,
+dont archive, récupération et suppression interactive d'un marqueur factice ;
+`PYTHONPATH=docs/migration-native python -m unittest -q test_session` : 9 OK ;
+`python docs/migration-native/check.py`, `python scripts/check-doc-links.py` et
+`git diff --check` : code 0 ; exception de lien MuPDF déjà documentée. La
+première exécution du nouveau test a échoué car le bundle n'indique pas HEAD au
+clone ; la procédure demande désormais explicitement la branche du manifeste et
+le test a été relancé avec succès. Aucun fichier réel de session ni archive
+historique n'a été supprimé. La procédure manuelle dépend de l'exclusivité et de
+la revue humaine ; elle ne constitue pas un outil de suppression automatique.
+QA indépendante et recette USER à consigner séparément.
