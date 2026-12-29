@@ -425,3 +425,55 @@ integration: PENDING
 integrated_sha: null
 next_action: requalification indépendante du candidat FIX 1
 ```
+
+### §17 — Requalification indépendante FIX 1 — 29 décembre 2026
+
+Candidat corrigé `5f653c03fc379aa7c9669741d0c5d720a90c0149`, HEAD de remise
+`383d74e75befde69aea0a4669b72f44e65055ce2`. Relecteur indépendant `qa` ;
+identité effective du modèle et effort non exposés. Aucun code produit modifié.
+
+I09 est désormais **PASS pour la procédure de copie livrée** : une source
+absente, liée, sans marqueur valide ou comportant un fichier supplémentaire est
+refusée avant copie. Le mainteneur autorise explicitement le dossier dédié en
+créant le marqueur local ; celui-ci ne prouve pas la provenance des documents et
+ne constitue pas un contrôle d'identité. Un essai indépendant a exécuté les deux
+blocs exacts documentés sur trois faux PDF : refus sans marqueur, création du
+marqueur, copie réussie, originaux inchangés et refus d'une répétition du
+marquage ou de la copie. Aucune source réelle n'a été consultée.
+
+Régressions : I08 et les tests d'archive, de reprise simulée et d'échec passent
+sur fixtures ; les autres conclusions précédentes restent inchangées. I07 demeure
+simulé et I10 demeure **NOT_RUN** : aucun montage Podman réel n'a été qualifié.
+Aucun nettoyage réel n'a été réalisé. Les tailles privées et Git ne sont pas
+mesurées ; le clone et les caches sont toujours conservés.
+
+```bash
+python -m unittest -v scripts.tests.test_agent_final
+PYTHONPATH=docs/migration-native python -m unittest -v test_session
+python docs/migration-native/check.py
+python scripts/check-doc-links.py
+git diff --check b862b826..HEAD
+```
+
+Résultats : 12 tests agent et 9 tests registre réussis ; contrôles documentaires
+et diff code 0 ; 1 577 liens internes, aucune rupture, exception WORKFLOW-001
+préexistante. Les essais utilisent exclusivement des fichiers factices.
+
+**Verdict QA : PASS avec I10 NOT_RUN**, limité à la voie de copie livrée et aux
+essais indiqués ; ce verdict ne transforme pas I10 en PASS et ne constitue ni
+visa USER ni intégration. Pour la recette mainteneur précédente, remplacer
+l'étape de copie par les deux blocs successifs de [la procédure mise à jour](../../agent.md#private-pdf-corpus-by-controlled-local-copy) :
+créer d'abord le marqueur dans un dossier dédié contenant trois faux PDF, puis
+exécuter la copie depuis le checkout hôte. Vérifier également le refus d'un
+dossier sans marqueur et l'intégrité des originaux. La qualification d'un
+éventuel montage en lecture seule reste distincte.
+
+```yaml
+qa_tested_sha: 5f653c03fc379aa7c9669741d0c5d720a90c0149
+qa: PASS_WITH_NOT_RUN
+user: NOT_RUN
+user_tested_sha: null
+integration: PENDING
+integrated_sha: null
+next_action: recette USER et décision du mainteneur
+```
