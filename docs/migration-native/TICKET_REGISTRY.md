@@ -134,6 +134,7 @@ Le coordinateur ajoute une ligne lors du passage à IN_PROGRESS, dans le même c
 | MIG-MVP-003-REWORK-003 | aec2a9d09e8a2bbbe62f0644ee34080da660e2fb | Codex | Mainteneur (recettes Windows et WSLg et revue) | Debian 12 x86-64, WebKitGTK/Xvfb | 2026-12-26 21:29Z à la remise | Vite 5173/5174/5183, référence 8000, Xvfb :77 | apps/web, apps/desktop, expériences MIG-MVP-003 et REWORK-003, documentation, .cache/rework-003 et sorties QA | Codex GPT-6, variante et effort non exposés |
 | MIG-MVP-004 | e192b1ff78b17aa23d0466c2a6a92deb66524add | Codex | Mainteneur (recettes et revue) | 7b0d4cd9b45d Debian 12 x86-64 | 2026-12-27 18:10Z à la remise | Vite 5173/5174, QA 8000, Xvfb :77 | apps/web, apps/desktop, expériences migration, documentation, scripts, .cache/m4 et sorties QA | Codex GPT-6, variante et effort non exposés |
 | WORKFLOW-001 | ff7880d9f47d2d73a89c6a4c62dce3eaadda160b | Codex, DEV workflow_dev | Luna si disponible, sinon revue mainteneur à organiser | /workspace · Linux x86_64 · DOC | 2026-12-28T09:26:00Z/2026-12-28T23:59:59Z | aucun | AGENTS.md, index et guides sous docs/, protocole, parité, stratégie, template, registre et fiche WORKFLOW-001 sous docs/migration-native/ · rédaction documentaire exclusive | GPT-6.2 Sol Medium demandé au lanceur pour DEV |
+| INFRA-001 | 34f9dcdc89504365195beaecaa564c13a333a7bc | dev | qa indépendante Terra Medium (Luna indisponible) | /workspace · Linux · DOC | 2026-12-29T18:04:45Z/2026-12-30T23:59:59Z | aucun | scripts/agent.py, couche Make, tests agent, documentation et ticket INFRA-001, contrôleurs documentaires si nécessaire | checkout partagé, données factices exclusivement |
 | WORKFLOW-001 | f2d261837d61b06ef4e383525a19335d3306a4d7 | Codex | Luna si disponible, sinon Terra en contexte neuf | /workspace · Linux x86_64 · DOC | 2026-12-28T10:04:00Z/2026-12-28T23:59:59Z | aucun | Contrôleurs du registre et des liens, tests ciblés, index des fonctionnalités, registre et rapport WORKFLOW-001 | Codex en réalisation, variante et effort non exposés |
 
 ## Mandats documentaires et par fonctionnalité
@@ -145,6 +146,9 @@ Voir le [modèle par fonctionnalité](FEATURE_TICKET_TEMPLATE.md) et les [briefs
 | Mandat | Agent | Statut | Branche |
 |---|---|---|---|
 | [WORKFLOW-001](tickets/WORKFLOW-001.md) | Codex | VALIDATED | agent/20261228T095356153328Z |
+| [INFRA-001](tickets/INFRA-001.md) | dev | IN_PROGRESS | agent/20261229T180220914497Z |
+
+**29 décembre 2026 · passage autorisé à INFRA-001.** Le mainteneur accepte le périmètre documentaire de WORKFLOW-001, candidat `8650f23f008aba008b772959879aef47caff16ae` ; QA PASS, USER NOT_RUN et intégration PENDING restent distincts. Référence locale du registre central `migration/python-to-native` : `34f9dcdc89504365195beaecaa564c13a333a7bc`. Réservation INFRA-001 sur la branche de session, base de départ : commit de réservation contenant cette entrée.
 
 **28 décembre 2026.** [Remise et recette WORKFLOW-001](tickets/WORKFLOW-001.md#exécution-du-28-décembre-2026).
 Candidat `64d00f1ced989bd33842ed9f000016922fe98362`. QA indépendante par
