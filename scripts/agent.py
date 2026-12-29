@@ -3,18 +3,22 @@
 from __future__ import annotations
 
 import argparse
+import ctypes
 import datetime as dt
 import errno
 import fcntl
+import hashlib
 import json
 import os
 import re
 import shlex
 import shutil
 import socket
+import stat
 import subprocess
 import sys
 import tempfile
+import zipfile
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
@@ -192,6 +196,8 @@ def git(path: Path, *args: str, capture: bool = True, isolated: bool = False) ->
                 "GIT_CONFIG_GLOBAL",
                 "GIT_CONFIG_SYSTEM",
             }:
+                del env[key]
+            if key in {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR"}:
                 del env[key]
     filter_overrides: list[str] = []
     if path == WORKSPACE:
@@ -526,6 +532,208 @@ def archive_session() -> None:
     state(allow_profile_mismatch=True)
     retire_session()
     print("Session archived. Run make agent-start for a fresh session. Credentials preserved.")
+
+
+# Final archives are exports, not retirement: the original workspace is always
+# kept. The deliberately narrow classifier refuses anything it cannot account for.
+def mount_id(path: Path) -> int:
+    # Linux statx mount IDs also identify bind mounts on the same filesystem,
+    # which st_dev and os.path.ismount alone cannot reliably detect.
+    if sys.platform != "linux":
+        raise ValueError("Final export requires Linux mount-ID checks.")
+    libc = ctypes.CDLL(None, use_errno=True)
+    if not hasattr(libc, "statx"):
+        raise ValueError("statx is unavailable; cannot verify mount boundaries.")
+    buf = ctypes.create_string_buffer(256)
+    if libc.statx(-100, os.fsencode(path), 0x100 | 0x800, 0x7ff | 0x1000, buf) != 0:
+        raise OSError(ctypes.get_errno(), "Cannot verify mount boundary")
+    raw = buf.raw
+    if not int.from_bytes(raw[:4], sys.byteorder) & 0x1000:
+        raise ValueError("Mount ID is unavailable; export refused.")
+    return int.from_bytes(raw[144:152], sys.byteorder)
+
+
+def final_category(path: str) -> str | None:
+    parts = path.split("/")
+    if path == "data/input/.gitkeep":
+        return None
+    if path.startswith("data/input/") or path == "data/input":
+        return "private"
+    if any(part in {"node_modules", ".venv", "__pycache__", ".pytest_cache", ".ruff_cache", ".cache", ".uv-cache", ".cargo", ".rustup", ".toolchains", ".playwright-browsers"} for part in parts):
+        return "cache"
+    if path == "data/output" or path.startswith("data/output/"):
+        return None if path == "data/output/.gitkeep" else "output"
+    if path == "apps/desktop/src-tauri/target" or path.startswith("apps/desktop/src-tauri/target/"):
+        return "build"
+    build_roots = ("apps/desktop/build", "apps/web/build", "apps/web/dist", "apps/desktop/dist",
+                   "apps/web/test-results", "apps/desktop/src-tauri/gen", "apps/desktop/src-tauri/.tauri")
+    if any(path == root or path.startswith(root + "/") for root in build_roots):
+        return "build"
+    if any(part == ".env" or part.startswith(".env.") for part in parts):
+        return "private"
+    return None
+
+
+def final_inventory(session: AgentState, evidence: str) -> dict[str, Any]:
+    if not evidence or evidence.startswith("/") or any(p in {"", ".", ".."} for p in evidence.split("/")):
+        raise ValueError("Select a tracked evidence file using --evidence with a relative path.")
+    active = running_containers()
+    dirty = bool(git(WORKSPACE, "status", "--porcelain", "--untracked-files=all", isolated=True))
+    operation = bool(git_operation())
+    head = git(WORKSPACE, "rev-parse", "HEAD", isolated=True)
+    git(WORKSPACE, "merge-base", "--is-ancestor", session["base"], head, isolated=True)
+    commits_since_base = int(git(WORKSPACE, "rev-list", "--count", session["base"] + ".." + head, isolated=True))
+    tracked = set(git(WORKSPACE, "ls-files", isolated=True).splitlines())
+    if any(line.startswith(("120000 ", "160000 ")) for line in git(WORKSPACE, "ls-files", "--stage", isolated=True).splitlines()):
+        raise ValueError("Tracked links and submodules cannot be exported safely.")
+    if evidence not in tracked or final_category(evidence):
+        raise ValueError("Evidence must be an existing tracked file outside excluded paths.")
+    if any(final_category(path) for path in tracked):
+        raise ValueError("A tracked path conflicts with the final archive exclusions.")
+    # A bundle carries history, not just HEAD. Refuse excluded paths anywhere in
+    # reachable history; this does not certify the absence of secrets in sources.
+    for commit in git(WORKSPACE, "rev-list", head, isolated=True).splitlines():
+        for name in git(WORKSPACE, "ls-tree", "-r", "--name-only", commit, isolated=True).splitlines():
+            if name.startswith('"') or final_category(name):
+                raise ValueError("Reachable Git history contains an excluded or ambiguous path; export refused.")
+    totals: dict[str, int] = {"tracked": 0, "cache": 0, "build": 0, "output": 0}
+    exclusions: set[str] = set()
+    excluded_paths: list[str] = []
+    unclassified_paths: list[str] = []
+    seen_evidence = False
+    unclassified = 0
+    root_device = WORKSPACE.stat().st_dev
+    root_mount = mount_id(WORKSPACE)
+    def walk_error(error: OSError) -> None:
+        raise error
+
+    for directory, dirs, files in os.walk(WORKSPACE, followlinks=False, onerror=walk_error):
+        base = Path(directory)
+        for name in list(dirs) + files:
+            item = base / name
+            rel = item.relative_to(WORKSPACE).as_posix()
+            info = item.lstat()
+            if item.is_symlink() or info.st_dev != root_device or os.path.ismount(item) or mount_id(item) != root_mount:
+                raise ValueError("Symbolic link or mount in workspace; export refused.")
+            if rel == ".git":
+                dirs.remove(name)
+                continue
+            category = final_category(rel)
+            if category == "private" and name in dirs:
+                exclusions.add(rel + "/ (private; not traversed or measured)")
+                dirs.remove(name)
+                continue
+            if name in dirs:
+                continue
+            if not stat.S_ISREG(info.st_mode):
+                raise ValueError("Special file in workspace; export refused.")
+            if category == "private":
+                exclusions.add("private files (not measured)")
+                continue
+            if rel in tracked:
+                totals["tracked"] += info.st_size
+                if rel == evidence:
+                    seen_evidence = True
+            elif category:
+                totals[category] += info.st_size
+                exclusions.add(category)
+                # Output names can contain confidential document names.
+                if category != "output":
+                    excluded_paths.append(rel)
+            else:
+                unclassified += 1
+                unclassified_paths.append(rel)
+    if not seen_evidence:
+        raise ValueError("Evidence is missing or inaccessible.")
+    return {"base": session["base"], "branch": session["branch"], "head": head, "runtime": "active" if active else "stopped",
+            "commits_since_base": commits_since_base, "dirty": dirty, "git_operation": operation,
+            "unclassified_files": unclassified, "unclassified_paths": sorted(unclassified_paths),
+            "excluded_paths": sorted(excluded_paths),
+            "evidence": evidence, "tracked_files": sorted(tracked), "excluded": sorted(exclusions),
+            "bytes": totals, "measurement": "regular-file logical sizes; Git metadata and private directories not measured",
+            "clone_retained": True}
+
+
+def final_archive(evidence: str, *, dry_run: bool) -> None:
+    if STATE_DIR.is_symlink() or WORKSPACE.is_symlink() or (WORKSPACE / ".git").is_symlink():
+        raise ValueError("Session paths must not be symbolic links.")
+    if mount_id(STATE_DIR) != mount_id(WORKSPACE) or mount_id(WORKSPACE) != mount_id(WORKSPACE / ".git"):
+        raise ValueError("Session checkout or Git directory is a separate mount.")
+    git_mount = mount_id(WORKSPACE / ".git")
+    def git_walk_error(error: OSError) -> None:
+        raise error
+    for directory, dirs, files in os.walk(WORKSPACE / ".git", followlinks=False, onerror=git_walk_error):
+        for name in dirs + files:
+            path = Path(directory) / name
+            if path.is_symlink() or mount_id(path) != git_mount:
+                raise ValueError("Git directory contains a symbolic link or mount.")
+    session = state(allow_profile_mismatch=True)
+    plan = final_inventory(session, evidence)
+    print(json.dumps(plan, indent=2))
+    if dry_run:
+        return
+    if plan["runtime"] != "stopped":
+        raise ValueError("Runtime is active; final export requires a stopped runtime.")
+    if plan["dirty"] or plan["git_operation"]:
+        raise ValueError("Uncommitted work, untracked files or a Git operation requires review.")
+    if plan["unclassified_files"]:
+        raise ValueError("Unclassified file in workspace; export refused.")
+    destination_dir = STATE_DIR / "final-archives"
+    if destination_dir.is_symlink():
+        raise ValueError("Archive directory must not be a symbolic link.")
+    destination_dir.mkdir(mode=0o700, exist_ok=True)
+    if not destination_dir.is_dir() or destination_dir.stat().st_dev != STATE_DIR.stat().st_dev or mount_id(destination_dir) != mount_id(STATE_DIR):
+        raise ValueError("Invalid archive directory or mount.")
+    destination = destination_dir / (plan["head"] + ".zip")
+    if destination.exists() or destination.is_symlink():
+        raise ValueError("Final archive already exists; no files changed.")
+    with tempfile.TemporaryDirectory(prefix=".final-stage-", dir=destination_dir) as temporary:
+        stage = Path(temporary)
+        # Local inventory paths may contain sensitive names; the archive keeps
+        # only exclusion categories and counts, never those incidental names.
+        manifest = {k: v for k, v in plan.items() if k not in {"excluded_paths", "unclassified_paths"}}
+        bundle = stage / "session.bundle"
+        git(WORKSPACE, "bundle", "create", str(bundle), "refs/heads/" + session["branch"], isolated=True)
+        # Clone from the bundle in an independent repository and verify both
+        # commit identity and selected evidence before publication.
+        recovered = stage / "recovered.git"
+        env = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null", GIT_NO_REPLACE_OBJECTS="1")
+        for key in tuple(env):
+            if (key.startswith("GIT_CONFIG_") and key not in {"GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM"}) or key in {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR"}:
+                del env[key]
+        subprocess.run(["git", "clone", "--bare", "--quiet", str(bundle), str(recovered)], check=True, env=env)
+        def recovered_git(*args: str) -> bytes:
+            return subprocess.check_output(["git", "--git-dir", str(recovered), *args], env=env)
+        if recovered_git("rev-parse", "refs/heads/" + session["branch"]).decode().strip() != plan["head"]:
+            raise ValueError("Recovered commit differs from the inventoried commit.")
+        evidence_bytes = recovered_git("show", plan["head"] + ":" + evidence)
+        manifest["evidence_sha256"] = hashlib.sha256(evidence_bytes).hexdigest()
+        with bundle.open("rb") as source:
+            manifest["bundle_sha256"] = hashlib.file_digest(source, "sha256").hexdigest()
+        manifest["bundle_bytes"] = bundle.stat().st_size
+        archive = stage / "archive.zip"
+        with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as out:
+            out.write(bundle, "session.bundle")
+            out.writestr("manifest.json", json.dumps(manifest, indent=2) + "\n")
+        with zipfile.ZipFile(archive) as check:
+            if set(check.namelist()) != {"session.bundle", "manifest.json"} or check.testzip() is not None:
+                raise ValueError("Archive verification failed.")
+            with check.open("session.bundle") as source:
+                if hashlib.file_digest(source, "sha256").hexdigest() != manifest["bundle_sha256"]:
+                    raise ValueError("Archive bundle hash mismatch.")
+            if json.loads(check.read("manifest.json")) != manifest:
+                raise ValueError("Archive manifest mismatch.")
+        if final_inventory(session, evidence) != plan:
+            raise ValueError("Session changed during export; retry after review.")
+        with archive.open("rb") as source:
+            os.fsync(source.fileno())
+        os.link(archive, destination)  # Atomic, fails if destination exists.
+        directory_fd = os.open(destination_dir, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+    print(f"Verified archive published at {destination} ({destination.stat().st_size} bytes); original session retained.")
 
 
 def finish_rebase(session: AgentState) -> AgentState:
@@ -1345,6 +1553,8 @@ def main() -> None:
             "refresh",
             "rebase",
             "archive",
+            "finalize-dry-run",
+            "finalize",
             "run",
             "login",
             "shell",
@@ -1361,6 +1571,7 @@ def main() -> None:
         ],
     )
     parser.add_argument("--provider", choices=["codex", "claude"])
+    parser.add_argument("--evidence", help="Tracked evidence file required for final export")
     parser.add_argument("--version", default=os.environ.get("VERSION"))
     options = parser.parse_args()
     command = options.command
@@ -1369,6 +1580,8 @@ def main() -> None:
         argv: tuple[str, ...] = ()
         if options.provider and command not in {"run", "login", "update"}:
             raise ValueError("--provider is only supported for run/login/update.")
+        if options.evidence and command not in {"finalize", "finalize-dry-run"}:
+            raise ValueError("--evidence is only supported for final export.")
         if command in {"run", "login"}:
             agent = selected_agent(options.provider)
             if PROFILE == "custom":
@@ -1399,6 +1612,8 @@ def main() -> None:
                 rebase_session()
             elif command == "archive":
                 archive_session()
+            elif command in {"finalize", "finalize-dry-run"}:
+                final_archive(options.evidence or os.environ.get("AGENT_FINAL_EVIDENCE", ""), dry_run=command == "finalize-dry-run")
             elif command in {"start", "run", "login"}:
                 start()
             elif command in {"shell", "test"}:

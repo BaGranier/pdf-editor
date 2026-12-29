@@ -45,6 +45,7 @@ class SessionTests(TestCase):
             check.FEATURE_HEADER,
             "|---|---|---|---|",
             FEATURE_ROW,
+            "| [INFRA-001](tickets/INFRA-001.md) | — | READY | — |",
             "## Journal synthétique",
         ])
         self.text = assign("\n".join(rows), "MIG-003", "Author", BRANCH)

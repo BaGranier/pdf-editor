@@ -454,3 +454,88 @@ confirm existing logins remain.
 Automated host runtime tests perform the 100 MiB stop/start and sentinel checks;
 they skip when rootless Podman is unavailable. Actual account authentication is
 always a manual check. No engine socket is mounted to bypass this boundary.
+
+## Selective final export
+
+`make agent-archive` remains the full local recovery archive: it stops the runtime
+and moves the entire clone, including ignored files and potentially private data.
+Stopping, resuming, applying, or completing a DEV/QA phase does not finalize it.
+
+From the host checkout, with a session and a promoted, tracked evidence file:
+
+```bash
+AGENT_FINAL_EVIDENCE=docs/example-report.md make agent-finalize-dry-run
+AGENT_FINAL_EVIDENCE=docs/example-report.md make agent-finalize
+```
+
+Replace the example with the actual tracked report. The first command inventories
+the checkout and is non-destructive, including when the runtime is active. The
+second requires the runtime to be stopped and refuses dirty or unclassified work,
+Git operations, missing evidence, tracked excluded paths, links, mounts, special
+files and an existing destination. It also checks the session base is an ancestor.
+Inspect and promote every required ignored proof before proceeding: a selected
+report does not prove that other ignored evidence is dispensable. The count of
+commits is relative to the session base, not proof of central integration.
+
+The archive is `.agent/final-archives/<candidate-sha>.zip`, published exclusively
+after verification. It contains a single-branch Git bundle and a manifest with
+identity, file inventory, sizes and hashes. Recovery is verified in a separate
+bare repository; the selected evidence is read from the recovered commit. To
+recover later, extract `session.bundle` into a trusted empty directory and run
+`git clone session.bundle recovered`. Verify the desired branch and SHA against
+`manifest.json`. The bundle carries reachable history, which is checked for
+excluded path categories. This cannot detect a secret or private data committed
+under an innocuous name: inspect provenance before sharing. A local archive is
+not automatically shareable.
+
+Logical sizes cover regular files scanned within the workspace; `.git`, private
+input directories and external mounts are not measured. The archive size is
+printed on publication. Private directories are neither traversed nor included.
+The classifier intentionally refuses unknown ignored files and historical paths
+that conflict with exclusions. It cannot certify which ignored proofs matter.
+The original clone, state and caches are **always retained**; this implementation
+does not reclaim disk space. Any later cleanup requires a separate explicit
+maintainer decision, a fresh path and evidence review, and an independently
+specified safe cleanup method. No cleanup command is supplied by this ticket.
+
+### Private PDF corpus by controlled local copy
+
+A read-only Podman bind mount is not implemented or qualified. The maintainer may
+instead use a dedicated host directory containing only the three supplied files
+and copy them into the existing stopped session. This creates local copies, not a
+read-only mount; tests must write outputs elsewhere. From the host repository root,
+set `QA_PRIVATE_SOURCE` to the dedicated directory, then run:
+
+```bash
+set -eu
+: "${QA_PRIVATE_SOURCE:?Set a dedicated source directory}"
+test -d "$QA_PRIVATE_SOURCE" && test ! -L "$QA_PRIVATE_SOURCE"
+test ! -L .agent && test ! -L .agent/workspace
+test -d .agent/workspace/.git
+test ! -L .agent/workspace/data && test ! -L .agent/workspace/data/input
+mkdir -p .agent/workspace/data/input
+test ! -L .agent/workspace/data/input/qa-private
+mkdir -p .agent/workspace/data/input/qa-private
+for name in C01.pdf C02.pdf C03.pdf; do
+  test -f "$QA_PRIVATE_SOURCE/$name" && test ! -L "$QA_PRIVATE_SOURCE/$name"
+  test ! -e ".agent/workspace/data/input/qa-private/$name"
+  test ! -L ".agent/workspace/data/input/qa-private/$name"
+  git -C .agent/workspace check-ignore -q "data/input/qa-private/$name"
+  if git -C .agent/workspace ls-files --error-unmatch "data/input/qa-private/$name" >/dev/null 2>&1; then
+    echo 'A corpus path is tracked; stop and investigate.' >&2; exit 1
+  fi
+done
+for name in C01.pdf C02.pdf C03.pdf; do
+  cp -n -- "$QA_PRIVATE_SOURCE/$name" ".agent/workspace/data/input/qa-private/$name"
+  cmp -s -- "$QA_PRIVATE_SOURCE/$name" ".agent/workspace/data/input/qa-private/$name"
+done
+```
+
+Use a dedicated source directory, never a broad mount of a home directory or root.
+Do not commit command output, source paths, document names beyond these logical
+names, contents or hashes. If a copy or comparison fails, stop and inspect the
+partially copied files manually; the originals are not modified. The corpus is
+optional and absent by default. `make agent-start` resumes the same workspace and
+therefore its existing copies; `make agent-archive` moves them with the complete
+clone and must be treated as private. Selective final export excludes the entire
+input directory, and refuses a tracked private corpus path.

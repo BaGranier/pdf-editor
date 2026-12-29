@@ -14,6 +14,12 @@ agent-rebase: ## Rebase clean agent commits onto current primary HEAD
 agent-archive: ## Retire workspace/state without deleting work or credentials
 	$(TEMPLATE_AGENT) archive
 
+.PHONY: agent-finalize-dry-run agent-finalize
+agent-finalize-dry-run: ## Inventory a session; set AGENT_FINAL_EVIDENCE to a tracked report
+	$(TEMPLATE_AGENT) finalize-dry-run
+agent-finalize: ## Publish a verified selective archive; preserve the workspace
+	$(TEMPLATE_AGENT) finalize
+
 
 .PHONY: agent-versions agent-update-check agent-update
 ifneq ($(origin VERSION),undefined)
