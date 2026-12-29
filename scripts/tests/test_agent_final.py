@@ -23,6 +23,11 @@ def run(cwd, *args):
     return subprocess.check_output(['git', '-C', str(cwd), *args], stderr=subprocess.DEVNULL).decode().strip()
 
 
+def copy_commands():
+    document = (ROOT / 'docs/agent.md').read_text()
+    return document.split('authorized dedicated directory, then run:', 1)[1].split('```bash\n', 1)[1].split('\n```', 1)[0]
+
+
 class FinalArchiveTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix='.infra-test-', dir=ROOT)
@@ -164,13 +169,13 @@ class FinalArchiveTests(unittest.TestCase):
     def test_documented_private_copy_with_synthetic_files(self):
         source = self.root / 'dedicated-source'
         source.mkdir()
+        (source / '.pdf-studio-qa-private').write_text('PDF_STUDIO_QA_PRIVATE_V1\n')
         for name in ('C01.pdf', 'C02.pdf', 'C03.pdf'):
             (source / name).write_bytes(('synthetic-' + name).encode())
         # Remove only the fixture from this synthetic workspace before testing
         # the exact documented transfer command.
         (self.workspace / 'data/input/qa-private/C01.pdf').unlink()
-        document = (ROOT / 'docs/agent.md').read_text()
-        commands = document.split('### Private PDF corpus by controlled local copy', 1)[1].split('```bash\n', 1)[1].split('\n```', 1)[0]
+        commands = copy_commands()
         env = dict(os.environ, QA_PRIVATE_SOURCE=str(source))
         subprocess.check_call(['bash', '-c', commands], cwd=self.root, env=env)
         for name in ('C01.pdf', 'C02.pdf', 'C03.pdf'):
@@ -182,8 +187,7 @@ class FinalArchiveTests(unittest.TestCase):
             self.assertNotIn(b'synthetic-C02.pdf', z.read('session.bundle'))
 
     def test_documented_private_copy_rejects_missing_and_linked_sources(self):
-        document = (ROOT / 'docs/agent.md').read_text()
-        commands = document.split('### Private PDF corpus by controlled local copy', 1)[1].split('```bash\n', 1)[1].split('\n```', 1)[0]
+        commands = copy_commands()
         source = self.root / 'absent'
         env = dict(os.environ, QA_PRIVATE_SOURCE=str(source))
         self.assertNotEqual(subprocess.run(['bash', '-c', commands], cwd=self.root, env=env).returncode, 0)
@@ -191,6 +195,24 @@ class FinalArchiveTests(unittest.TestCase):
         real.mkdir()
         source.symlink_to(real, target_is_directory=True)
         self.assertNotEqual(subprocess.run(['bash', '-c', commands], cwd=self.root, env=env).returncode, 0)
+
+    def test_documented_copy_rejects_unmarked_or_non_dedicated_directory(self):
+        source = self.root / 'unapproved'
+        source.mkdir()
+        for name in ('C01.pdf', 'C02.pdf', 'C03.pdf'):
+            (source / name).write_bytes(b'synthetic')
+        env = dict(os.environ, QA_PRIVATE_SOURCE=str(source))
+        (self.workspace / 'data/input/qa-private/C01.pdf').unlink()
+        for variant in ('unmarked', 'wrong marker', 'extra file'):
+            if variant == 'wrong marker':
+                (source / '.pdf-studio-qa-private').write_text('wrong\n')
+            if variant == 'extra file':
+                (source / '.pdf-studio-qa-private').write_text('PDF_STUDIO_QA_PRIVATE_V1\n')
+                (source / 'unrelated.txt').write_text('synthetic')
+            with self.subTest(variant=variant):
+                self.assertNotEqual(subprocess.run(['bash', '-c', copy_commands()], cwd=self.root, env=env).returncode, 0)
+                self.assertFalse((self.workspace / 'data/input/qa-private/C01.pdf').exists())
+                self.assertFalse((self.workspace / 'data/input/qa-private/C02.pdf').exists())
 
     def test_existing_lifecycle_dispatch_never_finalizes(self):
         for command, target in [('stop', 'remove_runtime'), ('apply', 'apply'), ('start', 'start')]:

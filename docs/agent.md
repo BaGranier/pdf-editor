@@ -505,22 +505,52 @@ specified safe cleanup method. No cleanup command is supplied by this ticket.
 
 A read-only Podman bind mount is not implemented or qualified. The maintainer may
 instead use a dedicated host directory containing only the three supplied files
-and copy them into the existing stopped session. This creates local copies, not a
-read-only mount; tests must write outputs elsewhere. From the host repository root,
-set `QA_PRIVATE_SOURCE` to the dedicated directory, then run:
+and an authorization marker, and copy them into the existing stopped session.
+The marker is an explicit local authorization by the maintainer, not proof of the
+documents' provenance. Set `QA_PRIVATE_SOURCE` to the chosen dedicated directory
+and create the marker there after placing the three files:
+
+```bash
+(
+  set -eu
+  set -o noclobber
+  : "${QA_PRIVATE_SOURCE:?Set a dedicated source directory}"
+  test -d "$QA_PRIVATE_SOURCE"
+  test ! -L "$QA_PRIVATE_SOURCE"
+  source_dir=$(realpath -e -- "$QA_PRIVATE_SOURCE")
+  test "$source_dir" != /
+  test "$source_dir" != "${HOME:-}"
+  printf 'PDF_STUDIO_QA_PRIVATE_V1\n' > "$source_dir/.pdf-studio-qa-private"
+)
+```
+
+This creates local copies, not a read-only mount; tests must write outputs
+elsewhere. From the host repository root, set `QA_PRIVATE_SOURCE` to the
+authorized dedicated directory, then run:
 
 ```bash
 set -eu
 : "${QA_PRIVATE_SOURCE:?Set a dedicated source directory}"
-test -d "$QA_PRIVATE_SOURCE" && test ! -L "$QA_PRIVATE_SOURCE"
-test ! -L .agent && test ! -L .agent/workspace
+test -d "$QA_PRIVATE_SOURCE"
+test ! -L "$QA_PRIVATE_SOURCE"
+source_dir=$(realpath -e -- "$QA_PRIVATE_SOURCE")
+test "$source_dir" != /
+test "$source_dir" != "${HOME:-}"
+test -f "$source_dir/.pdf-studio-qa-private"
+test ! -L "$source_dir/.pdf-studio-qa-private"
+cmp -s -- "$source_dir/.pdf-studio-qa-private" <(printf 'PDF_STUDIO_QA_PRIVATE_V1\n')
+shopt -s dotglob nullglob
+entries=("$source_dir"/*)
+test "${#entries[@]}" -eq 4
+test ! -L .agent
+test ! -L .agent/workspace
 test -d .agent/workspace/.git
-test ! -L .agent/workspace/data && test ! -L .agent/workspace/data/input
-mkdir -p .agent/workspace/data/input
+test ! -L .agent/workspace/data
+test ! -L .agent/workspace/data/input
 test ! -L .agent/workspace/data/input/qa-private
-mkdir -p .agent/workspace/data/input/qa-private
 for name in C01.pdf C02.pdf C03.pdf; do
-  test -f "$QA_PRIVATE_SOURCE/$name" && test ! -L "$QA_PRIVATE_SOURCE/$name"
+  test -f "$source_dir/$name"
+  test ! -L "$source_dir/$name"
   test ! -e ".agent/workspace/data/input/qa-private/$name"
   test ! -L ".agent/workspace/data/input/qa-private/$name"
   git -C .agent/workspace check-ignore -q "data/input/qa-private/$name"
@@ -528,9 +558,10 @@ for name in C01.pdf C02.pdf C03.pdf; do
     echo 'A corpus path is tracked; stop and investigate.' >&2; exit 1
   fi
 done
+mkdir -p .agent/workspace/data/input/qa-private
 for name in C01.pdf C02.pdf C03.pdf; do
-  cp -n -- "$QA_PRIVATE_SOURCE/$name" ".agent/workspace/data/input/qa-private/$name"
-  cmp -s -- "$QA_PRIVATE_SOURCE/$name" ".agent/workspace/data/input/qa-private/$name"
+  cp -n -- "$source_dir/$name" ".agent/workspace/data/input/qa-private/$name"
+  cmp -s -- "$source_dir/$name" ".agent/workspace/data/input/qa-private/$name"
 done
 ```
 
