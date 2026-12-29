@@ -592,8 +592,10 @@ an active session or on a session that must remain resumable with its caches.
    complete inventory and explicitly promote every required ignored proof or other
    non-recoverable item. Save the reviewed dry-run inventory locally outside the
    target checkout; it can contain sensitive paths and must not be published. Run
-   finalization with evidence review as described above.
-   The archive must be newly published and its SHA must match the session HEAD.
+   finalization with evidence review as described above if no archive exists for
+   this HEAD. If it already exists, preserve it and do not rerun finalization;
+   verify it using step 3. Its filename, manifest HEAD, branch, base, evidence and
+   tracked file list must match the current session and reviewed dry-run inventory.
    An existing archive alone does not establish that the current checkout matches.
 3. Independently inspect the published ZIP and manifest, verify its bundle SHA-256,
    clone the bundle into a separate empty recovery directory, and check the branch,
@@ -623,7 +625,12 @@ an active session or on a session that must remain resumable with its caches.
 
    Compare the printed bundle hash with `bundle_sha256`, the recovered HEAD and
    branch with the manifest and original, and inspect the evidence and required
-   work in the recovered checkout. These commands do not make a comparison on the
+   work in the recovered checkout. Compare its evidence SHA-256 with both the
+   manifest `evidence_sha256` and the current tracked evidence; compare the
+   manifest's base, branch, HEAD, evidence and tracked-file list with the saved
+   dry-run inventory. Require the reviewed current checkout to be clean. The
+   manifest intentionally omits individual excluded paths, so review the saved
+   current inventory separately; never infer that ignored files are recoverable. These commands do not make a comparison on the
    operator's behalf; any mismatch blocks the next step. Re-run the dry run while the session is stopped;
    require the same HEAD, clean Git state, no operation, no unclassified files,
    and the same reviewed inventory. A failed or ambiguous check cancels cleanup.
