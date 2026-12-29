@@ -573,3 +573,79 @@ optional and absent by default. `make agent-start` resumes the same workspace an
 therefore its existing copies; `make agent-archive` moves them with the complete
 clone and must be treated as private. Selective final export excludes the entire
 input directory, and refuses a tracked private corpus path.
+
+### Reclaiming a reviewed rebuildable file after selective export
+
+This is a manual second phase, separate from finalization. It releases selected
+regular files only, not the checkout, directories, Git metadata, private input,
+output, volumes, shared caches or historical archives. It is intentionally not
+an automatic recursive cleanup. A maintainer must explicitly authorize the exact
+session, archive SHA and each file to remove; finalization, stopping a runtime,
+or this documentation is not that authorization. Never use this procedure on
+an active session or on a session that must remain resumable with its caches.
+
+1. Stop the target session using the normal host workflow, prevent all processes
+   from changing its checkout, and identify its absolute checkout path and state.
+   Check that it is the intended stopped session, distinct from the host checkout,
+   any active session, mounts, shared volumes and historical archives. If any
+   identity or path is uncertain, stop. Do not follow links or cross mount points.
+2. Run the finalization dry run with the chosen tracked evidence, inspect the
+   complete inventory and explicitly promote every required ignored proof or other
+   non-recoverable item. Run finalization with evidence review as described above.
+   The archive must be newly published and its SHA must match the session HEAD.
+   An existing archive alone does not establish that the current checkout matches.
+3. Independently inspect the published ZIP and manifest, verify its bundle SHA-256,
+   clone the bundle into a separate empty recovery directory, and check the branch,
+   HEAD, selected evidence and all other required work against the original. Check
+   the ZIP integrity with the command below. Preserve this recovered copy and the archive
+   outside the target checkout. With `archive` set to the absolute published ZIP
+   and `recovery` set to a newly created empty directory outside the checkout,
+   inspect the ZIP listing first and require exactly `manifest.json` and
+   `session.bundle`. Then run:
+
+   ```bash
+   python -m zipfile -t "$archive"
+   python - "$archive" "$recovery" <<'PYCODE'
+   import pathlib, sys, zipfile
+   with zipfile.ZipFile(sys.argv[1]) as archive_file:
+       assert sorted(archive_file.namelist()) == ["manifest.json", "session.bundle"]
+       for name in ("manifest.json", "session.bundle"):
+           with (pathlib.Path(sys.argv[2]) / name).open("xb") as output:
+               output.write(archive_file.read(name))
+   PYCODE
+   sha256sum "$recovery/session.bundle"
+   python -m json.tool "$recovery/manifest.json"
+   branch=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["branch"])' "$recovery/manifest.json")
+   git clone --branch "$branch" "$recovery/session.bundle" "$recovery/recovered"
+   git -C "$recovery/recovered" rev-parse HEAD
+   ```
+
+   Compare the printed bundle hash with `bundle_sha256`, the recovered HEAD and
+   branch with the manifest and original, and inspect the evidence and required
+   work in the recovered checkout. These commands do not make a comparison on the
+   operator's behalf; any mismatch blocks the next step. Re-run the dry run while the session is stopped;
+   require the same HEAD, clean Git state, no operation, no unclassified files,
+   and the same reviewed inventory. A failed or ambiguous check cancels cleanup.
+4. Review the dry-run excluded paths one by one. Only choose regular, untracked,
+   explicitly rebuildable cache or build files; do not select private data, output,
+   evidence, unknown files, tracked files, or a directory. Confirm the full absolute
+   path lies inside the intended checkout. Inspect every path component with
+   `namei -l`, and compare `findmnt -n -o ID -T` for the file, each parent and checkout; reject symlinks,
+   different mount IDs, hard links, unusual file types, or unexpected ownership.
+   Use `git -C "$checkout" ls-files --error-unmatch -- "$relative_file"` and
+   require it to report that the file is not tracked. Check that the selected file
+   appears in the reviewed dry-run inventory under cache or build. If the inventory
+   or filesystem changes, stop and start again at step 1.
+5. After the maintainer authorizes that exact file, delete it interactively with
+   `rm -i -- "$checkout/$relative_file"`, answer `y` only after verifying the
+   displayed path, and verify the file is absent. Repeat the checks and obtain
+   authorization for each additional file. Do not use globbing, `rm -r`, `git clean`,
+   or a parent directory. If exclusive access cannot be guaranteed throughout
+   review and deletion, do not delete: the manual checks cannot prevent races.
+   Retain the checkout, archive and state; document the file categories and bytes
+   reclaimed without recording private names. Repeat finalization is not required.
+
+For synthetic qualification, create the session, archive, recovery directory and
+cache markers in an isolated test directory. Never substitute a real session or
+archive. The maintainer's eventual decision to clean a real session remains a
+separate explicit authorization.

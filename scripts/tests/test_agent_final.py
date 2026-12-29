@@ -74,6 +74,46 @@ class FinalArchiveTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             agent.final_archive('report.md', dry_run=dry_run, evidence_reviewed=True)
 
+    def test_documented_manual_reclamation_on_synthetic_workspace(self):
+        import hashlib
+        import textwrap
+
+        self.export()
+        archive = self.state_dir / 'final-archives' / (self.head + '.zip')
+        recovery = self.root / 'recovery'
+        recovery.mkdir()
+        document = (ROOT / 'docs/agent.md').read_text()
+        section = document.split('### Reclaiming a reviewed rebuildable file', 1)[1]
+        block = section.split('```bash\n', 1)[1].split('\n   ```', 1)[0]
+        script = textwrap.dedent(block)
+        env = dict(os.environ, archive=str(archive), recovery=str(recovery))
+        subprocess.run(['bash', '-eu', '-c', script], env=env, check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        manifest = json.loads((recovery / 'manifest.json').read_text())
+        self.assertEqual(hashlib.sha256((recovery / 'session.bundle').read_bytes()).hexdigest(),
+                         manifest['bundle_sha256'])
+        self.assertEqual(run(recovery / 'recovered', 'rev-parse', 'HEAD'), self.head)
+        self.assertEqual(run(recovery / 'recovered', 'show', self.head + ':report.md'),
+                         'Synthetic evidence')
+        plan = agent.final_inventory(self.state, 'report.md')
+        relative = '.cache/rebuild'
+        self.assertIn(relative, plan['excluded_paths'])
+        self.assertEqual(agent.final_category(relative), 'cache')
+        target = self.workspace / relative
+        self.assertTrue(target.is_file())
+        self.assertEqual(target.stat().st_nlink, 1)
+        self.assertNotEqual(subprocess.run(['git', '-C', str(self.workspace), 'ls-files',
+                                           '--error-unmatch', '--', relative],
+                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode, 0)
+        self.assertEqual(agent.mount_id(target), agent.mount_id(self.workspace))
+        subprocess.run(['rm', '-i', '--', str(target)], input='y\n', text=True, check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.assertFalse(target.exists())
+        self.assertTrue((self.workspace / 'report.md').exists())
+        self.assertTrue((self.workspace / 'data/input/qa-private/C01.pdf').exists())
+        self.assertTrue(archive.exists())
+        self.assertEqual(run(recovery / 'recovered', 'rev-parse', 'HEAD'), self.head)
+
     def test_explicit_evidence_review_is_required(self):
         with contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaisesRegex(ValueError, 'promote'):
