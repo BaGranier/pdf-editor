@@ -292,3 +292,94 @@ La recette et la procédure de copie utilisent les commandes livrées dans
 [agent.md](../../agent.md#selective-final-export), avec des documents factices.
 Aucun visa USER ni intégration n'est déduit de cette remise. QA-CORPUS-001 reste
 ultérieur à la décision du mainteneur.
+
+## §17 Qualification indépendante — 29 décembre 2026
+
+Relecteur indépendant `qa` ; Luna demandée mais non proposée par le lanceur,
+repli Terra Medium demandé ; identité effective et effort non attestés par le
+lanceur. Candidat produit `32087434d2b637b6ec05cab2c83138ea120c9a56`, HEAD
+reçu `2379307f756511fc217f7aed19edfa12a64f7082` (remise documentaire). Aucun
+code produit modifié. Les essais utilisent exclusivement des données et dépôts
+factices ; aucune session réelle, archive réelle, donnée privée réelle ou volume
+n'a été nettoyé ou inspecté.
+
+| Critère | Verdict | Preuve et portée |
+|---|---|---|
+| I01 | PASS | Simulation active via API, inventaire et état Git conservés ; fichiers de cache conservés. |
+| I02 | PASS | Export réel d'une fixture indépendante avec sources, ticket, rapport, preuve, script, lockfile, dépendance et artefact Rust ; récupération et exclusions vérifiées. 226 octets suivis, 10 240 de cache, 4 096 de build, ZIP de 2 085 octets. Git et privé non mesurés. |
+| I03 | PASS | Commit candidat factice non intégré récupéré depuis le bundle dans un dépôt nu distinct, SHA et contenu vérifiés. |
+| I04 | PASS | Modification suivie, fichier ignoré non classé, preuve manquante, chemin privé suivi ou présent dans l'historique : refus et conservation. |
+| I05 | PASS | Échec de vérification ZIP et interruption simulée à la publication, absence de destination finale puis nouvelle tentative réussie ; répétition et destination existante refusées. |
+| I06 | PASS | Lien vers marqueur externe factice, montage simulé et chemins de preuve absolu ou sortant refusés ; marqueur intact. Pas de montage réel. |
+| I07 | PASS (simulé) | Dispatch start, stop et apply vérifié par mocks ; aucune finalisation implicite. Aucun cycle réel Podman exécuté. |
+| I08 | PASS | Copie documentée de trois faux PDF, comparaison aux sources, exclusion de l'archive et contrôle Git dans fixture. |
+| I09 | PARTIAL | Source absente ou lien symbolique refusés. La procédure exige un dossier dédié choisi par l'opérateur, mais aucun contrôle automatique ne démontre le refus d'un autre dossier existant non autorisé. |
+| I10 | NOT_RUN | Montage Podman en lecture seule non implémenté ni testé ; recette USER nécessaire si cette voie est retenue ultérieurement. La copie livrée n'est pas en lecture seule. |
+| I11 | PASS | Contrôleur documentaire, tests de registre et liens réussis, avec exception WORKFLOW-001 préexistante documentée. |
+
+Commandes relancées depuis `/workspace` :
+
+```bash
+python -m unittest -v scripts.tests.test_agent_final
+PYTHONPATH=docs/migration-native python -m unittest -v test_session
+python docs/migration-native/check.py
+python scripts/check-doc-links.py
+git diff --check b862b826..HEAD
+```
+
+Résultats : respectivement 11 tests et 9 tests réussis, contrôleurs et diff
+code 0 ; 1 575 liens internes, aucune rupture et une exception documentée. Deux
+premières invocations des tests de registre ont échoué par import manquant puis
+répertoire courant incorrect ; la commande ci-dessus a été relancée avec succès.
+Les essais négatifs et la fixture représentative supplémentaires ont appelé
+`final_archive` sur un dépôt temporaire synthétique isolé et vérifié la
+récupération Git séparée. Les suppressions associées se limitent à ces fixtures.
+
+**Verdict QA : PARTIAL**, I09 restant incomplet et I10 NOT_RUN ; aucune anomalie
+produit supplémentaire établie. La finalisation conserve systématiquement le
+clone et les caches ; aucune procédure de libération sûre n'est livrée. Une
+archive locale peut contenir des données sensibles suivies sous un nom banal et
+ne doit pas être présumée partageable. La qualification ne vaut ni visa USER ni
+intégration.
+
+### Recette mainteneur sur session factice dédiée
+
+1. Préparer une session factice avec un rapport suivi, des marqueurs de cache et
+   un commit candidat ; depuis le checkout hôte, remplacer le chemin d'exemple
+   par ce rapport et exécuter :
+
+   ```bash
+   AGENT_FINAL_EVIDENCE=docs/example-report.md make agent-finalize-dry-run
+   ```
+
+   Vérifier identité, SHA, classement et tailles ; confirmer que la session et
+   ses marqueurs sont inchangés. Promouvoir toute preuve ignorée nécessaire.
+2. Après arrêt explicite de la session factice et revue des preuves :
+
+   ```bash
+   AGENT_FINAL_EVIDENCE=docs/example-report.md AGENT_FINAL_EVIDENCE_REVIEWED=1 make agent-finalize
+   ```
+
+   Inspecter le manifeste de l'archive produite, vérifier l'absence des marqueurs
+   de cache et récupérer `session.bundle` dans un dépôt distinct selon
+   [la procédure livrée](../../agent.md#selective-final-export). Vérifier SHA,
+   rapport et sources. Le clone reste en place.
+3. Vérifier la reprise ordinaire de la session factice et la présence de ses
+   caches sans invoquer de finalisation implicite. Pour le corpus, utiliser
+   uniquement trois faux PDF dans un dossier dédié et suivre la commande exacte
+   de [copie contrôlée](../../agent.md#private-pdf-corpus-by-controlled-local-copy),
+   puis vérifier ignore, absence de suivi, copies et originaux. Les sorties de
+   test vont ailleurs. Ne pas utiliser de vrais documents pour cette recette.
+4. Si un montage Podman en lecture seule est retenu ultérieurement, le qualifier
+   séparément sur une source factice dédiée : lecture permise, écriture refusée,
+   sorties ailleurs, sans montage élargi. Ce test n'est pas couvert ici.
+
+```yaml
+qa_tested_sha: 32087434d2b637b6ec05cab2c83138ea120c9a56
+qa: PARTIAL
+user: NOT_RUN
+user_tested_sha: null
+integration: PENDING
+integrated_sha: null
+next_action: arbitrage I09 et recette USER ; I10 reste NOT_RUN
+```
