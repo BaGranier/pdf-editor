@@ -383,3 +383,45 @@ integration: PENDING
 integrated_sha: null
 next_action: arbitrage I09 et recette USER ; I10 reste NOT_RUN
 ```
+
+## §16 FIX 1 — 29 décembre 2026
+
+La QA indépendante a relevé I09 PARTIAL : une source existante arbitraire
+pouvait être désignée sans contrôle d'autorisation du dossier. La procédure
+exige désormais un marqueur local explicite créé par le mainteneur dans son
+répertoire dédié, de contenu exact, ainsi que l'absence de toute autre entrée
+que ce marqueur et les trois fichiers attendus. Elle refuse aussi la racine,
+le dossier HOME et un lien symbolique en source, avant de créer le répertoire
+cible ou de copier. Ce marqueur exprime l'autorisation de l'opérateur ; il ne
+prouve ni la provenance ni le contenu des documents et ne constitue pas un
+mécanisme de contrôle d'accès contre un acteur ayant déjà accès à l'hôte.
+
+Base FIX : `99ccdb8129e3023fee01db2b2896a0b400ce7448`. Correction et candidat
+à requalifier : `5f653c03fc379aa7c9669741d0c5d720a90c0149`. Exécutant `dev` ;
+modèle et effort effectivement attestés non exposés. Aucun document réel ni
+archive, session ou volume réel n'a été lu, copié ou nettoyé.
+
+Sur ce candidat, `python -m unittest discover -s scripts/tests -p 'test_agent_final.py'` : **12 tests réussis**, incluant refus de source existante
+sans marqueur, marqueur incorrect et dossier contenant une entrée supplémentaire,
+avec vérification de l'absence de copie, ainsi que copie positive factice ;
+`python -m unittest discover -s docs/migration-native -p test_session.py` :
+**9 tests réussis** ; `python docs/migration-native/check.py` et
+`python scripts/check-doc-links.py` : **code 0**, exception WORKFLOW-001
+préexistante conservée. Logs filtrés `.cache/infra-001-hAasGaEI/*-fix1.log`.
+La copie reste locale et non montée en lecture seule ; I10 reste NOT_RUN.
+La QA doit rejouer le candidat, les refus et les non-régressions ; aucun visa
+USER ou résultat de requalification n'est supposé.
+
+```yaml
+base_sha: 99ccdb8129e3023fee01db2b2896a0b400ce7448
+candidate_sha: 5f653c03fc379aa7c9669741d0c5d720a90c0149
+qa_tested_sha: null
+user_tested_sha: null
+phase: FIX_REMISE
+fix: IMPLEMENTED
+qa: NOT_RUN
+user: NOT_RUN
+integration: PENDING
+integrated_sha: null
+next_action: requalification indépendante du candidat FIX 1
+```
