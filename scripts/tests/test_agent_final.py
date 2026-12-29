@@ -67,7 +67,13 @@ class FinalArchiveTests(unittest.TestCase):
 
     def export(self, dry_run=False):
         with contextlib.redirect_stdout(io.StringIO()):
-            agent.final_archive('report.md', dry_run=dry_run)
+            agent.final_archive('report.md', dry_run=dry_run, evidence_reviewed=True)
+
+    def test_explicit_evidence_review_is_required(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(ValueError, 'promote'):
+                agent.final_archive('report.md', dry_run=False)
+        self.assertFalse((self.state_dir / 'final-archives').exists())
 
     def test_dry_run_and_recover_candidate(self):
         before = run(self.workspace, 'status', '--porcelain')

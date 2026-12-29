@@ -654,7 +654,7 @@ def final_inventory(session: AgentState, evidence: str) -> dict[str, Any]:
             "clone_retained": True}
 
 
-def final_archive(evidence: str, *, dry_run: bool) -> None:
+def final_archive(evidence: str, *, dry_run: bool, evidence_reviewed: bool = False) -> None:
     if STATE_DIR.is_symlink() or WORKSPACE.is_symlink() or (WORKSPACE / ".git").is_symlink():
         raise ValueError("Session paths must not be symbolic links.")
     if mount_id(STATE_DIR) != mount_id(WORKSPACE) or mount_id(WORKSPACE) != mount_id(WORKSPACE / ".git"):
@@ -672,6 +672,8 @@ def final_archive(evidence: str, *, dry_run: bool) -> None:
     print(json.dumps(plan, indent=2))
     if dry_run:
         return
+    if not evidence_reviewed:
+        raise ValueError("Review and promote all required ignored evidence before confirming final export.")
     if plan["runtime"] != "stopped":
         raise ValueError("Runtime is active; final export requires a stopped runtime.")
     if plan["dirty"] or plan["git_operation"]:
@@ -1572,6 +1574,7 @@ def main() -> None:
     )
     parser.add_argument("--provider", choices=["codex", "claude"])
     parser.add_argument("--evidence", help="Tracked evidence file required for final export")
+    parser.add_argument("--confirm-evidence-reviewed", action="store_true", help="Confirm all required ignored evidence has been promoted")
     parser.add_argument("--version", default=os.environ.get("VERSION"))
     options = parser.parse_args()
     command = options.command
@@ -1582,6 +1585,8 @@ def main() -> None:
             raise ValueError("--provider is only supported for run/login/update.")
         if options.evidence and command not in {"finalize", "finalize-dry-run"}:
             raise ValueError("--evidence is only supported for final export.")
+        if options.confirm_evidence_reviewed and command != "finalize":
+            raise ValueError("--confirm-evidence-reviewed is only supported for final export.")
         if command in {"run", "login"}:
             agent = selected_agent(options.provider)
             if PROFILE == "custom":
@@ -1613,7 +1618,7 @@ def main() -> None:
             elif command == "archive":
                 archive_session()
             elif command in {"finalize", "finalize-dry-run"}:
-                final_archive(options.evidence or os.environ.get("AGENT_FINAL_EVIDENCE", ""), dry_run=command == "finalize-dry-run")
+                final_archive(options.evidence or os.environ.get("AGENT_FINAL_EVIDENCE", ""), dry_run=command == "finalize-dry-run", evidence_reviewed=options.confirm_evidence_reviewed or os.environ.get("AGENT_FINAL_EVIDENCE_REVIEWED") == "1")
             elif command in {"start", "run", "login"}:
                 start()
             elif command in {"shell", "test"}:

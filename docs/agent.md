@@ -465,7 +465,7 @@ From the host checkout, with a session and a promoted, tracked evidence file:
 
 ```bash
 AGENT_FINAL_EVIDENCE=docs/example-report.md make agent-finalize-dry-run
-AGENT_FINAL_EVIDENCE=docs/example-report.md make agent-finalize
+AGENT_FINAL_EVIDENCE=docs/example-report.md AGENT_FINAL_EVIDENCE_REVIEWED=1 make agent-finalize
 ```
 
 Replace the example with the actual tracked report. The first command inventories
@@ -476,6 +476,9 @@ files and an existing destination. It also checks the session base is an ancesto
 Inspect and promote every required ignored proof before proceeding: a selected
 report does not prove that other ignored evidence is dispensable. The count of
 commits is relative to the session base, not proof of central integration.
+Set `AGENT_FINAL_EVIDENCE_REVIEWED=1` only after that review and promotion. The
+local inventory may show incidental cache or unclassified paths; filter it before
+including any output in a report. Output and private input names are not listed.
 
 The archive is `.agent/final-archives/<candidate-sha>.zip`, published exclusively
 after verification. It contains a single-branch Git bundle and a manifest with
