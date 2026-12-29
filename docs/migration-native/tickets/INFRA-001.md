@@ -1,0 +1,241 @@
+# INFRA-001 — Archivage sélectif des sessions et accès au corpus PDF privé
+
+**Famille :** INFRA — outillage de développement  
+**Priorité :** P0  
+**Statut initial :** à réserver  
+**Orchestrateur :** Terra Medium (Sol Medium si nécessaire)  
+**DEV / FIX :** Terra Medium  
+**QA indépendante :** Luna si le lanceur accepte le modèle demandé ; Terra Medium en repli, dans un contexte neuf  
+**USER :** mainteneur
+
+## 1. Contexte et objectif
+
+WORKFLOW-001 introduit le développement par fonctionnalité, les relais DEV → QA → FIX → QA → USER et la politique de conservation des artefacts.
+
+Le rapport du 28 décembre 2026 a relevé que `retire_session()` déplace intégralement le clone et son état sous `.agent/archive/`, y compris les fichiers ignorés par Git. Les volumes dédiés restent à part. Les répertoires Cargo, notamment `apps/desktop/src-tauri/target/debug/`, et les caches de dépendances peuvent représenter plusieurs gigaoctets.
+
+Le mainteneur souhaite conserver les preuves, recettes et commits des expérimentations terminées, mais pas les artefacts régénérables. Il souhaite également donner aux agents un accès explicite aux trois PDF de qualification privés sans les versionner ni les publier.
+
+Résultat attendu :
+
+1. Conserver intact le fonctionnement des sessions actives, suspendues et reprenables.
+2. Fournir un mécanisme réellement utilisable d'archivage final sélectif, avec inventaire préalable, vérification et récupération du travail.
+3. Fournir une procédure sûre, répétable et, si compatible avec le harnais existant, intégrée au lanceur pour exposer le corpus privé en lecture seule.
+4. Démontrer les propriétés avec des données factices et une QA indépendante ; ne supprimer aucune ancienne archive réelle lors de ce ticket.
+
+La branche, les conventions et les chemins actuels du dépôt priment sur les hypothèses du présent mandat. WORKFLOW-001 est accepté par le mainteneur dans son périmètre documentaire ; vérifier l'enregistrement de son visa, de sa qualification et de son état d'intégration réel. Ne pas inventer un SHA intégré. Le contrôleur du registre doit permettre une réservation compatible avec les règles en vigueur.
+
+## 2. Inspection préalable et réservation
+
+Depuis la racine :
+
+```bash
+git status --short
+git branch --show-current
+git rev-parse HEAD
+git log -5 --oneline
+```
+
+Lire les documents applicables et inspecter les points d'entrée réellement présents :
+
+- `AGENTS.md`, `docs/migration-native/AGENTS.md`, registre et modèle de ticket par fonctionnalité ;
+- `docs/agent-workflow.md`, `docs/artifact-retention.md`, `docs/agent.md`, `docs/agent-security.md`, `docs/podman.md` ;
+- `scripts/agent.py`, notamment le chemin d'appel de `retire_session()` ;
+- `.template/make/agent.mk`, Makefile, tests, configuration Podman, fichiers d'ignore et espaces de stockage ;
+- contrôles existants de reprise, d'application des commits, de retrait de session et de séparation des volumes.
+
+Confirmer :
+
+- la différence entre arrêt, reprise, application, retrait et archivage dans le code actuel ;
+- les répertoires réellement déplacés et les éléments indispensables à la reprise ;
+- les chemins de caches configurables, les liens symboliques, les points de montage et les risques de données privées ;
+- les techniques d'archivage et de vérification déjà disponibles.
+
+Réserver INFRA-001 dans le registre selon WORKFLOW-001, sur la branche de session et un SHA de base précis. Ne pas créer de worktree ou de conteneur de production supplémentaire. Ne pas lancer un deuxième mandat en parallèle. Si WORKFLOW-001 est encore réservé ou si une condition de reprise bloque la réservation, demander l'arbitrage du mainteneur au lieu de contourner le registre.
+
+## 3. Périmètre fonctionnel
+
+### A. Cycle de vie : séparer reprise et archivage définitif
+
+Distinguer explicitement deux intentions :
+
+| Mode | Usage | Comportement |
+|---|---|---|
+| Session reprenable | Interruption, reprise ultérieure ou travail non accepté | Préserver le checkout, l'état, les modifications et les caches nécessaires |
+| Archive finale sélective | Expérimentation terminée et retrait explicitement demandé | Conserver le travail et les preuves récupérables, exclure les artefacts régénérables et les données privées |
+
+Les commandes existantes d'arrêt, de reprise et d'application des commits ne doivent pas changer de comportement silencieusement. Ni un arrêt du runtime ni la fin d'une phase DEV/QA ne déclenchent un nettoyage.
+
+Mettre en œuvre une voie d'archivage final sélective intégrée au mécanisme existant ; préférer une extension minimale de `scripts/agent.py` et de la couche Make plutôt qu'un second harnais indépendant. Définir les noms et options de commande d'après les conventions réelles du dépôt. Documenter les commandes exactes, leurs conditions et leurs effets.
+
+L'archivage sélectif doit être le comportement normal de l'opération explicitement désignée comme *finalisation*, mais ne doit pas remplacer automatiquement l'ancien mode de reprise ou de retrait tant que ces usages ne sont pas distingués. Le mode historique de récupération doit rester disponible, avec ses risques de stockage et de confidentialité documentés.
+
+### B. Inventaire, plan et composition de l'archive
+
+Avant toute finalisation, produire un mode simulation non destructif (dry-run) :
+
+- identifier la racine de session et le checkout attendus, la branche, le SHA et l'état Git ;
+- déterminer si la session est active, suspendue, retirée ou dans un état incohérent ;
+- inventorier les fichiers à conserver, les fichiers à exclure et les éléments non classés ;
+- mesurer les tailles sur le périmètre inspecté, en précisant la méthode et les limites ;
+- signaler les commits non intégrés/non récupérables, les modifications non commitées et les preuves manquantes ;
+- refuser une finalisation lorsque l'inventaire laisse un doute sur des données non régénérables.
+
+L'archivage final doit préserver au minimum :
+
+- le SHA de base, le SHA candidat/final, la branche et l'identité de la session ;
+- les sources du travail dans une forme récupérable et vérifiable ;
+- tickets, rapports DEV/QA/FIX, recette USER, preuves retenues et références de tests ;
+- scripts, configurations de build, lockfiles, versions/commandes nécessaires au rejeu ;
+- un manifeste des inclusions, exclusions et exceptions, avec tailles et empreintes des éléments conservés lorsque pertinent.
+
+Préférer une référence Git uniquement si son accessibilité est démontrée depuis une référence durable et strictement identifiée. Pour du travail non encore intégré, conserver un artefact Git autonome et vérifié limité aux refs nécessaires (par exemple un bundle Git si cela convient à l'architecture). Démontrer la récupération du commit dans un dépôt factice séparé. À défaut d'une récupération fiable, refuser la finalisation et conserver le clone. Ne pas archiver indistinctement `.git/config`, les hooks, credentials, refs de sessions non concernées ou le répertoire personnel.
+
+Les modifications non commitées ou fichiers non suivis non classés doivent bloquer une finalisation destructrice ; ne pas les abandonner sous prétexte qu'ils sont absents de l'index Git.
+
+Exclusions par défaut de l'archive finale :
+
+| Catégorie | Exemples |
+|---|---|
+| Compilations | `apps/desktop/src-tauri/target/`, cible Cargo réellement identifiée, `debug/deps/`, `debug/build/`, `debug/incremental/` |
+| Dépendances locales régénérables | `node_modules/`, `.venv/`, caches npm/uv/Python, builds intermédiaires |
+| Temporaires et sorties de QA non retenues | Partie non nécessaire de `.cache/`, `data/output/`, captures intermédiaires |
+| Données privées | `data/input/qa-private/`, fichiers PDF originaux de recette, secrets et configuration utilisateur |
+| Environnement extérieur au checkout | Volumes Podman, répertoires globaux et montages non explicitement autorisés |
+
+Ne pas appliquer des exclusions globales par nom si elles pourraient retirer des sources suivies ou des fixtures légitimes. Vérifier les chemins exacts, l'état Git et les frontières de la session. Si un chemin catégorisé comme cache ou privé est suivi, ne pas l'ignorer silencieusement et ne pas le supprimer ; signaler le conflit. Les règles Git d'ignore ne sont pas un filtre d'archive suffisant.
+
+Les preuves importantes encore sous des chemins ignorés doivent être explicitement sélectionnées, contrôlées et promues vers un emplacement de preuve autorisé avant finalisation. L'utilisateur garde le détail de ses données privées en dehors de Git et des archives normales ; ne pas publier noms, chemins hôte, contenu ou empreintes de ces documents dans les rapports versionnés. Une archive locale n'est pas automatiquement partageable.
+
+### C. Publication et suppression de l'ancien checkout
+
+Mettre en œuvre les garanties suivantes :
+
+1. Créer l'archive sélective dans un emplacement de préparation borné, sans écraser une archive existante.
+2. Vérifier la lisibilité et la composition exacte (manifeste, signatures/empreintes pertinentes, récupération Git et preuve essentielle).
+3. Publier l'archive validée sans laisser une archive partielle portant le statut final.
+4. Conserver l'état de la session et ses données sources si une étape échoue.
+5. Pour une opération de finalisation explicitement autorisée par le mainteneur et sur une session arrêtée : permettre la libération du clone et des caches **exclus** uniquement après réussite des vérifications et confirmation des chemins. La finalisation doit être idempotente ou refuser une répétition ambiguë.
+6. Si le harnais ne permet pas de rendre cette suppression sûre, conserver le clone et fournir une procédure explicite de nettoyage en deux temps ; signaler la partie non livrée.
+
+Aucun nettoyage destructif de session réelle, d'archive existante, de volume partagé ou de cache global n'est autorisé par le présent mandat. Tester la libération d'espace uniquement sur des workspaces factices isolés. Ne pas employer `git clean -fdx`, un reset destructif ou un effacement récursif dont la racine n'a pas été vérifiée.
+
+Ne suivre aucun lien symbolique vers un chemin hors du workspace ; ne jamais parcourir ou supprimer les montages privés ou partagés. Traiter les chemins inattendus, liens, changements concurrents, destination déjà existante et chemins de sortie non bornés comme des cas d'échec sûrs. Préserver les données en cas d'interruption ou d'espace disque insuffisant.
+
+### D. Accès au corpus PDF privé
+
+Prévoir un dossier logique stable dans le checkout :
+
+```text
+data/input/qa-private/
+    C01.pdf
+    C02.pdf
+    C03.pdf
+```
+
+Les originaux sont fournis plus tard par le mainteneur, depuis un dossier hôte dédié. Aucun des trois PDF réels ne doit être nécessaire à la réalisation ou aux tests d'INFRA-001.
+
+Le corpus doit être :
+
+- disponible uniquement lorsque le mainteneur l'a explicitement configuré ou copié ;
+- absent du Git suivi, du dépôt distant et des archives finales ;
+- accessible au seul emplacement prévu dans la sandbox ;
+- protégé en lecture seule lorsqu'un montage Podman est utilisé ;
+- distinct des fixtures synthétiques publiables et des sorties de test.
+
+Privilégier un montage explicitement autorisé en lecture seule du dossier hôte dédié vers l'emplacement fixe `/workspace/data/input/qa-private/`, **uniquement** s'il est compatible avec les frontières de sécurité et le modèle rootless constatés. Aucun montage élargi de la racine, de HOME ou d'un dossier arbitraire déjà sensible. Ne pas modifier le harnais global ni les permissions pour contourner son isolation.
+
+Si cette intégration est trop importante pour le ticket ou non réalisable dans l'environnement : proposer une commande ou une procédure contrôlée de copie locale dans le dossier ignoré, avec contrôle d'intégrité et absence de modification des originaux. Dans ce cas préciser que la copie elle-même n'est pas nécessairement en lecture seule ; les tests doivent écrire leurs résultats ailleurs. Ne pas présenter un montage non exécuté comme validé.
+
+Fournir une règle d'ignore Git adaptée (vérifier les exclusions existantes ; ajouter la protection précise si nécessaire), la confirmation que les fichiers ne sont pas suivis, et la protection correspondante dans le filtre d'archivage. Un fichier déjà suivi ne devient pas privé par ajout au gitignore. En cas de conflit, alerter ; ne pas réécrire Git, déplacer ni détruire les fichiers réels.
+
+Documenter :
+
+- le dossier hôte à créer, sans imposer de chemin personnel dans Git ;
+- la commande exacte de démarrage/montage ou de transfert compatible avec le harnais ;
+- comment vérifier que les fichiers sont présents, ignorés et non suivis ;
+- la gestion de l'absence du corpus pour les autres tickets ;
+- la procédure de reprise de session, sans élargir les accès ni introduire de copie confidentielle dans une archive.
+
+Le choix, la reproduction synthétique, la lecture du contenu réel et les oracles PDF relèvent de QA-CORPUS-001, pas de ce ticket.
+
+## 4. Missions des agents et budget
+
+Appliquer le guide de relais et le template du dépôt :
+
+- ORCHESTRATEUR réserve et remet le mandat au DEV avec les chemins autorisés.
+- DEV (Terra Medium) implémente les chemins de commande et les tests ciblés. Il vérifie d'abord les tests existants pertinents de l'outillage agent, puis les nouveaux cas.
+- QA distincte reçoit le ticket immuable, le SHA candidat et la procédure de qualification, avec un contexte neuf. Elle peut ajouter des tests indépendants autorisés mais ne modifie pas le code de production.
+- Utiliser Luna si la sélection explicite du modèle est acceptée ; le modèle demandé peut être `gpt-6-luna` si l'identifiant est confirmé pour ce lanceur. Consigner séparément modèle demandé, modèle accepté et modèle effectivement attesté ; ne pas affirmer l'identité effective si le lanceur ne la révèle pas. En cas d'échec ou d'indisponibilité, utiliser un relecteur Terra Medium distinct et documenter le repli.
+- FIX (Terra Medium) corrige les anomalies établies ; QA rejoue le candidat modifié et les non-régressions.
+- Deux cycles FIX → QA au maximum avant arbitrage. Pas d'escalade automatique vers Astra.
+- Ne pas réinitialiser Podman, ne pas lancer `make agent-stop` / `make agent-apply` entre les phases. Au terme du ticket, le mainteneur contrôle l'intégration selon le workflow existant.
+
+Les contrôles mécaniques doivent être automatisés autant que possible et les logs conservés sur disque. Ne pas lancer de campagnes Rust/Vitest/Playwright ou de build produit ; elles sont hors périmètre.
+
+## 5. Qualification indépendante et critères d'acceptation
+
+Créer des workspaces factices légers et des fichiers marqueurs. Utiliser les véritables points d'entrée/l'API d'archivage sur ces workspaces, pas uniquement des tests d'un helper de filtrage. Ne pas créer artificiellement plusieurs Go de données. Le test doit démontrer le gain mesurable sur le jeu synthétique seulement.
+
+| ID | Cas à exécuter | Attendu |
+|---|---|---|
+| I01 | Simulation d'une session active ou interrompue | Inventaire sans mutation ; caches, Git et état inchangés |
+| I02 | Session factice finalisée : sources, ticket, rapport, preuve, caches, artefacts Rust, dépendances | Archive vérifiée contenant les éléments nécessaires et excluant les caches ; rapport de taille exact |
+| I03 | Récupération d'un commit candidat non intégré depuis l'archive ou refus sûr si non supporté | Identité du SHA et contenu vérifiables ; aucune perte du travail |
+| I04 | Modifications non commitées, un fichier non classé, preuve manquante ou chemin exclu suivi | Refus explicite ou préservation conforme ; aucune perte silencieuse |
+| I05 | Échec simulé de création/vérification, destination existante, interruption | Absence de publication finale trompeuse ; conservation de la source ; nouvelle tentative sûre |
+| I06 | Symlink vers un fichier externe, montage simulé, chemin hors racine | Aucun accès ou effacement hors périmètre, refus sûr |
+| I07 | Arrêt/reprise/apply du harnais existant, sur tests/mocks appropriés | Pas de changement silencieux du fonctionnement reprenable ; pas de finalisation implicite |
+| I08 | Faux PDF privé, source et destination factices ; ignore Git et inventaire archive | Disponible dans le chemin prévu, non suivi, exclu de l'archive et des rapports ; original inchangé |
+| I09 | Corpus absent ou chemin source non autorisé | Comportement explicite et sûr ; aucun accès additionnel |
+| I10 | Montage réel Podman en lecture seule, si disponible sur la machine | Lecture possible, écritures refusées sur l'original, sorties ailleurs ; aucun montage large. Si indisponible : NOT_RUN et recette USER explicite |
+| I11 | Rejeu du contrôleur documentaire et des tests de registre | Cohérence des mandats directs, une seule réservation, liens valides hors exception déjà approuvée |
+
+Ajouter des tests négatifs indépendants adaptés à l'implémentation et des tests de non-régression des commandes Make/Python concernées. Les vérifications simulées ne sont pas une preuve d'exécution de Podman réel.
+
+- [ ] Le nouveau chemin d'archivage final existe et est utilisable avec des commandes documentées.
+- [ ] Le mode simulation est non destructif et l'archive finale conserve des preuves et des sources récupérables.
+- [ ] Une finalisation ne confond jamais un arrêt ou une reprise avec une autorisation de nettoyage.
+- [ ] Les artefacts Cargo et caches exclus ne figurent pas dans l'archive testée.
+- [ ] Les données privées restent hors Git et hors archive finale ; aucune donnée réelle n'a été lue ni copiée.
+- [ ] Aucun artefact réel, archive historique, volume global ni environnement actif n'a été nettoyé.
+- [ ] Les chemins de reprise et l'application des commits restent compatibles avec l'existant.
+- [ ] Les contrôles documentaires et Git pertinents sont exécutés et les verdicts sont rattachés au SHA exact.
+
+## 6. Recette mainteneur (5–10 minutes hors préparation)
+
+La recette doit être fournie avec les commandes réellement livrées :
+
+1. Sur une session factice dédiée, exécuter le dry-run. Vérifier la liste de conservation/exclusion et le gain estimé.
+2. Produire une archive sélective factice, sans toucher aux anciennes archives. Vérifier le manifeste, un rapport conservé, l'absence d'un marqueur sous target/debug et la récupération Git.
+3. Vérifier que le mode de reprise ordinaire conserve ses caches.
+4. Créer un dossier hôte contenant seulement un PDF factice non confidentiel. Vérifier le chemin privé dans une sandbox de test, son caractère ignoré/non suivi et, en cas de montage, la lecture seule. Si le test Podman ne peut pas être exécuté, l'indiquer.
+5. Confirmer l'acceptation ou les réserves. Ne jamais renseigner le verdict du mainteneur à sa place.
+
+La recette ne demande aucun build de PDF Editor et aucun nettoyage des archives historiques. La mise à disposition effective de C01/C02/C03 sera faite après validation de ce mécanisme.
+
+## 7. Hors périmètre
+
+- Nettoyage rétroactif des archives existantes, compaction WSL ou suppression de volumes Podman.
+- Nettoyage du target Cargo du projet réel ou modification de ses profils de build.
+- Changement du moteur PDF, IPC, frontend, packaging ou dépendances majeures.
+- Génération effective du corpus synthétique, OCR, détection de texte ou tests de mutation PDF.
+- Archivage ou publication des documents réels, secrets, historiques complets de conversations ou configurations personnelles.
+- Modification de MIG-001, des ADR ou des statuts fonctionnels de MIG-MVP-004.
+- Orchestrateur logiciel alternatif à Codex.
+
+## 8. Rapport et Git
+
+Inscrire le ticket et ses tentatives selon le registre et les conventions WORKFLOW-001. Rapport attendu :
+
+- branche, SHA de base, candidat et SHA qualifié ;
+- commandes et chemins exacts livrés, modèle d'archivage et de reprise, limites ;
+- mesures sur fixture (octets conservés/exclus), preuves et récupération vérifiée ;
+- état du corpus privé et de la protection Git/archives ;
+- écarts de l'environnement et contrôles NOT_RUN ;
+- verdicts DEV/QA/USER/intégration, modèle demandé/effectif si exposé et correctifs ;
+- recette mainteneur et prochaine action vers QA-CORPUS-001.
+
+Exécuter les vérifications ciblées effectivement disponibles, notamment le contrôleur du registre, le contrôle des liens et `git diff --check`. Conserver les exceptions déjà autorisées sans créer de contournements.
+
+Créer des commits locaux propres, distincts selon les conventions du dépôt. Aucun push, aucune intégration non autorisée, aucun changement de branche et aucune validation humaine fictive. Le mainteneur décide de la clôture conformément à la convention de visa en vigueur.
