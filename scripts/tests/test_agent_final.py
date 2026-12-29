@@ -186,6 +186,17 @@ class FinalArchiveTests(unittest.TestCase):
         source.symlink_to(real, target_is_directory=True)
         self.assertNotEqual(subprocess.run(['bash', '-c', commands], cwd=self.root, env=env).returncode, 0)
 
+    def test_existing_lifecycle_dispatch_never_finalizes(self):
+        for command, target in [('stop', 'remove_runtime'), ('apply', 'apply'), ('start', 'start')]:
+            with self.subTest(command=command), patch.object(sys, 'argv', ['agent.py', command]), \
+                    patch.object(agent, 'locked', return_value=contextlib.nullcontext()), \
+                    patch.object(agent, 'state', return_value=self.state), \
+                    patch.object(agent, target) as action, \
+                    patch.object(agent, 'final_archive') as finalize:
+                agent.main()
+                action.assert_called_once()
+                finalize.assert_not_called()
+
 
 if __name__ == '__main__':
     unittest.main()
