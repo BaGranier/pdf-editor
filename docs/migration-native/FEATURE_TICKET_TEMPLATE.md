@@ -66,3 +66,9 @@ next_action:
 ## §17 Revue, visa et intégration
 
 Entrées datées distinctes pour le relecteur indépendant, USER et l’intégrateur. Renseigner SHA et verdict, anomalies et requalification, visa ou exception autorisée, application des SHA ordonnés et contrôles sur le SHA intégré. Le registre seul porte le statut officiel.
+
+Si le mainteneur autorise explicitement le passage au ticket fonctionnel
+suivant, joindre la date, la source de l’autorisation, le SHA de la livraison
+et les réserves au relevé de clôture du registre. Appliquer la [convention de
+clôture](AGENTS.md#clôture-sur-autorisation-de-passage) et conserver séparément
+le résultat de recette et le SHA intégré.

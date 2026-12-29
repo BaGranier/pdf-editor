@@ -46,6 +46,12 @@ authorized integration tied to their respective SHAs. Follow the
 [artifact retention policy](docs/artifact-retention.md) for active caches, private
 input, recoverable evidence and release material.
 
+When the maintainer explicitly authorizes the next functional ticket, record
+the preceding ticket's acceptance in the register under the
+[closure convention](docs/migration-native/AGENTS.md#clôture-sur-autorisation-de-passage).
+Keep the accepted scope, reservations, test evidence, parity and Git integration
+separate.
+
 ## Functional scope
 
 ### Implemented and covered by automated tests

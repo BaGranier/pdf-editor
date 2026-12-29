@@ -6,6 +6,10 @@ chaque famille. Ajouter aux nouveaux tickets les identifiants réellement
 concernés et leur profil. Les verdicts et limites des campagnes ci-dessous
 restent attachés à leur date et à leur périmètre.
 
+Le [registre](TICKET_REGISTRY.md#clôture-des-missions-mig-mvp) consigne les
+clôtures dans le périmètre accepté. `PARTIAL` qualifie ici la couverture
+fonctionnelle et les preuves de la campagne, y compris pour un ticket clos.
+
 ## Profil natif du 27 décembre 2026
 
 [Campagnes, limites et recette](tickets/MIG-MVP-004_FONCTIONNALITES_AVANCEES_ET_PDF_COMPLEXES.md#exécution-du-27-décembre-2026).

@@ -37,6 +37,13 @@ Le coordinateur garde dans le journal du ticket l’état de reprise, la branche
 
 Dater chaque tentative et conserver l’historique. Reporter séparément `base_sha`, `candidate_sha`, `qa_tested_sha`, le SHA de recette, `integrated_sha` et les résultats des quatre étapes. DEV IMPLEMENTED atteste la réalisation déclarée. QA PASS atteste la qualification indépendante exécutée sur son SHA. USER ACCEPTED porte la décision du mainteneur. INTEGRATED porte l’application vérifiée. Un contrôle omis reste NOT_RUN, même si d’autres contrôles mécaniques passent. Une assertion obligatoire en échec ferme la porte. Une exception du mainteneur doit délimiter le SHA, l’essai, le motif, le risque, la compensation et les critères restant ouverts, avec date de réexamen. Elle conserve le résultat réellement observé.
 
+L’autorisation explicite de passer au prochain ticket fonctionnel peut établir
+l’acceptation implicite du périmètre livré. L’ORCHESTRATEUR consigne la clôture,
+la date, le SHA et les réserves au registre selon la [convention de
+clôture](migration-native/AGENTS.md#clôture-sur-autorisation-de-passage).
+Le compte rendu de recette USER, les verdicts QA et l’état d’intégration
+conservent leurs propres preuves.
+
 ## Modèles et exécution
 
 | Phase | Préférence à vérifier dans le lanceur |

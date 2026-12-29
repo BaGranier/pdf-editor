@@ -129,6 +129,13 @@ MVP-004 reste une référence historique.
 
 ## Journal MVP
 
+### 2026-12-28 — Clôture des périmètres MIG-MVP
+
+- MIG-MVP-001, 002 et les trois reworks sont clos dans leur périmètre livré, selon les dates et réserves au [registre](../migration-native/TICKET_REGISTRY.md#clôture-des-missions-mig-mvp).
+- MIG-MVP-003 reste ouvert après le refus documenté de la recette initiale. Les retours ultérieurs couvrent les correctifs ciblés.
+- MIG-MVP-004 reste ouvert pour les anomalies fonctionnelles à corriger.
+- La [couverture fonctionnelle](../migration-native/FEATURE_PARITY.md) et les verdicts de recette restent rattachés aux campagnes d’origine.
+
 ### 2026-12-26 — MIG-MVP-003-REWORK-003
 
 - Texte ajouté orientable aux quarts de tour avec apparence FreeText vérifiée par Poppler.

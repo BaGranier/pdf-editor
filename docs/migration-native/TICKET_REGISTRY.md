@@ -163,6 +163,9 @@ NOT_RUN et l’intégration PENDING. La réservation de reprise est rendue.
 
 Chaque mission correspond au mandat direct du mainteneur sur la branche de sa session. Les 71 lignes historiques restent le backlog de couverture. MIG-MVP-002 autorise le prototype MuPDF local selon son ticket. MIG-001 reste BLOCKED et les ADR conservent leur état. Intégration par le mainteneur sur l’hôte.
 
+Le statut de cette table conserve le résultat historique de mission. La
+[clôture](#clôture-des-missions-mig-mvp) consigne séparément l’acceptation.
+
 | Mission | Agent | Statut | Branche |
 |---|---|---|---|
 | [MIG-MVP-001](tickets/MIG-MVP-001_NATIVE_BACKEND_MVP.md) | Codex | PARTIAL | agent/20261220T110103973465Z |
@@ -172,3 +175,23 @@ Chaque mission correspond au mandat direct du mainteneur sur la branche de sa se
 | [MIG-MVP-003-REWORK-002](tickets/MIG-MVP-003-REWORK-002_STABILISATION_GEOMETRIE_TEXTE_FORMULAIRES.md) | Codex | PARTIAL | agent/20261224T094914173094Z |
 | [MIG-MVP-003-REWORK-003](tickets/MIG-MVP-003-REWORK-003_QUALITE_AFFICHAGE_ET_EXPERIENCE_UTILISATEUR.md) | Codex | PARTIAL | agent/20261226T212953589860Z |
 | [MIG-MVP-004](tickets/MIG-MVP-004_FONCTIONNALITES_AVANCEES_ET_PDF_COMPLEXES.md) | Codex | PARTIAL | agent/20261227T180850748016Z |
+
+## Clôture des missions MIG-MVP
+
+Décisions consignées le **28 décembre 2026** selon la [convention adoptée par
+le mainteneur](AGENTS.md#clôture-sur-autorisation-de-passage). La date de
+chaque ligne est celle de l’autorisation ou du retour qui la justifie. Les
+SHA identifient les livraisons de référence dans le checkout courant et les
+commits qui documentent la décision. Les résultats restent attachés aux
+versions et plateformes des rapports. Ce relevé ne consigne aucune
+intégration Git ni nouvelle exécution de recette.
+
+| Mission | Clôture et date du retour | SHA de livraison de référence | Autorisation ou réserve, avec preuve versionnée |
+|---|---|---|---|
+| MIG-MVP-001 | **Clos dans le périmètre livré**, passage du 20 décembre | `0d9a529f315533b2b68c8fe70ac406e2e1c56548` | Le mandat suivant, `01cb25c77f7cd854dc155de6f1b1350006119507`, rapporte la validation du parcours prototype sur PDF simple. Undo/redo, dialogue réel d’export et cas PDF non pris en charge restent réservés. La fermeture au terminal reste non concluante. [Retour dans MIG-MVP-002](tickets/MIG-MVP-002_MUPDF_NATIVE_BACKEND.md#contexte) |
+| MIG-MVP-002 | **Clos dans le périmètre livré**, passage du 21 décembre | `842daba896a18776f99295ebdca99b908aac5bf7` | Le mainteneur autorise MIG-MVP-003 à `4ca1ca2441dcd4d55cbd9f7e08933dcbe45b3220` sur le socle local. PASS Windows automatisé rapporté. Recette manuelle Windows, documents complexes en lecture seule, autonomie du paquet et redistribution restent réservés. [Autorisation dans MIG-MVP-003](tickets/MIG-MVP-003_RESTAURATION_FONCTIONNALITES.md#contexte) |
+| MIG-MVP-003 | **Ouvert**, refus consigné le 22 décembre | `6329f175e93a50a646678d5668646222f4ba91f9` | Le mandat REWORK-001 `e4773484d107a3d9c2722c1a9d4ec3a2dd67f40d` consigne le FAIL manuel sur la parité d’interface et la compatibilité des PDF réels. Les recettes des correctifs établissent des résultats ciblés. Aucune levée documentée du refus sur l’ensemble de la mission. [Constat du mainteneur](tickets/MIG-MVP-003-REWORK-001_PARITE_INTERFACE_ET_COMPATIBILITE_PDF.md#contexte-et-constat-du-mainteneur) |
+| MIG-MVP-003-REWORK-001 | **Clos dans le périmètre livré**, passage du 24 décembre et réserve de refus local levée sur T5 le 26 décembre | `ed1dbf28d5a37c60746d228d550d7d4b058d1875` | Le passage à REWORK-002 `869245657273b8ac15ff455a0483cdd73c0297a6` suit le retour WSL 22/23. Le visa dans `aec2a9d09e8a2bbbe62f0644ee34080da660e2fb` rattache le point restant de refus localisé à T5 sur les deux plateformes. L’échec de l’oracle Windows et le NOT_RUN de la recette manuelle Windows R1–R6 au 24 décembre sont conservés. [Retour initial](tickets/MIG-MVP-003-REWORK-001_PARITE_INTERFACE_ET_COMPATIBILITE_PDF.md#complément-du-24-décembre-2026) · [Portée de T5](tickets/MIG-MVP-003-REWORK-003_QUALITE_AFFICHAGE_ET_EXPERIENCE_UTILISATEUR.md#contexte) |
+| MIG-MVP-003-REWORK-002 | **Clos dans le périmètre livré**, visa et passage du 26 décembre | `f12e61185160b05d0e946ef0967dfd67f541ea4e` | Le visa consigné dans `aec2a9d09e8a2bbbe62f0644ee34080da660e2fb` rapporte T1–T6 manuels sous Windows et WSL et le PASS automatisé Windows. Le HEAD annoncé pour la recette, `7330fec`, est indisponible dans le clone selon le rapport. Le visa couvre le correctif ciblé et ses témoins. [Visa et base](tickets/MIG-MVP-003-REWORK-003_QUALITE_AFFICHAGE_ET_EXPERIENCE_UTILISATEUR.md#base-git-et-visa-rework-002) |
+| MIG-MVP-003-REWORK-003 | **Clos dans le périmètre livré, avec reports**, passage du 27 décembre | `a476d0c0af2c46e2f4b3a1a0fe4a02fad9826d72` | Le passage à MIG-MVP-004 `bf796a3ef0e6a6562235dd9e7b301ca3debde7f6` reporte explicitement la netteté à faible zoom et le pincement physique. Retour manuel Windows uniquement, comparaison avec Firefox non qualifiée, recette manuelle WSLg NOT_RUN. Le smoke WSL est limité à l’étape 15 et les oracles supplémentaires restent non qualifiés. HEAD de session annoncé `8443a8d`. [Autorisation et reports](tickets/MIG-MVP-004_FONCTIONNALITES_AVANCEES_ET_PDF_COMPLEXES.md#contexte-et-décision-du-mainteneur) |
+| MIG-MVP-004 | **Ouvert**, décision du 28 décembre | `94b893d` | Les anomalies fonctionnelles demandent encore des correctifs. Conserver les limites PARTIAL et les recettes Windows et WSLg NOT_RUN de la campagne de ce ticket. [Rapport](tickets/MIG-MVP-004_FONCTIONNALITES_AVANCEES_ET_PDF_COMPLEXES.md#exécution-du-27-décembre-2026) |

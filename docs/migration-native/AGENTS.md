@@ -38,6 +38,24 @@ caches actifs et le même checkout d’une phase à l’autre. Avant reprise,
 vérifier le journal, le SHA candidat et la disponibilité des preuves. La
 qualification du candidat et l’autorisation d’application restent distinctes.
 
+## Clôture sur autorisation de passage
+
+Quand le mainteneur autorise explicitement le passage à un nouveau ticket
+fonctionnel, le coordinateur consigne l’acceptation implicite du ticket
+précédent dans le périmètre livré. Consigner au [registre](TICKET_REGISTRY.md)
+la date de l’autorisation, sa source, le SHA de la livraison concernée et les
+réserves transcrites avec leur suite. Si le SHA exact de la recette est
+indisponible, identifier le commit de référence et préciser sa portée.
+
+Un refus ou une réserve qui conditionne l’acceptation maintient le ticket ou
+le périmètre concerné ouvert jusqu’à une levée documentée. Un passage autorisé
+avec un report explicite permet de clore le périmètre accepté et de reporter
+les écarts nommés. La convention ne transforme aucun NOT_RUN en PASS, ne
+réécrit aucun verdict historique et ne lève aucun blocage QA critique sans
+décision et preuve propres. Tenir séparément la clôture, la couverture dans
+[FEATURE_PARITY](FEATURE_PARITY.md), la qualification, le visa de recette et
+l’intégration Git. DONE garde ses conditions d’application et de vérification.
+
 ## Lecture des amendements et attribution
 
 ARCH-003 autorise la révision du dossier. Les §§1–14 historiques restent conservés. Une correction explicite au §15 prime, y compris pour les prérequis du §4 et les observations contradictoires. Lire et prouver les critères complémentaires A1… avec C1… aux §§16 et 17. Les listes du registre et les [portes d’entrée](MIGRATION_PLAN.md) s’appliquent ensemble. Une autorisation documentaire ne constitue ni une réservation ni une décision d’ADR.
