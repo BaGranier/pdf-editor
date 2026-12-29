@@ -496,10 +496,9 @@ input directories and external mounts are not measured. The archive size is
 printed on publication. Private directories are neither traversed nor included.
 The classifier intentionally refuses unknown ignored files and historical paths
 that conflict with exclusions. It cannot certify which ignored proofs matter.
-The original clone, state and caches are **always retained**; this implementation
-does not reclaim disk space. Any later cleanup requires a separate explicit
-maintainer decision, a fresh path and evidence review, and an independently
-specified safe cleanup method. No cleanup command is supplied by this ticket.
+The export itself always retains the original clone, state and caches. A separate
+manual procedure for individually reviewed rebuildable files follows below; it
+requires explicit maintainer authorization and does not remove the checkout.
 
 ### Private PDF corpus by controlled local copy
 
@@ -591,7 +590,9 @@ an active session or on a session that must remain resumable with its caches.
    identity or path is uncertain, stop. Do not follow links or cross mount points.
 2. Run the finalization dry run with the chosen tracked evidence, inspect the
    complete inventory and explicitly promote every required ignored proof or other
-   non-recoverable item. Run finalization with evidence review as described above.
+   non-recoverable item. Save the reviewed dry-run inventory locally outside the
+   target checkout; it can contain sensitive paths and must not be published. Run
+   finalization with evidence review as described above.
    The archive must be newly published and its SHA must match the session HEAD.
    An existing archive alone does not establish that the current checkout matches.
 3. Independently inspect the published ZIP and manifest, verify its bundle SHA-256,
