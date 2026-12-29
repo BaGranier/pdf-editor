@@ -239,3 +239,56 @@ Inscrire le ticket et ses tentatives selon le registre et les conventions WORKFL
 Exécuter les vérifications ciblées effectivement disponibles, notamment le contrôleur du registre, le contrôle des liens et `git diff --check`. Conserver les exceptions déjà autorisées sans créer de contournements.
 
 Créer des commits locaux propres, distincts selon les conventions du dépôt. Aucun push, aucune intégration non autorisée, aucun changement de branche et aucune validation humaine fictive. Le mainteneur décide de la clôture conformément à la convention de visa en vigueur.
+
+## §16 Remise DEV — 29 décembre 2026
+
+Branche `agent/20261229T180220914497Z`, référence centrale locale
+`34f9dcdc89504365195beaecaa564c13a333a7bc`, réservation/base
+`b862b826762c65c7ef72420ba51ea6940ad412b8`, candidat testé
+`32087434d2b637b6ec05cab2c83138ea120c9a56`. Réalisation dans les commits
+`00d1f956eb94039d7b8c400170599fc6ebd2f83b`,
+`58691f1412e7034691a330600c2e6a99923a1312` et
+`32087434d2b637b6ec05cab2c83138ea120c9a56`. Exécutant `dev` ; Terra Medium
+était demandé, identité effective du modèle et effort non exposés.
+
+La [procédure livrée](../../agent.md#selective-final-export) décrit les commandes,
+la récupération, les exclusions et la copie privée contrôlée. La finalisation
+vérifie un bundle Git et conserve systématiquement clone et caches. Elle exige
+la revue explicite des preuves ignorées et refuse les cas ambigus. Une commande
+sûre de libération d'espace n'est pas livrée ; elle requiert une décision et une
+procédure distinctes après inventaire et vérification. La copie du corpus ne
+constitue pas un montage en lecture seule. Les chemins Git ne prouvent pas
+l'absence de secrets dans des fichiers suivis ; le contenu et l'usage de l'archive
+restent à contrôler avant partage. Linux et `statx` avec identifiant de montage
+sont requis. Les tailles privées et Git ne sont pas mesurées.
+
+Sur le candidat, les contrôles DEV ont donné : 11 tests synthétiques agent et
+9 tests de registre réussis ; `python docs/migration-native/check.py`,
+`python scripts/check-doc-links.py` et `git diff --check` : code 0. Le contrôle
+liens conserve l'exception WORKFLOW-001 documentée. La fixture de registre
+synthétique omettait initialement INFRA-001 ; sa correction rétablit les tests.
+Les logs locaux filtrés sont sous `.cache/infra-001-hAasGaEI/` (`*-candidate.log`).
+Sur la fixture seule : 95 octets suivis, 12 288 octets exclus, ZIP de 1 348 octets ;
+le SHA d'un commit non intégré a été récupéré dans un dépôt factice séparé. Les
+commandes de cycle de vie ont été vérifiées par mocks, sans arrêt ou application
+réelle. Aucune donnée privée réelle, archive réelle ou volume n'a été touché.
+Montage Podman réel : NOT_RUN. Aucun build produit exécuté.
+
+```yaml
+base_sha: b862b826762c65c7ef72420ba51ea6940ad412b8
+candidate_sha: 32087434d2b637b6ec05cab2c83138ea120c9a56
+qa_tested_sha: null
+user_tested_sha: null
+phase: DEV_REMISE
+dev: IMPLEMENTED_WITH_LIMITS
+qa: NOT_RUN
+user: NOT_RUN
+integration: PENDING
+integrated_sha: null
+next_action: qualification indépendante puis recette USER
+```
+
+La recette et la procédure de copie utilisent les commandes livrées dans
+[agent.md](../../agent.md#selective-final-export), avec des documents factices.
+Aucun visa USER ni intégration n'est déduit de cette remise. QA-CORPUS-001 reste
+ultérieur à la décision du mainteneur.
