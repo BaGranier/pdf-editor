@@ -306,6 +306,29 @@ integrated_sha: null
 next_action: Contrôle indépendant du corpus synthétique et arbitrage mainteneur sur Q01.
 ```
 
+### 30 décembre 2026 · FIX 1 · Référence de non-régression visuelle
+
+**Identité et portée.** Exécutant `dev corpus`, modèle et effort effectifs non exposés. Branche `agent/20261230T144910878245Z`, base FIX `fed851853f5cd2939ed5a164817cd3420026c098` avec le constat QA initial, candidat corrigé `011a0f291123e786f5a6d95c58a3992382025e68`. Le delta de réalisation porte sur l’oracle, son test CLI, les attendus de déplacement et le README.
+
+**Contrat corrigé Q06–Q07.** Toute copie explicite demande une référence visuelle ou le choix délibéré du mode profil. Le mode référence compare chaque page candidate aux pixels du PDF de référence distinct et rapporte `RÉFÉRENCE_IDENTIQUE` après succès. La comparaison de déplacement suit les occurrences déclarées. Une référence absente sans mode explicite produit le code 2 sans verdict. Le mode `--profile-only` annonce `PROFIL_SEUL` et garde le diagnostic structurel, les invariants de profil et les sondes prévues. [Commandes et portée](../../../experiments/migration-native/QA-CORPUS-001/README.md#vérifier-une-copie-future).
+
+**Rejeu FIX.** Environnement Debian 12 amd64 et outils identiques à la phase DEV. Génération et `oracle.py suite --directory "$run/generated"` code 0, cinq SAIN, un NÉGATIF_DÉTECTÉ. `pytest -q -p no:cacheprovider --basetemp "$run/tests"` code 0, 21 PASS en 11,09 s. Le test CLI ajoute un carré visible hors des sondes, vérifie les codes 2 sans mode et 1 avec référence, le verdict limité du mode profil, le succès d’une copie fidèle et le rejet d’une auto-comparaison. Le test de déplacement vérifie aussi la correspondance avec le rapport original. Les copies synthétiques de la première QA ont été relues depuis leur répertoire sans réexécuter leur générateur. Leur carré rouge reproduit les codes 2, 0 et 1 respectivement en invocation implicite, profil seul et référence. Les copies avec annotation et rotation altérées retournent toujours le code 1 en mode profil. Les preuves FIX sont sous `data/output/QA-CORPUS-001/fix.Au8veg`, dont `suite.json` et `qa-witness-recheck.txt`. Ruff format/check, contrôleurs documentaires, 34 SHA historiques et diff avec code 0.
+
+**Remise.** Nouvelle QA indépendante attendue pour Q06–Q07 sur le SHA corrigé. Q01 privé demeure NOT_RUN, recette USER NOT_RUN et intégration PENDING.
+
+```yaml
+base_sha: fed851853f5cd2939ed5a164817cd3420026c098
+candidate_sha: 011a0f291123e786f5a6d95c58a3992382025e68
+qa_tested_sha: null
+user_tested_sha: null
+phase: FIX
+fix: IMPLEMENTED
+qa: NOT_RUN
+user: NOT_RUN
+integration: PENDING
+next_action: Requalifier Q06 et Q07 sur le candidat corrigé, puis arbitrer Q01.
+```
+
 ## 17. Revue, visa et intégration
 
 ### 30 décembre 2026 · QA indépendante · premier candidat
