@@ -350,3 +350,21 @@ user: NOT_RUN
 integration: PENDING
 next_action: Corriger ou clarifier le contrat de non-régression visuelle, requalifier le candidat et arbitrer Q01 avec preuve privée appropriée.
 ```
+
+### 30 décembre 2026 · QA indépendante · requalification du correctif
+
+**Périmètre et identité.** Même relecteur indépendant que la première QA, après correctif `011a0f291123e786f5a6d95c58a3992382025e68` et rapport FIX ; HEAD exact testé `4ce349b02c1dff049d35f6bb3de69e3c46ef6dff`, checkout propre au départ. Diff depuis `fed8518` examiné, notamment choix explicite de mode, comparaison des occurrences et commandes documentées. Aucune lecture privée, aucun build ni test produit.
+
+**Rejeu et injections.** Dans l'environnement et avec les versions de la première QA, commandes de rejeu du README avec `run=data/output/QA-CORPUS-001/qa2.XfgUHA` : génération, suite, SHA historiques et contrôles documentaires code 0 ; 21 tests PASS en 11,13 s, dont déplacement et correspondance des huit occurrences ; contrôleur 71 tickets, 104 arêtes et 1 117 liens ; vérificateur de liens 1 604 liens, zéro cassé, exception historique documentée. Réexécution indépendante via CLI avec `check C02-SYN` : copie fidèle et `--visual-reference` vers la fixture, code 0 et `RÉFÉRENCE_IDENTIQUE` ; copie fidèle sans mode, code 2 sans verdict ; copie modifiée au carré rouge de la première QA avec référence, code 1 `pixels divergents` ; même copie avec `--profile-only`, code 0 explicitement marqué `PROFIL_SEUL`. La comparaison complète dépend d'une référence indépendante et d'une correspondance d'occurrences adaptées au scénario ; le mode profil seul ne prouve pas l'équivalence visuelle.
+
+**Verdict.** Le défaut initial de Q06–Q07 est levé sur ce SHA pour le contrat de modes explicite ; les contrôles et négatifs publics rejoués passent. Aucun autre défaut constaté dans le périmètre examiné. Verdict global PARTIAL : Q01 demeure NOT_RUN pour disponibilité, protection et intégrité des sources privées ; Q10 porte uniquement sur le périmètre public. Les limitations de représentativité, d'environnement et d'absence de qualification produit précédemment indiquées demeurent. Visa USER et intégration distincts et non exécutés.
+
+```yaml
+candidate_sha: 011a0f291123e786f5a6d95c58a3992382025e68
+qa_tested_sha: 4ce349b02c1dff049d35f6bb3de69e3c46ef6dff
+phase: QA2
+qa: PARTIAL
+user: NOT_RUN
+integration: PENDING
+next_action: Arbitrage mainteneur sur Q01 et recette du corpus synthétique.
+```
