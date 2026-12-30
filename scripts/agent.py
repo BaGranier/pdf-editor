@@ -942,9 +942,9 @@ def validate_private_destination() -> None:
             raise ValueError("Private corpus destination contains a link or mount.")
         if path.exists() and not path.is_dir():
             raise ValueError("Private corpus destination is not a directory.")
-    tracked = git(WORKSPACE, "ls-files", "--", "data", "data/input", "data/input/qa-private")
+    tracked = git(WORKSPACE, "ls-files", "-z", "--", ":(literal)data", ":(literal)data/input", ":(literal)data/input/qa-private", isolated=True)
     if any(line in ("data", "data/input", "data/input/qa-private") or
-           line.startswith("data/input/qa-private/") for line in tracked.splitlines()):
+           line.startswith("data/input/qa-private/") for line in tracked.split("\0")):
         raise ValueError("Private corpus destination contains tracked paths.")
     if destination.exists() and any(destination.iterdir()):
         raise ValueError("Private corpus destination is not empty; preserve existing files.")
@@ -1460,6 +1460,11 @@ def update(provider: str | None, version: str | None) -> None:
 
 
 def start() -> None:
+    # Check before prepare can clone a tracked host configuration. Do not read it.
+    if "QA_PRIVATE_SOURCE" not in os.environ and git(
+        ROOT, "ls-files", "-z", "--", ":(literal).env", isolated=True
+    ):
+        raise ValueError("Host .env is tracked; persistent private configuration is unsafe.")
     check()
     session = prepare()
     present = subprocess.run(["podman", "image", "exists", IMAGE], check=False)

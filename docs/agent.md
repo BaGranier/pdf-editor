@@ -525,11 +525,35 @@ Stop and apply do not require a valid source. The start overlay is temporary;
 the mounted source is not part of the checkout or selective export. Actual
 Podman behavior on the target host still requires USER qualification.
 
-For a short USER check with a synthetic dedicated directory and marker: start,
-confirm the three files are readable and a write fails in the container; stop
-and restart with the same setting; stop and apply an authorized synthetic
-session, create the next clone and repeat; finally stop, start with the empty environment override and verify
-no private mount. Confirm no source path is committed or included in exports.
+For USER qualification, use only a newly prepared dedicated synthetic directory
+containing the three named synthetic PDFs and the marker below. Keep its absolute
+path in the ignored host `.env` as described above; do not use real documents.
+The host `.env` must not be tracked. With an authorized test session:
+
+1. Run `make agent-start`, then `make agent-shell`. In the shell run:
+
+   ```sh
+   d=/workspace/data/input/qa-private
+   for f in C01.pdf C02.pdf C03.pdf; do test -r "$d/$f" || exit 1; done
+   test ! -e "$d/INFRA-002-write-probe"
+   if (set -C; : > "$d/INFRA-002-write-probe") 2>/dev/null; then
+     echo 'FAIL: mount accepted a write'; exit 1
+   fi
+   git check-ignore -q data/input/qa-private/C01.pdf || exit 1
+   test -z "$(git ls-files -- data/input/qa-private)" || exit 1
+   ```
+
+   Exit the shell. Run `make agent-codex` if the authorized test session needs a
+   synthetic committed change for apply; inspect the commit and its diff to ensure
+   neither `.env` nor corpus files or source path are included. Exit Codex.
+2. Run `make agent-stop`, then `make agent-start` and repeat the shell checks.
+   Stop again, then run `make agent-apply` only for the reviewed synthetic commit.
+   Start the next session and repeat the checks. Verify the selective export
+   contains no corpus files using the established finalization procedure.
+3. Run `make agent-stop`, then `QA_PRIVATE_SOURCE= make agent-start`; in
+   `make agent-shell`, confirm `/workspace/data/input/qa-private/C01.pdf` is
+   absent, then exit and stop. No real files are deleted by this recipe. If any
+   check fails, stop and retain the synthetic evidence for investigation.
 
 ### Private PDF corpus by controlled local copy
 

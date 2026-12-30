@@ -90,6 +90,23 @@ class PrivateMountTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 agent.validate_private_destination()
 
+    def test_tracked_missing_unicode_destination_is_rejected(self):
+        dest = self.workspace / 'data/input/qa-private'
+        dest.mkdir(parents=True)
+        tracked = dest / 'é.pdf'
+        tracked.write_bytes(b'synthetic')
+        subprocess.run(['git', '-C', str(self.workspace), 'add', '-f', 'data/input/qa-private/é.pdf'], check=True)
+        tracked.unlink()
+        with self.assertRaises(ValueError):
+            agent.validate_private_destination()
+
+    def test_tracked_env_refused_before_prepare(self):
+        with patch.dict(os.environ, {}, clear=True), patch.object(agent, 'git', return_value='.env\0'), patch.object(agent, 'prepare') as prepare, patch.object(agent, 'check') as check:
+            with self.assertRaisesRegex(ValueError, 'tracked'):
+                agent.start()
+            prepare.assert_not_called()
+            check.assert_not_called()
+
     def test_overlay_and_mount_mismatch(self):
         observed = {}
         def fake_run(args, **kwargs):
