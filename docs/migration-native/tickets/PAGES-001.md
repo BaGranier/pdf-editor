@@ -573,3 +573,49 @@ conservé, sans port ni service graphique.
   `data/output/PAGES-001/candidate-1d30b2f.S2Dp7c/`.
 - Profil DOC au code 0 à la réservation et sur la remise. Le parcours
   graphique et la recette mainteneur restent distincts de ce rejeu Core.
+
+### QA indépendante de la reprise Core du 30 décembre 2026
+
+QA `pages_compat_qa`, contexte distinct ; modèle et effort non attestés dans
+ce compte rendu. Base de qualification propre `87c1b82e3aa728c553e98b094ae3115d745ec8ff`,
+produit `1d30b2f6b6d0e029775675b73a615ccbc66a30d2`, réservation
+`3803c7d2370d35b8fdd5aee8b3a60e4534aa878d`. Verdict **PASS borné de la
+reprise Core**, compatibilité T2 **PARTIAL** ; ce verdict ne change pas la
+QA précédente, P12, le refus USER ou l'intégration PENDING.
+
+La lecture du code et les témoins distinguent bien l'arbre JavaScript résolu :
+son déplacement reste refusé avec et sans lien direct. La rotation reste
+possible comme avant ; un lien direct à chaîne d'actions reste en lecture
+seule. Une entrée libre peut être vue comme nulle : la garde de déplacement
+l'admet, mais le wrapper ne distingue pas tous les échecs de résolution d'une
+entrée libre. Ce risque et la conservation des références pendantes demeurent
+bornés, sans prétendre réparer le catalogue. T2 garde `Unsupported` pour la
+suppression, la duplication et l'insertion : la levée exige la distinction
+fiable des références et la qualification de la copie des liens directs et des
+relations. La vignette image autonome est admise pour l'organisation locale ;
+la greffe reste interdite et une vignette non image reste refusée.
+
+Rejeu local dans un répertoire ignoré neuf, sonde recompilée depuis le produit,
+attendus de succès et de refus fixés avant exécution. Les cinq opérations ont
+été rejouées sur chacun des trois documents autorisés : T1, 5 exports ; T2,
+rotation et déplacement exportés, 3 refus `Unsupported` sans sortie ; T3,
+5 exports. La suppression totale est refusée `InvalidPlan` sans sortie pour
+les trois, et les sources sont restées intactes. Sur les 12 exports, QPDF,
+réouverture pypdf stricte, ordre et identité des pages, boîtes, rotations,
+libellés, relations, texte, pixels Poppler et vignettes ont été comparés.
+Pour T2, l'oracle contourne localement la référence pendante de signets pour
+examiner les autres relations et vérifie séparément les deux références libres
+et les liens directs ; il ne valide pas une résolution complète des signets.
+Les pixels sont comparés à 72 DPI et les coordonnées au `f32` du moteur.
+Aucun contenu ou identifiant privé n'est inclus au rapport ; les preuves restent
+locales dans `data/output/PAGES-001/qa-core-independent/` ignoré.
+
+Contrôles supplémentaires : 7 fixtures synthétiques régénérées en mémoire,
+identiques aux fichiers versionnés et QPDF 0 ; `cargo test --offline --locked
+-p pdf-core` : 27 tests, 0 échec ; `verify_compat.py` : 11 exports conformes et
+mutation négative du lien détectée. L'oracle privé est adapté de l'outil DEV,
+avec matrice de résultats et erreurs attendues ajoutées ; il ne constitue pas
+une deuxième implémentation indépendante complète. Profil DOC :
+`python scripts/check-doc-links.py` et `python docs/migration-native/check.py`,
+code 0. Environnement graphique, interface et recette humaine non rejoués,
+conformément au mandat ; pas de conclusion sur les documents hors corpus.
