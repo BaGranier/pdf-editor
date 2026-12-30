@@ -307,3 +307,23 @@ next_action: Contrôle indépendant du corpus synthétique et arbitrage maintene
 ```
 
 ## 17. Revue, visa et intégration
+
+### 30 décembre 2026 · QA indépendante · premier candidat
+
+**Identité et portée.** Contexte QA distinct du DEV ; Luna demandé mais indisponible parmi les modèles du lanceur, repli Terra Medium indiqué par le coordinateur ; identité et effort effectivement attestés par l'environnement de ce sous-agent : non exposés. Branche `agent/20261230T144910878245Z`, base de réservation `bf538316f139a69d05db5c25b10f7c6e1bc7e6f9`, réalisation testée `30dbf59c4c33bf46f08b84ea57b4bffdc154994f`, HEAD de départ et arbre effectivement testé `2a2c438a5fa11abf785e9d5c9bf5ffa8d6dadeb2`. Ce dernier ajoute uniquement le rapport DEV au candidat. Checkout propre au départ ; aucun fichier privé lu ou inspecté, aucun build produit. Diff de la réservation au HEAD examiné : six PDF synthétiques, générateur, attentes, manifeste, oracle, tests et journal. Provenance des polices et génération relues ; l'origine et l'intégrité des sources privées restent non vérifiées.
+
+**Rejeu.** Commandes de la section « Rejouer depuis la racine » du README exécutées avec `run=data/output/QA-CORPUS-001/qa.zubCoo` et les variables du cache DEV indiquées dans ce README. Génération et suite : code 0, cinq SAIN et un NÉGATIF_DÉTECTÉ ; tests : 20 PASS en 7,91 s, dont deux régénérations et vérification des SHA publics ; manifeste historique : code 0 ; contrôleur documentaire : 71 tickets, 104 arêtes, 1 116 liens locaux, code 0 ; liens : 1 603 vérifiés, zéro cassé, exception historique documentée, code 0. `git diff --check bf53831..HEAD` : code 0. Debian 12 amd64, Python 3.12.16, Pillow 11.3.0, FreeType 2.13.3, zlib 1.2.13, pypdf 6.14.2, pytest 8.3.4, QPDF 11.3.0, Poppler 22.12.0. Cache local préexistant ; installation sur une machine propre et reprise hors ligne depuis un cache vide non testées. `pip show` indisponible dans ce venv ; versions Python obtenues par `importlib.metadata`.
+
+**Injections supplémentaires.** Script et copies exclusivement synthétiques sous `data/output/QA-CORPUS-001/qa.zubCoo/independent.py` et son répertoire ; commande `"$qa/venv/bin/python" -B data/output/QA-CORPUS-001/qa.zubCoo/independent.py` avec l'environnement du README. Changement du rectangle d'une annotation C01 : code 1, divergence des annotations. Rotation supplémentaire de C03-P02 : code 1, divergence de géométrie. Ajout sur C02-P01 d'un carré rouge visible de 100 × 100 points : `check C02-SYN copie` retourne code 0 et SAIN ; avec `--visual-reference` vers la fixture d'origine, code 1 et pixels divergents. Le défaut visuel et son diagnostic sont reproductibles depuis le script ignoré ; les fixtures suivies ne sont pas modifiées. Les négatifs du DEV couvrent séparément les autres familles et ont été rejoués, mais ne constituent pas tous des injections écrites indépendamment par cette QA.
+
+**Verdict.** PARTIAL, sans validation complète. Q01 reste NOT_RUN pour disponibilité, protection et intégrité des sources privées ; décision ou preuve du mainteneur nécessaire. Q02–Q05 et Q08 passent sur les profils synthétiques et l'environnement décrit, sous les limites DEV. Q06–Q07 sont PARTIAL : le contrôle visuel par référence détecte le défaut, mais le contrôle `check` sans référence accepte une perte ou modification visible hors des sondes ; `SAIN` n'établit donc pas la non-régression de contenu annoncée pour une copie future. Imposer ou expliciter contractuellement la référence et faire échouer le scénario de non-régression sans elle, puis requalifier le SHA corrigé. Q09 passe pour les contrôles effectivement rejoués ; Q10 passe pour le diff public examiné, sans conclusion sur le stockage privé. Les profils et tests ne qualifient aucune fonctionnalité du produit. Recette mainteneur et visa USER non exécutés ; intégration non autorisée.
+
+```yaml
+candidate_sha: 30dbf59c4c33bf46f08b84ea57b4bffdc154994f
+qa_tested_sha: 2a2c438a5fa11abf785e9d5c9bf5ffa8d6dadeb2
+phase: QA
+qa: PARTIAL
+user: NOT_RUN
+integration: PENDING
+next_action: Corriger ou clarifier le contrat de non-régression visuelle, requalifier le candidat et arbitrer Q01 avec preuve privée appropriée.
+```
