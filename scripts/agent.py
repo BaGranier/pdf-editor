@@ -146,7 +146,7 @@ def report_profile() -> None:
 
 
 def run(
-    args: list[str], cwd: Path = ROOT, capture: bool = False, env: dict[str, str] | None = None
+    args: list[str], cwd: Path = ROOT, capture: bool = False, env: dict[str, str] | None = None, redact: str | None = None
 ) -> str:
     result = subprocess.run(
         args,
@@ -157,6 +157,11 @@ def run(
         stdout=subprocess.PIPE if capture else None,
         stderr=subprocess.PIPE if capture else None,
     )
+    if redact:
+        if result.stderr:
+            result.stderr = result.stderr.replace(redact, "[private source]")
+        if result.stdout:
+            result.stdout = result.stdout.replace(redact, "[private source]")
     if capture and result.stderr:
         if args[0] == "podman":
             diagnose_wsl(result.stderr)
@@ -491,7 +496,7 @@ def retire_session() -> Path:
     # Never move a controlled copy into the historical complete-clone archive.
     destination = WORKSPACE / "data/input/qa-private"
     for path in (WORKSPACE / "data", WORKSPACE / "data/input", destination):
-        if path.is_symlink() or os.path.ismount(path) or (path.exists() and not path.is_dir()):
+        if path.is_symlink() or is_mount_boundary(path) or (path.exists() and not path.is_dir()):
             raise ValueError("Private corpus destination is unsafe; inspect it before archiving.")
     if destination.exists() and any(destination.iterdir()):
         raise ValueError("Private corpus copies must be relocated by their owner before archiving.")
@@ -879,15 +884,15 @@ def compose(*args: str, capture: bool = False, ports: dict[str, int] | None = No
                                      suffix=".json") as stream:
         json.dump(overlay, stream)
         stream.flush()
-        return run([*command, "-f", stream.name, *args], capture=capture, env=env)
+        return run([*command, "-f", stream.name, *args], capture=True, env=env, redact=str(private_source))
 
 
 def private_mount_source() -> Path | None:
-    value = os.environ.get("QA_PRIVATE_SOURCE", "")
+    value = setting("QA_PRIVATE_SOURCE")
     if not value:
         return None
     source = Path(value)
-    if (not source.is_absolute() or any(c in value for c in "$:\n\r") or
+    if (not source.is_absolute() or str(source) != value or any(c in value for c in "$:\n\r") or
             any(part in ("..", ".") for part in value.split("/"))):
         raise ValueError("Private corpus source must be an absolute, unambiguous directory.")
     try:
@@ -902,8 +907,10 @@ def private_mount_source() -> Path | None:
         names = {".pdf-studio-qa-private", "C01.pdf", "C02.pdf", "C03.pdf"}
         if not source.is_dir() or {p.name for p in source.iterdir()} != names:
             raise ValueError("Private corpus source must contain exactly the authorized files.")
+        if is_mount_boundary(source):
+            raise ValueError("Private corpus source must not be a mount boundary.")
         for name in names:
-            if not stat.S_ISREG((source / name).lstat().st_mode):
+            if is_mount_boundary(source / name) or not stat.S_ISREG((source / name).lstat().st_mode):
                 raise ValueError("Private corpus entries must be regular files.")
         if (source / ".pdf-studio-qa-private").read_bytes() != b"PDF_STUDIO_QA_PRIVATE_V1\n":
             raise ValueError("Invalid private corpus authorization marker.")
@@ -912,10 +919,26 @@ def private_mount_source() -> Path | None:
     return source
 
 
+def is_mount_boundary(path: Path) -> bool:
+    """Detect same-device bind mounts too; /proc mountinfo identifies mount points."""
+    try:
+        lines = Path("/proc/self/mountinfo").read_text().splitlines()
+        for line in lines:
+            fields = line.split()
+            if len(fields) < 6 or "-" not in fields:
+                raise ValueError("Cannot inspect mount boundaries.")
+            mountpoint = re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), fields[4])
+            if mountpoint == str(path):
+                return True
+    except OSError as exc:
+        raise ValueError("Cannot inspect mount boundaries.") from exc
+    return os.path.ismount(path)
+
+
 def validate_private_destination() -> None:
     destination = WORKSPACE / "data/input/qa-private"
     for path in (STATE_DIR, WORKSPACE, WORKSPACE / "data", WORKSPACE / "data/input", destination):
-        if path.is_symlink() or os.path.ismount(path):
+        if path.is_symlink() or is_mount_boundary(path):
             raise ValueError("Private corpus destination contains a link or mount.")
         if path.exists() and not path.is_dir():
             raise ValueError("Private corpus destination is not a directory.")
@@ -1045,39 +1068,41 @@ def start_stack(session: AgentState) -> None:
     container = agent_container()
     if container is not None and container["State"]["Running"]:
         verify_private_mount(container, source)
-        # Never reallocate a running agent's own busy ports, even for old states.
-        effective = published_ports(container)
-        compose("up", "-d", "--no-build", ports=effective, private_source=source)
-    else:
+        # Do not recreate an already verified runtime.
+        session["ports"] = published_ports(container)
+        STATE.write_text(json.dumps(session, indent=2) + "\n")
+        return
+    try:
         for attempt in range(3):
             with reserve_ports(
                 preferences, session.get("ports"), session.get("preferred_ports")
             ) as effective:
                 effective = dict(effective)
-            # Podman must bind these itself. Retry a bind race across projects.
             try:
-                compose("up", "-d", "--no-build", "--force-recreate", ports=effective, capture=True, private_source=source)
+                compose("up", "-d", "--no-build", "--force-recreate", ports=effective,
+                        capture=True, private_source=source)
                 break
             except subprocess.CalledProcessError as exc:
                 message = f"{exc.stderr or ''} {exc.output or ''}".lower()
-                if not any(
-                    text in message
-                    for text in ("address already in use", "port is already allocated")
-                ):
+                if not any(text in message for text in
+                           ("address already in use", "port is already allocated")):
                     raise
                 if attempt == 2:
-                    raise ValueError(
-                        "Ports changed during startup repeatedly; retry make agent-start."
-                    ) from exc
-                print(
-                    "Port allocation changed during startup; selecting free ports again.",
-                    flush=True,
-                )
+                    raise ValueError("Ports changed during startup repeatedly; retry make agent-start.") from exc
+                print("Port allocation changed during startup; selecting free ports again.", flush=True)
+        container = agent_container()
+        if container is None or not container["State"]["Running"]:
+            raise ValueError("Agent container did not start. Inspect make agent-logs.")
+        verify_private_mount(container, source)
         session["preferred_ports"] = preferences
-    container = agent_container()
-    if container is None or not container["State"]["Running"]:
-        raise ValueError("Agent container did not start. Inspect make agent-logs.")
-    verify_private_mount(container, source)
+    except Exception:
+        # A failed up or verification may have created a runtime. Remove only
+        # this disposable Compose project; never remove persistent volumes.
+        try:
+            compose("down", capture=True)
+        except Exception as cleanup_error:
+            raise ValueError("Startup failed and runtime cleanup failed; run make agent-stop.") from cleanup_error
+        raise
     session["ports"] = published_ports(container)
     STATE.write_text(json.dumps(session, indent=2) + "\n")
 

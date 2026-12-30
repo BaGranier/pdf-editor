@@ -1,5 +1,7 @@
 """Synthetic private mount validation; no Podman or private corpus required."""
 import importlib.util
+import io
+import contextlib
 import json
 import os
 from pathlib import Path
@@ -115,6 +117,71 @@ class PrivateMountTests(unittest.TestCase):
             agent.retire_session()
         self.assertTrue((dest / 'C01.pdf').exists())
         self.assertFalse((self.state / 'archive').exists())
+
+    def test_persistent_setting_and_empty_override(self):
+        (self.root / '.env').write_text('QA_PRIVATE_SOURCE=' + str(self.source) + '\n')
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(agent.private_mount_source(), self.source)
+        with patch.dict(os.environ, {'QA_PRIVATE_SOURCE': ''}):
+            self.assertIsNone(agent.private_mount_source())
+
+    def test_mountinfo_detects_bind_boundaries(self):
+        target = self.workspace / 'data/input/qa-private'
+        target.mkdir(parents=True)
+        real_read_text = Path.read_text
+        def read_text(path, *args, **kwargs):
+            if str(path) == '/proc/self/mountinfo':
+                return '42 1 0:1 / ' + str(target) + ' rw - ext4 /dev/x rw\n'
+            return real_read_text(path, *args, **kwargs)
+        with patch.object(Path, 'read_text', read_text):
+            with self.assertRaises(ValueError):
+                agent.validate_private_destination()
+            with self.assertRaises(ValueError):
+                agent.retire_session()
+        with patch.object(agent, 'is_mount_boundary', side_effect=lambda p: p == self.source / 'C01.pdf'):
+            with self.assertRaises(ValueError):
+                agent.private_mount_source()
+
+    def test_startup_cleanup_on_inspect_and_mount_failure(self):
+        from contextlib import contextmanager
+        @contextmanager
+        def ports(*args):
+            yield {'app': 18000}
+        session = {}
+        for failure in ('inspect', 'wrong', 'missing'):
+            calls = []
+            def inspect():
+                if not calls:
+                    return None
+                if failure == 'inspect':
+                    raise ValueError('inspect failed')
+                if failure == 'missing':
+                    return None
+                return {'State': {'Running': True}, 'Mounts': []}
+            def compose(*args, **kwargs):
+                calls.append(args[0])
+                return ''
+            with self.subTest(failure=failure), patch.object(agent, 'environment', return_value={'AGENT_APP_PORT': '18000'}), patch.object(agent, 'reserve_ports', ports), patch.object(agent, 'agent_container', side_effect=inspect), patch.object(agent, 'compose', side_effect=compose):
+                with self.assertRaises(ValueError):
+                    agent.start_stack(session.copy())
+                self.assertEqual(calls, ['up', 'down'])
+
+    def test_verified_running_container_not_recreated(self):
+        existing = {'State': {'Running': True}, 'Mounts': [{'Type': 'bind', 'Source': str(self.source),
+                    'Destination': '/workspace/data/input/qa-private', 'RW': False}]}
+        with patch.object(agent, 'environment', return_value={'AGENT_APP_PORT': '18000'}), patch.object(agent, 'agent_container', return_value=existing), patch.object(agent, 'published_ports', return_value={'app': 18000}), patch.object(agent, 'STATE', self.state / 'state.json'), patch.object(agent, 'compose') as compose:
+            agent.start_stack({})
+            compose.assert_not_called()
+
+    def test_podman_error_redacts_source_and_preserves_retry_message(self):
+        result = subprocess.CompletedProcess(['podman'], 125, '',
+            'address already in use at ' + str(self.source))
+        with patch.object(agent.subprocess, 'run', return_value=result), contextlib.redirect_stderr(io.StringIO()) as errors:
+            with self.assertRaises(subprocess.CalledProcessError) as raised:
+                agent.run(['podman', 'compose'], capture=True, redact=str(self.source))
+        self.assertNotIn(str(self.source), errors.getvalue())
+        self.assertNotIn(str(self.source), raised.exception.stderr)
+        self.assertIn('address already in use', raised.exception.stderr)
 
     def test_no_configuration(self):
         with patch.dict(os.environ, {'QA_PRIVATE_SOURCE': ''}):
