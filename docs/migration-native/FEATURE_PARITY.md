@@ -41,6 +41,10 @@ Les tableaux datés ci-dessous décrivent les étapes antérieures. L’état co
 | Formulaires | Cadenas temporaire distinct de la demande d’export. ReadOnly sur les parents et champs fusionnés qualifiés. Radio contrôlé dans Tauri et PDF.js autonome. |
 | Refus | Suppression GREF bloquée avant mutation, rotation permise. D08 conserve ses labels et refuse le changement d’ordre. |
 
+## Organisation intradocument du 30 décembre 2026
+
+[PAGES-001](tickets/PAGES-001.md#revue-qa-indépendante-du-30-décembre-2026) : candidat `ea40c6ea652b23a61ae1105be840e7e967b8ad1b`, QA indépendante **PARTIAL**. Sur les témoins synthétiques, suppression et duplication de pages complexes conservent les relations, la géométrie et le rendu contrôlés ; insertion vierge et historique sont vérifiés dans des limites documentées. Le C02 à signet invalide refuse le changement de cardinalité. Le parcours Tauri réel reste NOT_RUN, les non-régressions P10–P11 restent partielles et la recette mainteneur reste à faire. Aucune parité générale ni intégration ne sont déduites.
+
 ## Interface commune du 22 décembre 2026
 
 [Preuves comparatives, documents et limites](tickets/MIG-MVP-003-REWORK-001_PARITE_INTERFACE_ET_COMPATIBILITE_PDF.md#exécution-du-22-décembre-2026).

@@ -154,7 +154,9 @@ Voir le [modèle par fonctionnalité](FEATURE_TICKET_TEMPLATE.md) et les [briefs
 | [INFRA-001](tickets/INFRA-001.md) | Codex | VALIDATED | agent/20261229T184544577775Z |
 | [QA-CORPUS-001](tickets/QA-CORPUS-001.md) | dev corpus | REVIEW | agent/20261230T144910878245Z |
 | [INFRA-002](tickets/INFRA-002.md) | Codex | REVIEW | agent/20261230T185548302928Z |
-| [PAGES-001](tickets/PAGES-001.md) | pages_dev | IN_PROGRESS | agent/20261230T201626258920Z |
+| [PAGES-001](tickets/PAGES-001.md) | pages_dev | BLOCKED | agent/20261230T201626258920Z |
+
+**30 décembre 2026 · qualification PAGES-001.** Produit `e593d37069e3db9edb05ae007f9f8a41dc66925a`, candidat testé `ea40c6ea652b23a61ae1105be840e7e967b8ad1b`, rapport QA indépendant `41018cd`. QA PARTIAL, non validé : structure, relations et rendus des exports synthétiques vérifiés ; P10–P11 PARTIAL, P12 WebView Tauri réelle NOT_RUN faute d’environnement graphique et de dépendances système. Suite web QA initiale 505/506, rejeu complet 506/506 et isolé 3/3 ; cause de l’échec initial inconnue (complément `fead1f4`). Reprise : qualifier le candidat sur un poste graphique avec runtime Tauri réel, export et réouverture indépendants, puis instruire les contrôles partiels et l’échec de suite. USER NOT_RUN, intégration PENDING ; aucun visa ni application autorisés. [Rapport](tickets/PAGES-001.md#revue-qa-indépendante-du-30-décembre-2026).
 
 **30 décembre 2026 · passage autorisé à PAGES-001.** Le mainteneur accepte le périmètre livré INFRA-002 par son instruction de passage. Référence de livraison et rapport QA `9a95b260b033347da03a9d62a978c3743451f9f2` ; QA PASS limitée au troisième correctif, essais Podman et cycle réel NOT_RUN, USER NOT_RUN et intégration PENDING. La qualification du montage après renouvellement reste à consigner séparément. Aucune réserve ni aucun NOT_RUN ne devient PASS. Référence centrale et base avant réservation identiques : `9a95b260b033347da03a9d62a978c3743451f9f2`.
 
