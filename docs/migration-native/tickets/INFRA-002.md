@@ -31,3 +31,9 @@ Aucun build produit, nettoyage réel, push ni intégration.
 Suite aux constats QA, le correctif `7e4d26d` persiste le choix dans `.env` hôte ignoré avec priorité à l'environnement, y compris valeur vide; cette disposition remplace la mention « dans l'environnement hôte » ci-dessus. Il refuse les points de montage bind via mountinfo, vérifie les chemins normalisés, masque le chemin dans les diagnostics Compose, ne relance pas un runtime déjà vérifié et retire le runtime jetable si le démarrage ou sa vérification échoue. En cas d'échec du retrait, l'erreur demande explicitement un arrêt manuel. Volumes conservés.
 
 `python -m unittest discover -s scripts/tests` : PASS, 24 tests synthétiques. `python scripts/check-doc-links.py` et `python docs/migration-native/check.py` : PASS; `git diff --check` : PASS. Aucun Podman, build ou corpus réel : essais runtime et cycle réel toujours NOT_RUN. Nouvelle qualification indépendante requise sur le candidat FIX.
+
+### FIX 2 — 30 décembre 2026
+
+Le correctif `e6e5fb8` utilise `git ls-files -z` isolé pour détecter les chemins suivis, y compris les noms Unicode absents du disque, et refuse avant clonage une `.env` hôte suivie lorsque la configuration persistante est utilisée. La recette USER synthétique précise les commandes de démarrage, shell, refus d'écriture, statut Git, arrêt, apply et reprise.
+
+`python -m unittest discover -s scripts/tests` : PASS, 26 tests synthétiques; contrôles documentaires et `git diff --check` : PASS. Runtime Podman réel, USER et intégration restent NOT_RUN. Qualification indépendante requise sur ce nouveau candidat.
