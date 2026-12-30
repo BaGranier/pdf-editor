@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -117,6 +118,10 @@ def test_valid_reordered_scenario(tmp_path):
         visual_equal(
             render(candidate, new_index), render(FIXTURES["C01-SYN"], old_index)
         )
+    assert (
+        check("C01-MOVE-RANGE", candidate, FIXTURES["C01-SYN"])["visual"]
+        == "RÉFÉRENCE_IDENTIQUE"
+    )
 
 
 def test_redirected_named_destination(tmp_path):
@@ -256,16 +261,55 @@ def test_ocr_metrics_normalization_and_faults():
     }
 
 
-def test_cli_positive_and_negative():
-    base = [sys.executable, "-B", str(HERE / "oracle.py"), "check", "C02-SYN"]
-    positive = subprocess.run(base, capture_output=True, check=False, timeout=30)
-    assert positive.returncode == 0
-    assert b"SAIN" in positive.stdout
-    negative = subprocess.run(
-        [*base, str(FIXTURES["C02-MISSING-OUTLINE"])],
+def check_slides_cli(*args: str | Path) -> subprocess.CompletedProcess[bytes]:
+    return subprocess.run(
+        [sys.executable, "-B", str(HERE / "oracle.py"), "check", "C02-SYN", *args],
         capture_output=True,
         check=False,
         timeout=30,
     )
+
+
+def test_cli_positive_and_negative():
+    positive = check_slides_cli()
+    assert positive.returncode == 0
+    assert b"SAIN" in positive.stdout
+    assert json.loads(positive.stdout)["visual"] == "PROFIL_SEUL"
+    negative = check_slides_cli(FIXTURES["C02-MISSING-OUTLINE"], "--profile-only")
     assert negative.returncode == 1
     assert b"FAIL" in negative.stderr
+
+
+def test_cli_requires_reference_for_full_visual_check(tmp_path):
+    def mutate(writer):
+        page = writer.pages[0]
+        stream = DecodedStreamObject()
+        stream.set_data(
+            page.get_contents().get_data() + b"\nq 1 0 0 rg 300 45 100 100 re f Q\n"
+        )
+        page.replace_contents(stream)
+
+    reference = FIXTURES["C02-SYN"]
+    candidate = changed("C02-SYN", tmp_path, mutate)
+    missing = check_slides_cli(candidate)
+    assert missing.returncode == 2
+    assert b"requires --visual-reference" in missing.stderr
+    assert not missing.stdout
+
+    profile_only = check_slides_cli(candidate, "--profile-only")
+    assert profile_only.returncode == 0
+    assert json.loads(profile_only.stdout)["visual"] == "PROFIL_SEUL"
+
+    altered = check_slides_cli(candidate, "--visual-reference", reference)
+    assert altered.returncode == 1
+    assert b"rendu: pixels divergents" in altered.stderr
+
+    kept = tmp_path / "copy.pdf"
+    kept.write_bytes(reference.read_bytes())
+    exact = check_slides_cli(kept, "--visual-reference", reference)
+    assert exact.returncode == 0
+    assert json.loads(exact.stdout)["visual"] == "RÉFÉRENCE_IDENTIQUE"
+
+    same = check_slides_cli(candidate, "--visual-reference", candidate)
+    assert same.returncode == 1
+    assert "référence distincte requise" in same.stderr.decode("utf-8")

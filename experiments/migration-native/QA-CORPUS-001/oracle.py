@@ -491,20 +491,11 @@ def negative_outline(
     return {"structure": "NÉGATIF_DÉTECTÉ", "qpdf_code": qpdf_code, "pages": len(order)}
 
 
-def verify(
-    path: Path, profile: dict, definitions: dict, visual_reference: Path | None = None
-) -> dict:
+def verify_profile(path: Path, profile: dict, definitions: dict) -> dict:
     order = profile["order"]
     qpdf = run_tool("qpdf", "--check", path)
     if profile.get("status") == "missing-outline":
-        result = negative_outline(path, qpdf.returncode, profile, order)
-        if visual_reference is not None:
-            for index in range(1, len(order) + 1):
-                visual_equal(
-                    render(path, index, allow_warnings=True),
-                    render(visual_reference, index),
-                )
-        return result
+        return negative_outline(path, qpdf.returncode, profile, order)
     require(qpdf.returncode == 0, f"structure: QPDF code {qpdf.returncode}")
     reader = PdfReader(path, strict=True)
     require(len(reader.pages) == len(order), "organisation: nombre de pages inattendu")
@@ -522,10 +513,39 @@ def verify(
         if name in relation_want:
             require(actual[name] == relation_want[name], f"relations: {name} divergent")
     shared_resources(reader, profile.get("shared", {}))
-    if visual_reference is not None:
-        for index in range(1, len(order) + 1):
-            visual_equal(render(path, index), render(visual_reference, index))
     return {"structure": "SAIN", "qpdf_code": qpdf.returncode, "pages": len(order)}
+
+
+def verify(
+    path: Path, profile: dict, definitions: dict, visual_reference: Path | None = None
+) -> dict:
+    result = verify_profile(path, profile, definitions)
+    if visual_reference is None:
+        return result | {"visual": "PROFIL_SEUL"}
+
+    require(not path.samefile(visual_reference), "rendu: référence distincte requise")
+    reference_count = len(PdfReader(visual_reference, strict=True).pages)
+    reference_pages = profile.get("visual_reference_pages")
+    if reference_pages is None:
+        require(
+            reference_count == result["pages"], "rendu: nombre de pages de la référence"
+        )
+        reference_pages = range(1, reference_count + 1)
+    require(
+        len(reference_pages) == result["pages"]
+        and all(
+            type(index) is int and 1 <= index <= reference_count
+            for index in reference_pages
+        ),
+        "rendu: correspondance des occurrences de référence invalide",
+    )
+    allow_warnings = profile.get("status") == "missing-outline"
+    for candidate_page, reference_page in enumerate(reference_pages, 1):
+        visual_equal(
+            render(path, candidate_page, allow_warnings=allow_warnings),
+            render(visual_reference, reference_page),
+        )
+    return result | {"visual": "RÉFÉRENCE_IDENTIQUE"}
 
 
 def normalized(text: str) -> str:
@@ -575,7 +595,7 @@ def verify_corpus(expectations: dict, manifest: dict, directory: Path) -> dict:
             profile["order"] == entry["page_identities"],
             f"manifeste: ordre déclaré {path.name}",
         )
-        results[entry["id"]] = verify(path, profile, expectations["pages"])
+        results[entry["id"]] = verify_profile(path, profile, expectations["pages"])
         require(
             results[entry["id"]]["pages"] == entry["pages"],
             f"manifeste: nombre de pages {path.name}",
@@ -612,15 +632,34 @@ def main() -> None:
     check.add_argument("pdf", type=Path, nargs="?")
     check.add_argument("--source", type=Path)
     check.add_argument("--source-sha256")
-    check.add_argument("--visual-reference", type=Path)
+    visual = check.add_mutually_exclusive_group()
+    visual.add_argument(
+        "--visual-reference",
+        type=Path,
+        help="compare all candidate pages to a reference PDF",
+    )
+    visual.add_argument(
+        "--profile-only",
+        action="store_true",
+        help="check the declared profile without full visual comparison",
+    )
     ocr = commands.add_parser(
         "ocr", help="measure OCR text against a declared transcript"
     )
     ocr.add_argument("identity")
     ocr.add_argument("transcript", type=Path)
     args = parser.parse_args()
-    if args.command == "check" and bool(args.source) != bool(args.source_sha256):
-        parser.error("--source and --source-sha256 must be used together")
+    if args.command == "check":
+        if bool(args.source) != bool(args.source_sha256):
+            check.error("--source and --source-sha256 must be used together")
+        if (
+            args.pdf is not None
+            and args.visual_reference is None
+            and not args.profile_only
+        ):
+            check.error(
+                "a candidate PDF requires --visual-reference or an explicit --profile-only"
+            )
     try:
         expectation = read_json(args.expectations)
         if args.command == "ocr":

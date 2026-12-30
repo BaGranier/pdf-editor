@@ -303,6 +303,7 @@
     },
     "C01-MOVE-RANGE": {
       "order": ["C01-P03", "C01-P04", "C01-P01", "C01-P02", "C01-P05", "C01-P06", "C01-P07", "C01-P08"],
+      "visual_reference_pages": [3, 4, 1, 2, 5, 6, 7, 8],
       "relations": {
         "labels": ["Body-10", "Body-11", "Intro-i", "Intro-ii", "Body-12", "Body-13", "Ann-A", "Ann-B"],
         "named": {"alpha-start": [3, "/Fit"], "eta-target": [5, "/XYZ", 42, 365, null], "zeta-summary": [6, "/FitH", 402]},

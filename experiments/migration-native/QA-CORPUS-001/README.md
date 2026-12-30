@@ -44,12 +44,17 @@ La commande `suite` vérifie les empreintes des six entrées avant/après, les a
 ```bash
 "$py" -B "$suite/oracle.py" check C01-SYN
 "$py" -B "$suite/oracle.py" check C01-MOVE-RANGE "$run/copie-deplacee.pdf" \
-  --source "$suite/fixtures/report-navigation.pdf" --source-sha256 "$source_sha"
+  --source "$suite/fixtures/report-navigation.pdf" --source-sha256 "$source_sha" \
+  --visual-reference "$suite/fixtures/report-navigation.pdf"
 "$py" -B "$suite/oracle.py" check C02-SYN "$run/copie-diapos.pdf" \
   --visual-reference "$suite/fixtures/slide-overlays.pdf"
 ```
 
-Les deux commandes sur des copies s’appliquent après leur production dans une campagne future. Capturer `source_sha` avec `sha256sum` avant l’opération et le transmettre au check. Utiliser `--expectations CHEMIN` avant la sous-commande pour transmettre des attendus propres à une campagne. Les clés `profiles` et `pages` relient identités, occurrences, labels, destinations résolues, annotations et pixels. La destination cible désigne le numéro d’occurrence dans la sortie, à partir de 1. Les numéros d’objets PDF ne figurent pas dans les attendus. La référence de rendu doit correspondre au même ordre de pages que la copie, sauf contrôle explicite par paires d’occurrences comme dans le test de déplacement.
+Pour toute copie passée en argument, `check` exige un choix explicite. Avec `--visual-reference`, il compare le rendu de chaque page candidate à un PDF de référence distinct et renvoie `visual: RÉFÉRENCE_IDENTIQUE` si la comparaison passe. Une différence de pixels donne le code 1. Sans référence ni choix de mode, la commande s’arrête au code 2, avant de rendre un verdict.
+
+Le mode `--profile-only` vérifie les attendus du profil, dont les sondes visuelles déclarées, et renvoie `visual: PROFIL_SEUL`. C’est le mode par défaut lorsque `check` ouvre la fixture intégrée sans chemin fourni. Le champ `structure` porte le résultat structurel, y compris `SAIN` dans le mode profil. Seule la comparaison avec une référence couvre les modifications visuelles situées hors des sondes.
+
+Capturer `source_sha` avec `sha256sum` avant l’opération et le transmettre au check. Utiliser `--expectations CHEMIN` avant la sous-commande pour transmettre des attendus propres à une campagne. Les clés `profiles` et `pages` relient identités, occurrences, labels, destinations résolues, annotations et pixels. La destination cible désigne le numéro d’occurrence dans la sortie, à partir de 1. Pour le rendu, l’oracle compare par défaut deux documents de même longueur, page à page. Si l’ordre ou le nombre de pages change, `visual_reference_pages` fixe dans le profil le numéro de page de référence pour chaque page candidate. `C01-MOVE-RANGE` compare par exemple les pages 1 et 2 de la copie aux pages 3 et 4 du rapport d’origine.
 
 QPDF doit retourner 0 pour un profil sain. pypdf rouvre ensuite le document en mode strict et résout les relations attendues. Pour C02-MISSING-OUTLINE, QPDF 11.3.0 retourne 0 sur l’anomalie choisie. pypdf 6.14.2 ouvre le conteneur mais signale la référence absente quand le check tente de résoudre /Outlines. En mode tolérant, pypdf lit l’arbre de quatre pages. Poppler extrait les quatre identités et rend les quatre pages à l’identique. Le verdict `NÉGATIF_DÉTECTÉ` identifie le défaut diagnostiqué. Le verdict `SAIN` appliqué à ce fichier échoue. La politique de refus ou de réparation du produit reste à instruire.
 
@@ -88,5 +93,5 @@ Dans les plans ci-dessous, P01 à P08 désignent les identités C01. Les liens s
 
 1. Ouvrir les trois profils dans un lecteur distinct. Sur C01, vérifier le signet imbriqué `Calculation`, le lien interne P02 → P05, les labels et la note. Laisser le lien externe factice inactif.
 2. Sur C02, sélectionner un fragment de texte par-dessus le fond et vérifier les éléments graphiques. Ouvrir les deux variantes C03 et comparer le rendu, puis rechercher `ALPHA-QA-7421` dans la version avec couche.
-3. Depuis la racine et avec l’environnement ci-dessus, lancer `"$py" -B "$suite/oracle.py" check C02-SYN` pour voir `SAIN` et code 0. Lancer `"$py" -B "$suite/oracle.py" check C02-SYN "$suite/fixtures/slide-missing-outline.pdf"` pour voir `FAIL` et code 1. Lancer `"$py" -B "$suite/oracle.py" check C02-MISSING-OUTLINE` pour voir le verdict diagnostique.
+3. Depuis la racine et avec l’environnement ci-dessus, lancer `"$py" -B "$suite/oracle.py" check C02-SYN` pour voir `SAIN`, `PROFIL_SEUL` et le code 0. Lancer `"$py" -B "$suite/oracle.py" check C02-SYN "$suite/fixtures/slide-missing-outline.pdf" --profile-only` pour voir `FAIL` et le code 1. Lancer `"$py" -B "$suite/oracle.py" check C02-MISSING-OUTLINE` pour voir le verdict diagnostique.
 4. Vérifier le manifeste public et le périmètre Git. Évaluer les références privées dans leur emplacement contrôlé selon la [procédure](../../../docs/agent.md#private-pdf-corpus-by-controlled-local-copy), puis consigner la portée et les réserves dans le ticket.
