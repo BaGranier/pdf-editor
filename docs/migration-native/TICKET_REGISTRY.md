@@ -138,6 +138,7 @@ Le coordinateur ajoute une ligne lors du passage à IN_PROGRESS, dans le même c
 | INFRA-001 | f9b69bb412299fdbe2278f54e6342e8dc0a5d1ed | Codex | Terra Medium indépendante (Luna indisponible) | /workspace · Linux · DOC | 2026-12-29T18:52:58Z/2026-12-30T23:59:59Z | aucun | Procédure de libération INFRA-001, tests factices, documentation et ticket | Transfert autorisé par le mainteneur ; aucun nettoyage réel |
 | QA-CORPUS-001 | d7e09b4e4dc62bf0921e939b026775554b2e15e7 | dev corpus | QA indépendante Terra Medium en repli | /workspace · Linux x86_64 · DOC | 2026-12-30T14:50:10Z/2026-12-30T23:59:59Z | aucun | experiments/migration-native/QA-CORPUS-001/, fiche et documentation QA, registre · aucun produit | Sol High demandé pour DEV ; modèle QA selon disponibilité |
 | INFRA-002 | 41eba1483b04828069ecfb6c8736b711706275dd | infra002_dev | QA Terra Medium si Luna indisponible | /workspace · Linux · DOC | 2026-12-30T18:42:40Z/2026-12-31T23:59:59Z | aucun | Lanceur, Compose agent, tests synthétiques et documentation INFRA-002 | Mandat direct du mainteneur, registre central migration/python-to-native à c82d66dce349677b6ef381243fc4e11de380f910 |
+| INFRA-002 | dfb3ae169aaf1a8d25e51ba77f0129668c864023 | Codex | QA Terra Medium indépendante | /workspace · Linux · DOC | 2026-12-30T18:57:39Z/2026-12-31T23:59:59Z | aucun | Garde .env suivi, tests ciblés, ticket et registre | Troisième cycle autorisé explicitement, données factices uniquement |
 | WORKFLOW-001 | f2d261837d61b06ef4e383525a19335d3306a4d7 | Codex | Luna si disponible, sinon Terra en contexte neuf | /workspace · Linux x86_64 · DOC | 2026-12-28T10:04:00Z/2026-12-28T23:59:59Z | aucun | Contrôleurs du registre et des liens, tests ciblés, index des fonctionnalités, registre et rapport WORKFLOW-001 | Codex en réalisation, variante et effort non exposés |
 
 ## Mandats documentaires et par fonctionnalité
@@ -151,7 +152,7 @@ Voir le [modèle par fonctionnalité](FEATURE_TICKET_TEMPLATE.md) et les [briefs
 | [WORKFLOW-001](tickets/WORKFLOW-001.md) | Codex | VALIDATED | agent/20261228T095356153328Z |
 | [INFRA-001](tickets/INFRA-001.md) | Codex | VALIDATED | agent/20261229T184544577775Z |
 | [QA-CORPUS-001](tickets/QA-CORPUS-001.md) | dev corpus | REVIEW | agent/20261230T144910878245Z |
-| [INFRA-002](tickets/INFRA-002.md) | infra002_dev | BLOCKED | agent/20261230T183038742689Z |
+| [INFRA-002](tickets/INFRA-002.md) | Codex | IN_PROGRESS | agent/20261230T185548302928Z |
 
 **30 décembre 2026 · remise QA-CORPUS-001.** Candidat corrigé `011a0f291123e786f5a6d95c58a3992382025e68`, QA indépendante sur `4ce349b02c1dff049d35f6bb3de69e3c46ef6dff`, rapport `faf03c7`. Contrôles publics et correctif rejoués ; verdict global PARTIAL, Q01 privé NOT_RUN, USER NOT_RUN et intégration PENDING. Au prévol, une recherche de noms a retourné trois chemins dans le `/workspace` de la session ; `git check-ignore` les a reconnus ignorés et `git ls-files` n'a retourné aucun fichier suivi sous ce répertoire. Ces commandes ne démontrent ni présence sur le workspace hôte, ni copie conforme, ni persistance après la session. Aucune lecture ni empreinte des fichiers privés n'a été effectuée ; voir la [rectification](tickets/QA-CORPUS-001.md#rectification-du-prévol-des-références-privées). Réservation de réalisation rendue ; arbitrage sur Q01 et recette mainteneur restent à faire. Aucune parité produit déduite.
 
