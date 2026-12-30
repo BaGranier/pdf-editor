@@ -155,7 +155,9 @@ Voir le [modèle par fonctionnalité](FEATURE_TICKET_TEMPLATE.md) et les [briefs
 | [INFRA-001](tickets/INFRA-001.md) | Codex | VALIDATED | agent/20261229T184544577775Z |
 | [QA-CORPUS-001](tickets/QA-CORPUS-001.md) | dev corpus | REVIEW | agent/20261230T144910878245Z |
 | [INFRA-002](tickets/INFRA-002.md) | Codex | REVIEW | agent/20261230T185548302928Z |
-| [PAGES-001](tickets/PAGES-001.md) | pages_compat_dev | IN_PROGRESS | agent/20261230T201626258920Z |
+| [PAGES-001](tickets/PAGES-001.md) | pages_compat_dev | BLOCKED | agent/20261230T201626258920Z |
+
+**30 décembre 2026 · qualification de la reprise Core PAGES-001.** Produit `1d30b2f6b6d0e029775675b73a615ccbc66a30d2`, candidat testé `87c1b82e3aa728c553e98b094ae3115d745ec8ff`, rapport QA `30bbf1812abdb68b20cb52cd9aeb43ca1d01780f`. QA PASS borné, compatibilité T2 PARTIAL. La levée exige une distinction fiable des références libres et des erreurs de chargement, puis la qualification de la copie des liens directs et des relations. P12 reste NOT_RUN, USER a refusé la validation précédente et l’intégration reste PENDING. [Rapport de reprise](tickets/PAGES-001.md#qa-indépendante-de-la-reprise-core-du-30-décembre-2026).
 
 **30 décembre 2026 · reprise PAGES-001.** Le mainteneur refuse la validation sur les résultats Core privés et mandate le diagnostic et un correctif borné au Core Rust, avec reproduction synthétique et QA indépendante. Base de reprise `34db6eaf0d7fbaa7b0cdec3502532f3c61ff8676`, référence centrale locale `9a95b260b033347da03a9d62a978c3743451f9f2`. Aucun parcours graphique demandé dans cette reprise.
 

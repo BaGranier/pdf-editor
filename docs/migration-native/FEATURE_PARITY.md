@@ -45,6 +45,8 @@ Les tableaux datés ci-dessous décrivent les étapes antérieures. L’état co
 
 [PAGES-001](tickets/PAGES-001.md#revue-qa-indépendante-du-30-décembre-2026) : candidat `ea40c6ea652b23a61ae1105be840e7e967b8ad1b`, QA indépendante **PARTIAL**. Sur les témoins synthétiques, suppression et duplication de pages complexes conservent les relations, la géométrie et le rendu contrôlés ; insertion vierge et historique sont vérifiés dans des limites documentées. Le C02 à signet invalide refuse le changement de cardinalité. Le parcours Tauri réel reste NOT_RUN, les non-régressions P10–P11 restent partielles et la recette mainteneur reste à faire. Aucune parité générale ni intégration ne sont déduites.
 
+La [reprise Core](tickets/PAGES-001.md#qa-indépendante-de-la-reprise-core-du-30-décembre-2026) a qualifié la conservation des liens URI directs passifs en rotation et déplacement, ainsi que l’organisation intradocument avec des vignettes raster autonomes. La QA reste bornée aux profils testés. Les références de catalogue pendantes étudiées continuent à bloquer les changements du nombre de pages.
+
 ## Interface commune du 22 décembre 2026
 
 [Preuves comparatives, documents et limites](tickets/MIG-MVP-003-REWORK-001_PARITE_INTERFACE_ET_COMPATIBILITE_PDF.md#exécution-du-22-décembre-2026).
