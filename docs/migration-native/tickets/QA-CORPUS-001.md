@@ -264,3 +264,46 @@ Inscrire le rapport au bon emplacement du ticket, en conservant toutes les tenta
 - modèle demandé/effectif si exposé, verdict DEV/QA/USER/intégration et prochaine action vers PAGES-001.
 
 Créer des commits locaux cohérents. Aucun push, aucune intégration non autorisée, aucun visa humain fictif. Le passage au ticket suivant suit la convention de clôture adoptée par le mainteneur.
+
+## 16. Journal d’exécution
+
+### 30 décembre 2026 · DEV · premier candidat synthétique
+
+**Réservation et candidat.** Branche `agent/20261230T144910878245Z`, référence centrale `d7e09b4e4dc62bf0921e939b026775554b2e15e7`, réservation `bf538316f139a69d05db5c25b10f7c6e1bc7e6f9`, réalisation `30dbf59c4c33bf46f08b84ea57b4bffdc154994f`. Exécutant `dev corpus` dans le checkout partagé. Sol High demandé. Modèle et effort effectifs du sous-agent non attestés dans l’environnement DEV.
+
+**Livraison.** Six PDF publics synthétiques pour 1 715 757 octets et 25 pages cumulées. Le [README du corpus](../../../experiments/migration-native/QA-CORPUS-001/README.md) fournit la recette, les commandes, les scénarios futurs et les limites. Le [manifeste](../../../experiments/migration-native/QA-CORPUS-001/manifest.json) identifie les octets et les fontes. Les [attendus](../../../experiments/migration-native/QA-CORPUS-001/expectations.json) fixent les caractéristiques et relations à comparer. Le [test de déplacement](../../../experiments/migration-native/QA-CORPUS-001/test_corpus.py) contrôle des occurrences explicites sur une copie d’essai, dont huit rendus comparés après réorganisation.
+
+**Environnement.** Debian 12 x86_64. CPython 3.12.16, Pillow 11.3.0 avec FreeType 2.13.3, zlib 1.2.13, pypdf 6.14.2, pytest 8.3.4, Ruff 0.8.4. QPDF 11.3.0 et Poppler 22.12.0 extraits des paquets Debian dans le cache propre au ticket sous `.cache/QA-CORPUS-001/dev`. Fontconfig 2.14.1 et Liberation 1.07.4 issus des paquets Debian. Aucun build ni démarrage du produit n’a été requis. Le cache sert au rejeu dans le checkout de session. La disponibilité des mêmes outils sur un autre hôte et une reprise sans réseau avec cache vide restent NOT_RUN.
+
+**Exécution et preuves.** Commandes du [rejeu](../../../experiments/migration-native/QA-CORPUS-001/README.md#rejouer-depuis-la-racine), avec `run=data/output/QA-CORPUS-001/dev/final.qtWf7w` pour la dernière campagne. Sorties régénérées, détails des mutations, `suite.json` et texte de référence sont synthétiques et restent localement dans ce répertoire ignoré. Les résultats essentiels sont consignés ici.
+
+| Critère | Résultat DEV | Observation |
+|---|---|---|
+| Q01 | PARTIAL · volet privé NOT_RUN | Réalisation issue exclusivement des profils publics, des polices suivies et de données factices. Existence, protection locale effective, empreintes avant/après et représentativité des références privées restent à vérifier par le mainteneur. |
+| Q02 | PASS synthétique | C01 a huit identités, trois signets dont un imbriqué, trois destinations nommées sur trois niveaux, six annotations dont quatre liens, trois familles de labels, une action interne, une fonte Type 0 CID TrueType incorporée et lue en Unicode, une géométrie CropBox/Rotate et une image partagée. Les sondes vérifient le rendu de la note et du carré. |
+| Q03 | PASS synthétique | Quatre pages 16:9 positives avec ressources partagées, images de détail et texte natif. La référence /Outlines absente est diagnostiquée par pypdf strict. QPDF 11.3.0 retourne 0 sur ce défaut. pypdf tolérant et Poppler lisent quatre pages, avec un rendu Poppler identique au témoin sain. |
+| Q04 | PASS synthétique | Scan 300 DPI sans texte, même raster avec couche invisible alignée, hybride, rotation 90° du PDF et raster incliné à contraste réduit avec marquage vectoriel. Neuf paires visuelles de l’ensemble du corpus ont les mêmes pixels à 144 DPI. Extraction de la couche de C03-P01 puis mesure contre sa transcription, CER 0 et WER 0. |
+| Q05 | PASS sur l’environnement décrit | Deux régénérations indépendantes retrouvent les six SHA et tailles figés. Générateur et provenance des deux fontes documentés. Les autres environnements n’ont pas été qualifiés. |
+| Q06 | PASS synthétique | `generate.py` puis `oracle.py suite --directory "$run/generated"` code 0, cinq témoins SAIN et un NÉGATIF_DÉTECTÉ. Contrôles indépendants QPDF, pypdf et Poppler. `oracle.py check` retourne 0 sur le positif et 1 quand on lui donne l’anomalie avec l’attente saine. |
+| Q07 | PASS synthétique | `pytest -q -p no:cacheprovider --basetemp "$run/tests"` code 0, 20 tests en 8,54 s. Ordre, manque et duplication, destinations et signets redirigés, annotation et labels perdus, mot déplacé ou perdu, couche ajoutée ou supprimée, variation de rendu, hash modifié, défaut du catalogue et troncature sont distingués. Le premier rejeu a montré que QPDF diagnostiquait la duplication avant l’oracle d’identité. Le négatif définitif contient deux objets page distincts afin de tester la duplication de contenu. |
+| Q08 | PASS documentaire | Scénarios PAGES-001/002, TEXT, OCR, REDACT et EXPORT reliés aux attentes et aux prochaines décisions métier. Les opérations du produit restent à qualifier. |
+| Q09 | PASS documentaire | `python3 -B docs/migration-native/check.py` code 0, 71 tickets, 104 arêtes et 1 116 liens locaux avec le journal. `python3 -B scripts/check-doc-links.py` code 0, aucun lien cassé et exception historique WORKFLOW-001 conservée. `sha256sum --quiet -c docs/migration-native/fixtures.sha256` code 0 sur les 34 références historiques. Ruff format et check code 0. Contrôles Git et périmètre inspectés avant et après commit. |
+| Q10 | PASS sur le périmètre public | Inspection du diff, des chemins et des sources des PDF ajoutés. Toutes les fixtures sont reproductibles depuis les sources suivies. Les caches d’outillage et les négatifs temporaires restent ignorés, avec recettes et résultats essentiels versionnés. |
+
+**Remise.** Proposition REVIEW pour le candidat synthétique avec Q01 ouvert. La QA indépendante peut rejouer les contrôles publics sur le SHA candidat. Le mainteneur doit disposer d’un contrôle privé recevable ou décider de la réserve de Q01 avant une validation complète. Les PDF balisés et Type 3 relèvent des preuves historiques référencées. Le banc conserve les décisions de conservation de catalogue après suppression, greffe et duplication à instruire et ne constitue aucune qualification d’OCR natif ou d’expurgation du produit.
+
+```yaml
+base_sha: bf538316f139a69d05db5c25b10f7c6e1bc7e6f9
+candidate_sha: 30dbf59c4c33bf46f08b84ea57b4bffdc154994f
+qa_tested_sha: null
+user_tested_sha: null
+phase: DEV
+dev: PARTIAL
+qa: NOT_RUN
+user: NOT_RUN
+integration: PENDING
+integrated_sha: null
+next_action: Contrôle indépendant du corpus synthétique et arbitrage mainteneur sur Q01.
+```
+
+## 17. Revue, visa et intégration
