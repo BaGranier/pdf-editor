@@ -371,3 +371,71 @@ après retrait de pages, ce qui exclut une garantie d’effacement confidentiel.
 Remise au relecteur indépendant sur le SHA candidat. La checklist USER de la
 section 6 reste à exécuter après qualification. Le passage à PAGES-002
 reste soumis à la décision du mainteneur et à la clôture applicable.
+
+## Revue QA indépendante du 30 décembre 2026
+
+Candidat testé `ea40c6ea652b23a61ae1105be840e7e967b8ad1b`, produit
+`e593d37069e3db9edb05ae007f9f8a41dc66925a`, réservation
+`2a503ed91d1c846f5a8d53f2120a173b44187530` ; branche
+`agent/20261230T201626258920Z`, checkout propre avant essais. QA `pages_qa`,
+contexte distinct de DEV ; modèle et effort effectifs non attestés. Aucun PDF
+privé consulté. Verdict **PARTIAL / non validé** : P12 reste NOT_RUN, sans
+exception du mainteneur. USER et intégration restent respectivement NOT_RUN et
+PENDING. Cette revue ne modifie pas le registre.
+
+| Scénario | Verdict et portée observée |
+|---|---|
+| P01 | PASS synthétique Core : C01 P04 retirée, puis P03/P06 retirées ; ordre, pages, labels, relations et rendu comparés à la source. |
+| P02 | PASS synthétique Core : retrait P05 nommée et P01 cible d'ouverture ; cibles survivantes et branches comparées par pypdf. |
+| P03 | PASS synthétique Core : retrait P03/P06, annotations restantes et propriétaires vérifiés. |
+| P04 | PASS synthétique Core : copies P03, P03/P04, copie avant original et copie seule ; objets distincts, boîtes, texte, rendu et relations vérifiés. |
+| P05 | PASS borné : retrait de copie exporté et relu ; undo/redo et isolement d'onglets en jsdom avec ouverture simulée. |
+| P06 | PASS synthétique Core : C02 P02 supprimée/dupliquée et P01 cible de signet supprimée ; texte, pixels et signet vérifiés. |
+| P07 | PASS borné : C02 à `/Outlines` absent, restriction et refus Core vérifiés ; les chemins historiques rotation/déplacement ne sont pas qualifiés comme réparation. |
+| P08 | PASS synthétique Core : suppression et copie P02 sur les trois profils C03 ; flux, géométrie, texte et rendu vérifiés. |
+| P09 | PASS borné : vierge après P04 C01, géométrie, ressources, absence de texte et pixels blancs ; undo/redo en jsdom. |
+| P10 | PARTIAL : déplacement C01 exporté et relu ; tests Core de rotation et formulaires, onglets en jsdom. Aucun parcours natif réel. |
+| P11 | PARTIAL : tests Core dernière page, permissions, widgets, graphes actifs et xref réparée ; absence de mutation de destination sur tous les refus UI non démontrée en WebView. |
+| P12 | NOT_RUN : `npm run native:smoke` code 1, affichage graphique absent ; dialogue, WebView réelle, réouverture depuis UI, Windows/WSLg et profil installé non exécutés. |
+
+Rejeu depuis la racine avec `source .cache/PAGES-001/tasks/core-env.sh` et
+`PDF_CORE_QA_DIR=$PWD/data/output/PAGES-001/qa-independent` :
+`cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml -p pdf-core`
+(code 0, 25 tests) ; `verify.py` sur ce répertoire avec `--negative` (code 0,
+21 exports, QPDF, pypdf, Poppler 144 DPI ; mauvaise cible injectée détectée).
+Les correspondances et les références sont les sources synthétiques, pas les
+exports. Le contrôle complémentaire indépendant local `independent.py` compare
+19 plans explicitement énumérés aux sources avec QPDF, pypdf strict, texte et
+pixels Poppler 72 DPI ; 19 PASS. Une permutation intentionnellement erronée
+échoue au premier texte (code 1). Le contrôle complémentaire ne remplace pas
+l'oracle de relations ; le script et ses journaux sont conservés dans le
+répertoire ignoré QA. SHA-256 du script
+`fb1ae9bc5ee04d0ff271007d88cc4b71408dce6c2e53bf7929e332ebe165a500` ;
+rapport de l'oracle `d20fb33ee33b7a990b8e4f8609697b487d18073ba6971f1e6f6fd6bd0038b61b`.
+La suite `QA-CORPUS-001/oracle.py suite --directory .../fixtures` et
+`sha256sum --quiet -c docs/migration-native/fixtures.sha256` passent. Le
+vérificateur contrôle aussi les empreintes des six sources du corpus.
+
+`cargo fmt -p pdf-core -p pdf-studio-local --check`, `cargo clippy --locked -p
+pdf-core --all-targets -- -D warnings`, les deux typechecks web et le build
+natif web passent. `npm test -- --run src/NativeOrganizeApp.test.tsx` : 2/2.
+Les deux contrôles DOC passent : 71 tickets, 104 arêtes, 1 123 liens migration,
+1 614 liens internes, aucune rupture et une exception historique documentée.
+`git diff --check 2a503ed..HEAD` passe. Le smoke écrit son diagnostic sous
+`data/output/MIG-MVP-004/smoke-0HFerI/result.log`.
+
+La lecture du diff et des tests ne révèle pas de défaut produit confirmé. Les
+objets retirés peuvent rester dans le conteneur : l'organisation ne garantit
+pas l'effacement confidentiel. Les tests synthétiques ne démontrent ni fidélité
+universelle ni recette sur PDF réels. Reprendre P12 sur poste graphique avec
+runtime Tauri réel, export et réouverture indépendante, puis qualifier les
+plateformes concernées ; la checklist mainteneur en section 6 reste distincte.
+
+La suite web complète `npm test -- --run --maxWorkers=2` échoue (code 1,
+505/506, 90/91 fichiers) : `ExportPresentationApp.test.tsx:67` attend la
+suppression du marqueur « Modifications non sauvegardées » après le troisième
+Ctrl+S simulé, mais il reste présent. Rejeu isolé
+`npm test -- --run src/ExportPresentationApp.test.tsx` : 3/3, code 0. Le DEV
+avait observé un échec similaire avant réalisation puis un rejeu isolé passant ;
+l'intermittence et sa cause restent à investiguer, sans conclure à une
+régression produit. Le contrôle complet reste FAIL pour cette tentative.
