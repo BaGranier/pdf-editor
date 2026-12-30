@@ -140,6 +140,7 @@ Le coordinateur ajoute une ligne lors du passage à IN_PROGRESS, dans le même c
 | INFRA-002 | 41eba1483b04828069ecfb6c8736b711706275dd | infra002_dev | QA Terra Medium si Luna indisponible | /workspace · Linux · DOC | 2026-12-30T18:42:40Z/2026-12-31T23:59:59Z | aucun | Lanceur, Compose agent, tests synthétiques et documentation INFRA-002 | Mandat direct du mainteneur, registre central migration/python-to-native à c82d66dce349677b6ef381243fc4e11de380f910 |
 | INFRA-002 | dfb3ae169aaf1a8d25e51ba77f0129668c864023 | Codex | QA Terra Medium indépendante | /workspace · Linux · DOC | 2026-12-30T18:57:39Z/2026-12-31T23:59:59Z | aucun | Garde .env suivi, tests ciblés, ticket et registre | Troisième cycle autorisé explicitement, données factices uniquement |
 | PAGES-001 | 9a95b260b033347da03a9d62a978c3743451f9f2 | pages_dev | pages_qa (Terra Medium) | /workspace · Linux x86_64 · natif | 2026-12-30T20:45:34Z/2026-12-31T23:59:59Z | aucun réservé | apps/desktop, apps/web, expériences synthétiques QA, documentation et registre · accès privé interdit | DEV Sol High demandé ; QA Terra Medium distincte ; orchestration modèle non attesté |
+| PAGES-001 | 34db6eaf0d7fbaa7b0cdec3502532f3c61ff8676 | pages_compat_dev | pages_compat_qa (Terra Medium) | /workspace · Linux x86_64 · Core | 2026-12-30T21:27:37Z/2026-12-31T23:59:59Z | aucun | Core Rust, tests et fixtures synthétiques, rapports et sorties privées ignorées | DEV Sol High, QA Terra Medium demandés |
 | WORKFLOW-001 | f2d261837d61b06ef4e383525a19335d3306a4d7 | Codex | Luna si disponible, sinon Terra en contexte neuf | /workspace · Linux x86_64 · DOC | 2026-12-28T10:04:00Z/2026-12-28T23:59:59Z | aucun | Contrôleurs du registre et des liens, tests ciblés, index des fonctionnalités, registre et rapport WORKFLOW-001 | Codex en réalisation, variante et effort non exposés |
 
 ## Mandats documentaires et par fonctionnalité
@@ -154,7 +155,9 @@ Voir le [modèle par fonctionnalité](FEATURE_TICKET_TEMPLATE.md) et les [briefs
 | [INFRA-001](tickets/INFRA-001.md) | Codex | VALIDATED | agent/20261229T184544577775Z |
 | [QA-CORPUS-001](tickets/QA-CORPUS-001.md) | dev corpus | REVIEW | agent/20261230T144910878245Z |
 | [INFRA-002](tickets/INFRA-002.md) | Codex | REVIEW | agent/20261230T185548302928Z |
-| [PAGES-001](tickets/PAGES-001.md) | pages_dev | BLOCKED | agent/20261230T201626258920Z |
+| [PAGES-001](tickets/PAGES-001.md) | pages_compat_dev | IN_PROGRESS | agent/20261230T201626258920Z |
+
+**30 décembre 2026 · reprise PAGES-001.** Le mainteneur refuse la validation sur les résultats Core privés et mandate le diagnostic et un correctif borné au Core Rust, avec reproduction synthétique et QA indépendante. Base de reprise `34db6eaf0d7fbaa7b0cdec3502532f3c61ff8676`, référence centrale locale `9a95b260b033347da03a9d62a978c3743451f9f2`. Aucun parcours graphique demandé dans cette reprise.
 
 **30 décembre 2026 · qualification PAGES-001.** Produit `e593d37069e3db9edb05ae007f9f8a41dc66925a`, candidat testé `ea40c6ea652b23a61ae1105be840e7e967b8ad1b`, rapport QA indépendant `41018cd`. QA PARTIAL, non validé : structure, relations et rendus des exports synthétiques vérifiés ; P10–P11 PARTIAL, P12 WebView Tauri réelle NOT_RUN faute d’environnement graphique et de dépendances système. Suite web QA initiale 505/506, rejeu complet 506/506 et isolé 3/3 ; cause de l’échec initial inconnue (complément `fead1f4`). Reprise : qualifier le candidat sur un poste graphique avec runtime Tauri réel, export et réouverture indépendants, puis instruire les contrôles partiels et l’échec de suite. USER NOT_RUN, intégration PENDING ; aucun visa ni application autorisés. [Rapport](tickets/PAGES-001.md#revue-qa-indépendante-du-30-décembre-2026).
 

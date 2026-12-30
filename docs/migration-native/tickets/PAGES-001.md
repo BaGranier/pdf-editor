@@ -466,3 +466,20 @@ journal initial complet de cet échec n'a pas été retrouvé ici. Il ne permet 
 d'affirmer qu'il s'agissait du même test ou du même symptôme. Le fichier
 `before/web-presentation.log` ne contient que le rejeu isolé réussi. Aucune
 conclusion sur une origine antérieure n'est établie.
+
+## Reprise Core sur autorisation du 30 décembre 2026
+
+Le mainteneur refuse la validation et demande une reprise de compatibilité
+limitée au Core Rust. Identifier les conditions exactes pour T2 (destinations
+et refus de rotation/déplacement) et T3 (objets de page). Reproduire chacune
+sur une fixture synthétique minimale, corriger les cas dont la conservation
+peut être démontrée et vérifier les cinq opérations et la réouverture des
+exports dans le Core, sans changement frontend ni campagne graphique.
+Pour chaque refus restant, consigner la fonction et les conditions de levée.
+Une QA distincte examine le SHA corrigé.
+
+L'autorisation d'essais privés porte sur ces seuls fichiers et ce diagnostic
+local. Préserver les originaux et exclure du suivi et des rapports publics
+les documents, exports, extraits, empreintes et données confidentielles.
+Le refus du mainteneur demeure distinct des verdicts techniques et aucune
+intégration ou publication n'est autorisée.
