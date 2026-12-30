@@ -70,3 +70,23 @@ USER NOT_RUN, intégration PENDING. Après deux cycles FIX–QA, réservation
 rendue, ticket BLOCKED. Arbitrage attendu pour corriger et requalifier le
 refus d'un .env suivi sur tous les modes de démarrage. Aucun changement de
 l'acceptation ou des preuves historiques d'INFRA-001.
+
+### Troisième cycle autorisé — 30 décembre 2026
+
+Le mainteneur autorise exceptionnellement la correction limitée à la garde
+`.env` suivie avant clonage. Base centrale `dfb3ae169aaf1a8d25e51ba77f0129668c864023`,
+réservation `5fdd800`, branche `agent/20261230T185548302928Z`. Candidat
+`c18ae3c8da6544c56047d1caf77f701c1ee10e19` : la garde Git est inconditionnelle,
+avant `check()` et `prepare()`, indépendamment de `QA_PRIVATE_SOURCE`.
+
+QA indépendante Terra Medium : **PASS sur le correctif limité**. Dans un dépôt
+factice, `.env` suivi, présent ou absent du disque, est refusé avec variable
+absente, vide ou non vide ; `check` et `prepare` ne sont pas appelés et aucun
+clone n'est créé. `.env` ignoré non suivi et configuration absente atteignent
+`prepare` simulé. `python -m unittest discover -s scripts/tests` : 27 OK ;
+`python docs/migration-native/check.py`, `python scripts/check-doc-links.py` et
+`git diff --check` : PASS. Le premier essai du nouveau test a échoué car le
+mock interceptait aussi la lecture Git ; corrigé puis rejoué avec Git réel sur
+le dépôt factice. Aucun `.env` réel modifié ni fichier suivi réel supprimé.
+Podman et podman-compose absents : montage et cycle réels NOT_RUN. USER NOT_RUN,
+intégration PENDING ; ce PASS ne qualifie pas les essais runtime non exécutés.
