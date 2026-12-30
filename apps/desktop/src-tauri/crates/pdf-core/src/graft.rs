@@ -4,7 +4,16 @@ use super::*;
 
 impl Document {
     pub fn accepts_imports(&self) -> Result<bool> {
-        Ok(self.access == Access::Organize && !has(&self.document.catalog()?, "PageLabels")?)
+        if self.access != Access::Organize || has(&self.document.catalog()?, "PageLabels")? {
+            return Ok(false);
+        }
+        // Thumbnail sharing is qualified only within the original document.
+        for page in &self.pages {
+            if has(&page.object, "Thumb")? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     pub fn importable_pages(&self) -> Result<Vec<bool>> {

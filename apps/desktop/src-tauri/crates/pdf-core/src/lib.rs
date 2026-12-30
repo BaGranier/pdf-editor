@@ -410,7 +410,7 @@ impl Document {
                     }
                 }
             }
-            original_annotations.push(preserve::annotation_ids(&page)?);
+            original_annotations.push(preserve::annotation_identities(&page)?);
             if !same_order {
                 for key in ["Resources", "MediaBox", "CropBox"] {
                     if kind == PageKind::Blank && key == "Resources" {
@@ -488,7 +488,8 @@ impl Document {
             return Err(Error::Integrity);
         }
         for ((page, edits), before) in output.pages.iter().zip(changes).zip(original_annotations) {
-            let after = preserve::annotation_ids(&page.object)?;
+            let after =
+                preserve::annotation_identities(&page.object).map_err(|_| Error::Integrity)?;
             if !after.starts_with(&before)
                 || after.len()
                     != before.len() + edits.iter().filter(|e| matches!(e, Edit::Mark(_))).count()
@@ -592,8 +593,57 @@ fn qualifies_pages(pages: &[Page]) -> Result<bool> {
                 | b"Contents" | b"UserUnit" | b"BleedBox" | b"TrimBox" | b"ArtBox" | b"Group"
                 | b"Metadata" => {}
                 b"Annots" if value.is_null()? || value.is_array()? => {}
+                b"Thumb" if embedded_thumbnail(&value)? => {}
                 _ => return Ok(false),
             }
+        }
+    }
+    Ok(true)
+}
+
+fn embedded_thumbnail(image: &PdfObject) -> Result<bool> {
+    if !image.is_indirect()? || !image.is_stream()? {
+        return Ok(false);
+    }
+    // A thumbnail can share its original stream with a duplicate page.
+    // Admit only self-contained raster streams with scalar parameters.
+    for pair in image.dict_iter()? {
+        let (key, value) = pair?;
+        if value.is_indirect()?
+            || !match key.as_name()?.as_slice() {
+                b"Type" => value.is_name()? && value.as_name()? == b"XObject",
+                b"Subtype" => value.is_name()? && value.as_name()? == b"Image",
+                b"Width" | b"Height" => value.is_int()? && value.as_int()? > 0,
+                b"BitsPerComponent" => {
+                    value.is_int()? && matches!(value.as_int()?, 1 | 2 | 4 | 8 | 16)
+                }
+                b"ColorSpace" => {
+                    value.is_name()?
+                        && matches!(
+                            value.as_name()?.as_slice(),
+                            b"DeviceGray" | b"DeviceRGB" | b"DeviceCMYK"
+                        )
+                }
+                b"Filter" => {
+                    value.is_name()?
+                        && matches!(value.as_name()?.as_slice(), b"DCTDecode" | b"FlateDecode")
+                }
+                b"Length" => value.is_int()? && value.as_int()? >= 0,
+                _ => false,
+            }
+        {
+            return Ok(false);
+        }
+    }
+    for key in [
+        "Width",
+        "Height",
+        "BitsPerComponent",
+        "ColorSpace",
+        "Length",
+    ] {
+        if !has(image, key)? {
+            return Ok(false);
         }
     }
     Ok(true)

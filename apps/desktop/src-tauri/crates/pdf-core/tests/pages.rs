@@ -5,6 +5,7 @@ fn fixture(name: &str) -> Vec<u8> {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../..");
     for folder in [
         "experiments/migration-native/QA-CORPUS-001/fixtures",
+        "experiments/migration-native/PAGES-001/fixtures",
         "experiments/migration-native/MIG-MVP-003/fixtures",
         "experiments/migration-native/MIG-MVP-002/fixtures",
         "experiments/migration-native/MIG-003/fixtures",
@@ -58,6 +59,119 @@ fn read_only_is_enforced_by_core() {
         Document::open(&fixture("password-protected.pdf")),
         Err(Error::Protected)
     ));
+}
+
+#[test]
+fn direct_links_are_preserved_without_enabling_active_catalog_reordering() {
+    let rotate = [(0, 90, false), (1, 0, false)];
+    let move_ = [(1, 0, false), (0, 0, false)];
+    let delete = [(1, 0, false)];
+    let duplicate = [(0, 0, false), (0, 0, false), (1, 0, false)];
+    let insert = [(0, 0, false), (0, 0, true), (1, 0, false)];
+    for (name, reason, reorder) in [
+        (
+            "compat-direct-link",
+            OrganizationRestriction::Annotations,
+            true,
+        ),
+        (
+            "compat-active-names",
+            OrganizationRestriction::Destinations,
+            false,
+        ),
+        (
+            "compat-active-direct-link",
+            OrganizationRestriction::Destinations,
+            false,
+        ),
+        (
+            "compat-free-names-direct-link",
+            OrganizationRestriction::Destinations,
+            true,
+        ),
+    ] {
+        let filename = format!("{name}.pdf");
+        let bytes = fixture(&filename);
+        let doc = Document::open(&bytes).unwrap();
+        assert_eq!(doc.access(), Access::Preserve { reorder });
+        assert_eq!(doc.can_reorder(), reorder);
+        assert_eq!(doc.organization_restriction(), Some(reason));
+        assert_eq!(doc.can_delete(), [false, false]);
+        assert_eq!(doc.duplicable_pages().unwrap(), [false, false]);
+        assert!(!doc.can_insert_blank());
+
+        let output = doc.organize(&rotate).unwrap();
+        let copy = Document::open(&output).unwrap();
+        assert_eq!(copy.rotations(), [90, 0]);
+        assert_eq!(copy.access(), Access::Preserve { reorder });
+        assert_eq!(copy.organization_restriction(), Some(reason));
+        save_evidence(&format!("{name}-rotate.pdf"), &output);
+
+        let moved = Document::open(&bytes).unwrap().organize(&move_);
+        if reorder {
+            save_evidence(&format!("{name}-move.pdf"), &moved.unwrap());
+        } else {
+            assert_eq!(moved, Err(Error::Unsupported));
+        }
+        for plan in [delete.as_slice(), &duplicate, &insert] {
+            assert_eq!(
+                Document::open(&bytes).unwrap().organize(plan),
+                Err(Error::Unsupported)
+            );
+        }
+    }
+
+    let chained = fixture("compat-chained-direct-link.pdf");
+    let doc = Document::open(&chained).unwrap();
+    assert_eq!(doc.access(), Access::ReadOnly);
+    assert_eq!(
+        doc.organization_restriction(),
+        Some(OrganizationRestriction::Annotations)
+    );
+    assert_eq!(doc.organize(&rotate), Err(Error::Unsupported));
+}
+
+#[test]
+fn embedded_thumbnails_are_qualified_only_for_intradocument_organization() {
+    let bytes = fixture("compat-thumbnail.pdf");
+    let doc = Document::open(&bytes).unwrap();
+    assert_eq!(doc.access(), Access::Organize);
+    assert_eq!(doc.organization_restriction(), None);
+    assert_eq!(doc.can_delete(), [true, true]);
+    assert_eq!(doc.duplicable_pages().unwrap(), [true, true]);
+    assert!(doc.can_insert_blank());
+    assert!(!doc.accepts_imports().unwrap());
+    assert_eq!(doc.importable_pages().unwrap(), [false, false]);
+    for (name, plan, rotations) in [
+        ("rotate", &[(0, 90, false), (1, 0, false)][..], &[90, 0][..]),
+        ("move", &[(1, 0, false), (0, 0, false)], &[0, 0]),
+        ("delete", &[(1, 0, false)], &[0]),
+        (
+            "duplicate",
+            &[(0, 0, false), (0, 0, false), (1, 0, false)],
+            &[0, 0, 0],
+        ),
+        (
+            "blank",
+            &[(0, 0, false), (0, 0, true), (1, 0, false)],
+            &[0, 0, 0],
+        ),
+    ] {
+        let output = Document::open(&bytes).unwrap().organize(plan).unwrap();
+        let copy = Document::open(&output).unwrap();
+        assert_eq!(copy.access(), Access::Organize);
+        assert_eq!(copy.rotations(), rotations);
+        save_evidence(&format!("compat-thumbnail-{name}.pdf"), &output);
+    }
+
+    let invalid = fixture("compat-nonimage-thumbnail.pdf");
+    let doc = Document::open(&invalid).unwrap();
+    assert_eq!(doc.access(), Access::Preserve { reorder: true });
+    assert_eq!(
+        doc.organization_restriction(),
+        Some(OrganizationRestriction::PageObjects)
+    );
+    assert_eq!(doc.organize(&[(1, 0, false)]), Err(Error::Unsupported));
 }
 
 #[test]

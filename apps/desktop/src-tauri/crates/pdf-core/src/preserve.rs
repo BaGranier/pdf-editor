@@ -2,6 +2,100 @@
 //! target, copy a widget, or evaluate an action on this path.
 use super::*;
 
+#[derive(PartialEq)]
+pub(super) enum AnnotationIdentity {
+    Indirect(i32),
+    DirectLink(DirectLink),
+}
+
+#[derive(PartialEq)]
+pub(super) struct DirectLink {
+    typed: bool,
+    rect: [f32; 4],
+    border: Option<[f32; 3]>,
+    typed_action: bool,
+    uri: Vec<u8>,
+}
+
+impl DirectLink {
+    fn read(annotation: &PdfObject) -> Result<Self> {
+        let fields = |object: &PdfObject, allowed: &[&[u8]]| -> Result<()> {
+            for entry in object.dict_iter()? {
+                let (key, value) = entry?;
+                if !allowed.contains(&key.as_name()?.as_slice())
+                    || value.is_indirect()?
+                    || value.is_null()?
+                {
+                    return Err(Error::Unsupported);
+                }
+            }
+            Ok(())
+        };
+        fields(annotation, &[b"Type", b"Subtype", b"Rect", b"Border", b"A"])?;
+        let typed = optional_type(annotation, b"Annot")?;
+        if relations::get(annotation, "Subtype")?.as_name()? != b"Link" {
+            return Err(Error::Unsupported);
+        }
+        let rect = direct_numbers(&relations::get(annotation, "Rect")?)?;
+        let border = annotation
+            .get_dict("Border")?
+            .map(|value| direct_numbers(&value))
+            .transpose()?;
+        let action = relations::get(annotation, "A")?;
+        fields(&action, &[b"Type", b"S", b"URI"])?;
+        let typed_action = optional_type(&action, b"Action")?;
+        let target = relations::get(&action, "URI")?;
+        if relations::get(&action, "S")?.as_name()? != b"URI" || !target.is_string()? {
+            return Err(Error::Unsupported);
+        }
+        let uri = target.as_bytes()?;
+        // These are copied as data. The Core neither resolves nor opens them.
+        if ![b"https://".as_slice(), b"http://", b"mailto:"]
+            .iter()
+            .any(|prefix| {
+                uri.len() > prefix.len() && uri[..prefix.len()].eq_ignore_ascii_case(prefix)
+            })
+        {
+            return Err(Error::Unsupported);
+        }
+        Ok(Self {
+            typed,
+            rect,
+            border,
+            typed_action,
+            uri,
+        })
+    }
+}
+
+fn optional_type(object: &PdfObject, expected: &[u8]) -> Result<bool> {
+    if let Some(kind) = object.get_dict("Type")? {
+        if kind.as_name()? != expected {
+            return Err(Error::Unsupported);
+        }
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+fn direct_numbers<const N: usize>(object: &PdfObject) -> Result<[f32; N]> {
+    if !object.is_array()? || object.len()? != N {
+        return Err(Error::Unsupported);
+    }
+    let mut values = [0.0; N];
+    for (out, item) in values.iter_mut().zip(object.array_iter()?) {
+        let item = item?;
+        if item.is_indirect()? || !item.is_number()? {
+            return Err(Error::Unsupported);
+        }
+        *out = item.as_float()?;
+        if !out.is_finite() {
+            return Err(Error::Unsupported);
+        }
+    }
+    Ok(values)
+}
+
 pub(super) fn inspect(catalog: &PdfObject, pages: &[Page]) -> Result<bool> {
     let page_ids: BTreeSet<_> = pages.iter().map(|p| p.id).collect();
     if let Some(form) = catalog.get_dict("AcroForm")? {
@@ -42,6 +136,12 @@ pub(super) fn inspect(catalog: &PdfObject, pages: &[Page]) -> Result<bool> {
         budget = budget.checked_sub(list.len()?).ok_or(Error::Limit)?;
         for entry in list.array_iter()? {
             let a = entry?;
+            if !a.is_indirect()? {
+                // This link belongs to the original page and has no separate
+                // object identity or page-dependent targets to rewrite.
+                DirectLink::read(&a)?;
+                continue;
+            }
             if !a.is_dict()?
                 || !seen.insert(a.as_indirect()?)
                 || a.as_indirect()? <= 0
@@ -108,7 +208,7 @@ pub(super) fn inspect(catalog: &PdfObject, pages: &[Page]) -> Result<bool> {
     Ok(reorder)
 }
 
-pub(super) fn annotation_ids(page: &PdfObject) -> Result<Vec<i32>> {
+pub(super) fn annotation_identities(page: &PdfObject) -> Result<Vec<AnnotationIdentity>> {
     let Some(list) = page.get_dict("Annots")? else {
         return Ok(vec![]);
     };
@@ -116,6 +216,13 @@ pub(super) fn annotation_ids(page: &PdfObject) -> Result<Vec<i32>> {
         return Err(Error::Limit);
     }
     list.array_iter()?
-        .map(|entry| Ok(entry?.as_indirect()?))
+        .map(|entry| {
+            let entry = entry?;
+            if entry.is_indirect()? {
+                Ok(AnnotationIdentity::Indirect(entry.as_indirect()?))
+            } else {
+                Ok(AnnotationIdentity::DirectLink(DirectLink::read(&entry)?))
+            }
+        })
         .collect()
 }
