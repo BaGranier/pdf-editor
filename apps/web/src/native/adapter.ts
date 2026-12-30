@@ -1,3 +1,4 @@
+import { isNativeBlank } from "../organize/pagePlan";
 import { arrowHead } from "../editing/objectGeometry";
 import { textLayout } from "./textLayout";
 import type { PdfEdit, PdfRect, SignatureImage } from "../editing/types";
@@ -127,7 +128,7 @@ export function itemsFor(pages: OrganizedPage[], edits: PdfEdit[], images: Recor
     group.push(edit);
     byPage.set(edit.page, group);
   }
-  return pages.filter(page => page.importRotation === undefined).flatMap(page => (byPage.get(page.sourcePageIndex + 1) ?? [])
+  return pages.filter(page => page.importRotation === undefined && !isNativeBlank(page)).flatMap(page => (byPage.get(page.sourcePageIndex + 1) ?? [])
     .flatMap(e => convert(e, images).map(edit => ({ id: e.id, pageId: page.id, edit }))));
 }
 

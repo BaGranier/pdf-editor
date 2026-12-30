@@ -54,6 +54,23 @@ pub enum Access {
     ReadOnly,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OrganizationRestriction {
+    Catalog,
+    PageObjects,
+    Labels,
+    Destinations,
+    Outlines,
+    Annotations,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PageKind {
+    Original,
+    Copy,
+    Blank,
+}
+
 pub struct Document {
     // Drop the individual references before releasing their owning document.
     pages: Vec<Page>,
@@ -61,6 +78,7 @@ pub struct Document {
     document: PdfDocument,
     access: Access,
     relations: relations::Relations,
+    organization_restriction: Option<OrganizationRestriction>,
 }
 
 struct Page {
@@ -105,6 +123,7 @@ impl Document {
         let encrypted = has(&document.trailer()?, "Encrypt")?;
         validate_contents(&pages, encrypted, bytes.len())?;
         let mut relations = relations::Relations::default();
+        let mut organization_restriction = None;
         // Do not rely on the wrapper's permissive fallback for unknown masks.
         // Encryption, including an empty user password, always blocks writing.
         let rights = Permission::ASSEMBLE
@@ -119,20 +138,35 @@ impl Document {
         {
             Access::Protected
         } else {
-            // Complete graph qualification is required only for destructive
-            // organization. A failure there does not rule out in-place edits.
-            let simple = qualifies_catalog(&catalog)? && qualifies_pages(&pages)?;
-            let targets = navigation::named_targets(&catalog, &pages);
-            let simple = simple && targets.is_ok();
-            let names = targets.unwrap_or_default();
-            let graph = relations::inspect(&catalog, &pages, &names);
-            let simple = simple
-                && navigation::labels_supported(&catalog, pages.len())
-                && navigation::inspect(&catalog, &pages, &names, &mut relations.required).is_ok();
-            if simple && graph.is_ok() {
-                let pinned = relations.required;
+            let ids = pages.iter().map(|page| page.id).collect();
+            let targets = navigation::named_targets(&catalog, &ids);
+            let graph = relations::inspect(
+                &catalog,
+                &pages,
+                targets.as_ref().unwrap_or(&navigation::Targets::new()),
+            );
+            use OrganizationRestriction::*;
+            organization_restriction = if !qualifies_catalog(&catalog)? {
+                Some(Catalog)
+            } else if !qualifies_pages(&pages)? {
+                Some(PageObjects)
+            } else if !navigation::labels_supported(&catalog, pages.len()) {
+                Some(Labels)
+            } else if targets.as_ref().map_or(true, |names| {
+                navigation::opening(&catalog, &ids, names).is_err()
+            }) {
+                Some(Destinations)
+            } else if targets.as_ref().map_or(true, |names| {
+                navigation::inspect_outlines(&catalog, &ids, names).is_err()
+            }) {
+                Some(Outlines)
+            } else if graph.is_err() {
+                Some(Annotations)
+            } else {
+                None
+            };
+            if organization_restriction.is_none() {
                 relations = graph?;
-                relations.required.extend(pinned);
                 Access::Organize
             } else {
                 match preserve::inspect(&catalog, &pages) {
@@ -160,6 +194,7 @@ impl Document {
             document,
             access,
             relations,
+            organization_restriction,
         })
     }
 
@@ -171,10 +206,16 @@ impl Document {
         self.pages.iter().map(|page| page.rotation).collect()
     }
 
+    pub fn organization_restriction(&self) -> Option<OrganizationRestriction> {
+        self.organization_restriction
+    }
+
     pub fn can_delete(&self) -> Vec<bool> {
         self.pages
             .iter()
-            .map(|p| self.access == Access::Organize && !self.relations.required.contains(&p.id))
+            .map(|p| {
+                self.access == Access::Organize && !self.relations.widget_pages.contains(&p.id)
+            })
             .collect()
     }
     pub fn can_reorder(&self) -> bool {
@@ -184,17 +225,13 @@ impl Document {
         )
     }
     pub fn can_duplicate(&self) -> bool {
-        self.access == Access::Organize && !self.relations.annotated
+        self.access == Access::Organize && self.relations.widget_pages.is_empty()
     }
     pub fn duplicable_pages(&self) -> Result<Vec<bool>> {
-        self.pages
-            .iter()
-            .map(|p| {
-                Ok(self.access == Access::Organize
-                    && !self.relations.required.contains(&p.id)
-                    && !has(&p.object, "Annots")?)
-            })
-            .collect()
+        Ok(self.can_delete())
+    }
+    pub fn can_insert_blank(&self) -> bool {
+        self.access == Access::Organize
     }
     pub fn compose(self, plan: &[(usize, usize)]) -> Result<Vec<u8>> {
         let mut seen = BTreeSet::new();
@@ -246,19 +283,56 @@ impl Document {
     }
 
     pub fn edit_with_lock(
-        mut self,
+        self,
         plan: &[(usize, usize, bool)],
         changes: &[Vec<Edit>],
         lock_form: bool,
     ) -> Result<Vec<u8>> {
+        if plan.len() > MAX_PAGES {
+            return Err(Error::InvalidPlan);
+        }
+        let mut seen = BTreeSet::new();
+        let occurrences: Vec<_> = plan
+            .iter()
+            .map(|&(source, rotation, blank)| {
+                let kind = if blank {
+                    PageKind::Blank
+                } else if seen.insert(source) {
+                    PageKind::Original
+                } else {
+                    PageKind::Copy
+                };
+                (source, rotation, kind)
+            })
+            .collect();
+        self.edit_occurrences(&occurrences, changes, lock_form)
+    }
+
+    /// The caller identifies originals independently of their position. Copies
+    /// are new objects even when they precede or outlive the original page.
+    pub fn edit_occurrences(
+        mut self,
+        plan: &[(usize, usize, PageKind)],
+        changes: &[Vec<Edit>],
+        lock_form: bool,
+    ) -> Result<Vec<u8>> {
+        if self.access == Access::Protected {
+            return Err(Error::Protected);
+        }
+        if plan.is_empty()
+            || plan.len() > MAX_PAGES
+            || plan.len() != changes.len()
+            || changes.iter().map(Vec::len).sum::<usize>() > 256
+        {
+            return Err(Error::InvalidPlan);
+        }
         match self.access {
             Access::Organize => {}
             Access::Preserve { reorder } => {
                 if plan.len() != self.pages.len()
-                    || plan
-                        .iter()
-                        .enumerate()
-                        .any(|(i, &(source, _, blank))| blank || (!reorder && source != i))
+                    || plan.iter().enumerate().any(|(i, &(source, _, kind))| {
+                        kind != PageKind::Original || (!reorder && source != i)
+                    })
                     || (!self.relations.qualified_fields
                         && changes
                             .iter()
@@ -274,52 +348,72 @@ impl Document {
         if lock_form && self.form_locked() != Some(false) {
             return Err(Error::Unsupported);
         }
-        if plan.is_empty()
-            || plan.len() > MAX_PAGES
-            || plan.len() != changes.len()
-            || changes.iter().map(Vec::len).sum::<usize>() > 256
-        {
-            return Err(Error::InvalidPlan);
+        let mut remaining = BTreeSet::new();
+        let mut object_budget = MAX_OBJECTS
+            .checked_sub(self.document.xref_len()?)
+            .ok_or(Error::Limit)?;
+        for &(index, delta, kind) in plan {
+            let original = self.pages.get(index).ok_or(Error::InvalidPlan)?;
+            if !matches!(delta, 0 | 90 | 180 | 270)
+                || (kind == PageKind::Original && !remaining.insert(original.id))
+            {
+                return Err(Error::InvalidPlan);
+            }
+            let new_objects = match kind {
+                PageKind::Original => 0,
+                PageKind::Blank => 1,
+                PageKind::Copy => {
+                    if self.relations.widget_pages.contains(&original.id) {
+                        return Err(Error::Unsupported);
+                    }
+                    1 + annotation_count(&original.object)?
+                }
+            };
+            object_budget = object_budget.checked_sub(new_objects).ok_or(Error::Limit)?;
         }
-        let mut seen = BTreeSet::new();
+        if !self.relations.widget_pages.is_subset(&remaining) {
+            return Err(Error::Unsupported);
+        }
         let same_order = plan.len() == self.pages.len()
             && relations::get(&self.root, "Count")?.as_int()? as usize == plan.len()
             && plan
                 .iter()
                 .enumerate()
-                .all(|(i, &(p, _, blank))| i == p && !blank);
+                .all(|(i, &(p, _, kind))| i == p && kind == PageKind::Original);
         let mut selection = Vec::new();
         let mut original_annotations = Vec::new();
+        let mut changes = changes.to_vec();
         let mut kids = self.document.new_array_with_capacity(plan.len() as i32)?;
-        for &(index, delta, blank) in plan {
-            let original = self.pages.get(index).ok_or(Error::InvalidPlan)?;
-            if !matches!(delta, 0 | 90 | 180 | 270) {
-                return Err(Error::InvalidPlan);
-            }
+        for (&(index, delta, kind), edits) in plan.iter().zip(&mut changes) {
+            let original = &self.pages[index];
             let angle = (original.rotation + delta) % 360;
-            let mut page = if blank || !seen.insert(original.id) {
-                if self.access != Access::Organize
-                    || (!blank
-                        && (self.relations.required.contains(&original.id)
-                            || has(&original.object, "Annots")?))
-                {
-                    return Err(Error::Unsupported);
-                }
-                let mut copy = original.object.copy_dict()?;
-                if blank {
-                    for key in ["Contents", "Annots", "Group", "Metadata"] {
-                        copy.dict_delete(key)?;
+            let mut page = match kind {
+                PageKind::Original => original.object.try_clone()?,
+                PageKind::Copy => self.document.add_object(&original.object.copy_dict()?)?,
+                PageKind::Blank => {
+                    let mut blank = self.document.new_dict()?;
+                    blank.dict_put("Type", self.document.new_name("Page")?)?;
+                    blank.dict_put("Resources", self.document.new_dict()?)?;
+                    for key in ["UserUnit", "BleedBox", "TrimBox", "ArtBox"] {
+                        if let Some(value) = original.object.get_dict(key)? {
+                            blank.dict_put(key, value)?;
+                        }
                     }
-                    copy.dict_put("Resources", self.document.new_dict()?)?;
+                    self.document.add_object(&blank)?
                 }
-                self.document.add_object(&copy)?
-            } else {
-                original.object.try_clone()?
             };
+            if kind == PageKind::Copy {
+                let copies = relations::copy_annotations(&mut self.document, &mut page)?;
+                for edit in edits {
+                    if let Edit::Note { id, .. } = edit {
+                        *id = copies.get(id).ok_or(Error::Unsupported)?.as_indirect()?;
+                    }
+                }
+            }
             original_annotations.push(preserve::annotation_ids(&page)?);
             if !same_order {
                 for key in ["Resources", "MediaBox", "CropBox"] {
-                    if blank && key == "Resources" {
+                    if kind == PageKind::Blank && key == "Resources" {
                         continue;
                     }
                     if let Some(value) = original.object.get_dict_inheritable(key)? {
@@ -334,8 +428,11 @@ impl Document {
             selection.push((page.as_indirect()?, angle));
             kids.array_push(page)?;
         }
-        if !self.relations.required.is_subset(&seen) {
-            return Err(Error::Unsupported);
+        if remaining.len() < self.pages.len() {
+            navigation::remove_targets(&mut self.document, &self.pages, &kids, &remaining)?;
+        }
+        if self.document.xref_len()? > MAX_OBJECTS {
+            return Err(Error::Limit);
         }
         for (i, edits) in changes.iter().enumerate() {
             if !edits.is_empty() {
@@ -380,7 +477,8 @@ impl Document {
         {
             return Err(Error::Integrity);
         }
-        if matches!(output.access, Access::Protected | Access::ReadOnly)
+        if (!same_order && self.access == Access::Organize && output.access != Access::Organize)
+            || matches!(output.access, Access::Protected | Access::ReadOnly)
             || !output
                 .pages
                 .iter()
@@ -397,10 +495,18 @@ impl Document {
             {
                 return Err(Error::Integrity);
             }
-            editing::verify(&page.object, edits)?;
+            editing::verify(&page.object, &edits)?;
         }
         Ok(bytes)
     }
+}
+
+fn annotation_count(page: &PdfObject) -> Result<usize> {
+    Ok(page
+        .get_dict("Annots")?
+        .map(|list| list.len())
+        .transpose()?
+        .unwrap_or_default())
 }
 
 fn has(obj: &PdfObject, key: &str) -> Result<bool> {

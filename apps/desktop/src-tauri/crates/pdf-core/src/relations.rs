@@ -1,12 +1,10 @@
-//! Only admit relations that stay valid by retaining the original indirect
-//! objects. Never graft an annotation or repair a missing parent by guessing.
+//! Qualification and copying of passive annotations and widget ownership.
 use super::*;
 use std::collections::BTreeMap;
 
 #[derive(Default)]
 pub(super) struct Relations {
-    pub required: BTreeSet<i32>,
-    pub annotated: bool,
+    pub widget_pages: BTreeSet<i32>,
     pub qualified_fields: bool,
 }
 
@@ -78,44 +76,55 @@ fn passive(obj: &PdfObject) -> Result<()> {
 }
 
 pub(super) fn destination(link: &PdfObject, names: &navigation::Targets) -> Result<Option<i32>> {
-    let dest = if let Some(action) = link.get_dict("A")? {
-        for entry in action.dict_iter()? {
-            if !matches!(
-                entry?.0.as_name()?.as_slice(),
-                b"Type" | b"S" | b"URI" | b"D"
-            ) {
-                return Err(Error::Unsupported);
-            }
-        }
+    if let Some(action) = link.get_dict("A")? {
         if has(link, "Dest")? {
             return Err(Error::Unsupported);
         }
-        match get(&action, "S")?.as_name()?.as_slice() {
-            b"URI" => {
-                let value = get(&action, "URI")?;
-                if !value.is_string()? || has(&action, "D")? {
-                    return Err(Error::Unsupported);
-                }
-                let uri = value.as_bytes()?;
-                if uri.starts_with(b"https://") || uri.starts_with(b"http://") {
-                    return Ok(None);
-                }
+        return action_destination(&action, names, true);
+    }
+    link.get_dict("Dest")?
+        .map(|dest| resolve_destination(&dest, names))
+        .transpose()
+}
+
+pub(super) fn action_destination(
+    action: &PdfObject,
+    names: &navigation::Targets,
+    allow_uri: bool,
+) -> Result<Option<i32>> {
+    for entry in action.dict_iter()? {
+        if !matches!(
+            entry?.0.as_name()?.as_slice(),
+            b"Type" | b"S" | b"URI" | b"D"
+        ) {
+            return Err(Error::Unsupported);
+        }
+    }
+    match get(action, "S")?.as_name()?.as_slice() {
+        b"URI" if allow_uri && !has(action, "D")? => {
+            let value = get(action, "URI")?;
+            if !value.is_string()? {
                 return Err(Error::Unsupported);
             }
-            b"GoTo" => get(&action, "D")?,
-            _ => return Err(Error::Unsupported),
+            let uri = value.as_bytes()?;
+            if uri.starts_with(b"https://") || uri.starts_with(b"http://") {
+                return Ok(None);
+            }
+            Err(Error::Unsupported)
         }
-    } else {
-        get(link, "Dest")?
-    };
+        b"GoTo" if !has(action, "URI")? => resolve_destination(&get(action, "D")?, names).map(Some),
+        _ => Err(Error::Unsupported),
+    }
+}
+
+fn resolve_destination(dest: &PdfObject, names: &navigation::Targets) -> Result<i32> {
     if dest.is_string()? {
         return names
             .get(&dest.as_bytes()?)
             .copied()
-            .map(Some)
             .ok_or(Error::Unsupported);
     }
-    explicit(&dest).map(Some)
+    explicit(dest)
 }
 
 pub(super) fn explicit(dest: &PdfObject) -> Result<i32> {
@@ -178,7 +187,6 @@ pub(super) fn inspect(
         for item in annots.array_iter()? {
             let a = item?;
             passive(&a)?;
-            relations.annotated = true;
             let subtype = get(&a, "Subtype")?.as_name()?;
             if (subtype != b"Widget" && subtype != b"Popup" && has(&a, "Parent")?)
                 || has(&a, "Kids")?
@@ -206,7 +214,6 @@ pub(super) fn inspect(
                         if !page_ids.contains(&target) {
                             return Err(Error::Unsupported);
                         }
-                        relations.required.insert(target);
                     }
                 }
                 b"Widget" => {
@@ -215,7 +222,7 @@ pub(super) fn inspect(
                     }
                     let parent = a.get_dict("Parent")?.as_ref().map(reference).transpose()?;
                     widgets.insert(reference(&a)?, (parent, page.id));
-                    relations.required.insert(page.id);
+                    relations.widget_pages.insert(page.id);
                 }
                 b"Text" | b"Popup" | b"FreeText" | b"Square" | b"Circle" | b"Highlight"
                 | b"Underline" | b"StrikeOut" | b"Ink" | b"Stamp" | b"Line" => {
@@ -299,4 +306,61 @@ pub(super) fn inspect(
         return Err(Error::Unsupported);
     }
     Ok(relations)
+}
+
+/// Give every copied annotation its own indirect object. Patch the only
+/// supported annotation-to-annotation edges after allocating all copies.
+pub(super) fn copy_annotations(
+    doc: &mut PdfDocument,
+    page: &mut PdfObject,
+) -> Result<BTreeMap<i32, PdfObject>> {
+    let Some(list) = page.get_dict("Annots")? else {
+        return Ok(BTreeMap::new());
+    };
+    let mut copies = BTreeMap::new();
+    let mut annots = doc.new_array_with_capacity(list.len()? as i32)?;
+    for item in list.array_iter()? {
+        let item = item?;
+        let mut detached = item.copy_dict()?;
+        detached.dict_put("P", page.try_clone()?)?;
+        let copy = doc.add_object(&detached)?;
+        annots.array_push(copy.try_clone()?)?;
+        copies.insert(reference(&item)?, copy);
+    }
+    for item in list.array_iter()? {
+        let item = item?;
+        let mut copied = copies
+            .get(&reference(&item)?)
+            .ok_or(Error::Integrity)?
+            .try_clone()?;
+        for key in ["Parent", "Popup"] {
+            if let Some(other) = item.get_dict(key)? {
+                let other = copies.get(&reference(&other)?).ok_or(Error::Integrity)?;
+                copied.dict_put(key, other.try_clone()?)?;
+            }
+        }
+    }
+    page.dict_put("Annots", annots)?;
+    Ok(copies)
+}
+
+pub(super) fn remove_link_targets(
+    page: &PdfObject,
+    names: &navigation::Targets,
+    remaining: &BTreeSet<i32>,
+) -> Result<()> {
+    let Some(list) = page.get_dict("Annots")? else {
+        return Ok(());
+    };
+    for item in list.array_iter()? {
+        let mut item = item?;
+        if get(&item, "Subtype")?.as_name()? == b"Link"
+            && destination(&item, names)?.is_some_and(|target| !remaining.contains(&target))
+        {
+            // Retain appearance and geometry while removing the navigation.
+            item.dict_delete("Dest")?;
+            item.dict_delete("A")?;
+        }
+    }
+    Ok(())
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
-import type { OrganizedPage } from "../organize/pagePlan";
+import { isNativeBlank, type OrganizedPage } from "../organize/pagePlan";
 import { useLocale } from "../viewer/locale";
 import { useDevicePixelRatio } from "../viewer/useDevicePixelRatio";
 import { getCanvasRenderDimensions } from "../viewer/rendering";
@@ -31,6 +31,7 @@ export function OrganizePageThumbnail({ pdfDocument, page, intrinsic = false }: 
   const thumbnailRef = useRef<HTMLDivElement>(null);
   const [nearViewport, setNearViewport] = useState(false);
   const shouldRender = !lazyRendering || nearViewport;
+  const blank = intrinsic && isNativeBlank(page);
   const devicePixelRatio = useDevicePixelRatio(shouldRender);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [renderState, setRenderState] = useState<RenderState>("idle");
@@ -82,8 +83,13 @@ export function OrganizePageThumbnail({ pdfDocument, page, intrinsic = false }: 
         renderCanvas.style.height = `${viewport.height}px`;
         if (lazyRendering) renderCanvas.style.aspectRatio = `${viewport.width} / ${viewport.height}`;
 
-        renderTask = pdfPage.render({ canvas: renderCanvas, canvasContext: context, viewport, transform });
-        await renderTask.promise;
+        if (blank) {
+          context.fillStyle = "#fff";
+          context.fillRect(0, 0, canvasWidth, canvasHeight);
+        } else {
+          renderTask = pdfPage.render({ canvas: renderCanvas, canvasContext: context, viewport, transform });
+          await renderTask.promise;
+        }
 
         if (!isCancelled) {
           setRenderState("ready");
@@ -108,10 +114,10 @@ export function OrganizePageThumbnail({ pdfDocument, page, intrinsic = false }: 
         clearCanvas(canvas);
       }
     };
-  }, [intrinsic, devicePixelRatio, page.rotation, page.sourcePageIndex, pdfDocument, lazyRendering, shouldRender]);
+  }, [blank, intrinsic, devicePixelRatio, page.rotation, page.sourcePageIndex, pdfDocument, lazyRendering, shouldRender]);
 
   return (
-    <div ref={thumbnailRef} className="organize-thumbnail" aria-label={localize("Miniature de la page source {0}", page.sourcePageIndex + 1)}>
+    <div ref={thumbnailRef} className="organize-thumbnail" aria-label={blank ? localize("Miniature de page vierge") : localize("Miniature de la page source {0}", page.sourcePageIndex + 1)}>
       {renderState !== "ready" && renderState !== "error" ? (
         <span className="organize-thumbnail__placeholder" aria-hidden="true">
           {renderState === "loading" ? localize("Chargement…") : ""}

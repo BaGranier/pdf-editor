@@ -5,7 +5,9 @@ mod publication;
 #[cfg(feature = "native-qa")]
 mod qa;
 use crate::native_open_payload::OpenPayload;
-use pdf_core::{Access, Document, Error, ENGINE_BUILD, MAX_BYTES, MAX_PAGES};
+use pdf_core::{
+    Access, Document, Error, OrganizationRestriction, PageKind, ENGINE_BUILD, MAX_BYTES, MAX_PAGES,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
@@ -105,6 +107,8 @@ struct SourceInfo {
     importable_pages: Vec<bool>,
     accepts_imports: bool,
     can_reorder: bool,
+    can_insert_blank: bool,
+    organization_restriction: Option<&'static str>,
     edit_error: Option<&'static str>,
 }
 
@@ -285,6 +289,17 @@ async fn native_open(window: WebviewWindow, state: State<'_, Store>) -> Result<R
             accepts_imports: document.accepts_imports().map_err(code)?,
             duplicable_pages: document.duplicable_pages().map_err(code)?,
             can_reorder: document.can_reorder(),
+            can_insert_blank: document.can_insert_blank(),
+            organization_restriction: document.organization_restriction().map(
+                |reason| match reason {
+                    OrganizationRestriction::Catalog => "catalog",
+                    OrganizationRestriction::PageObjects => "pageObjects",
+                    OrganizationRestriction::Labels => "labels",
+                    OrganizationRestriction::Destinations => "destinations",
+                    OrganizationRestriction::Outlines => "outlines",
+                    OrganizationRestriction::Annotations => "annotations",
+                },
+            ),
             edit_error: match document.access() {
                 Access::Organize | Access::Preserve { .. } => None,
                 Access::Protected => Some("PermissionDenied"),
@@ -406,7 +421,13 @@ impl ComposeInput {
                 (
                     p.source_page_index,
                     p.rotation,
-                    o.occurrence_id.contains("-blank"),
+                    if o.occurrence_id.contains("-blank") {
+                        PageKind::Blank
+                    } else if o.occurrence_id.contains("-copy") {
+                        PageKind::Copy
+                    } else {
+                        PageKind::Original
+                    },
                 )
             })
             .collect();
@@ -436,7 +457,7 @@ impl ComposeInput {
                 plan[i].0 = index;
             }
         }
-        doc.edit_with_lock(&plan, &changes, !self.plan.form_locks.is_empty())
+        doc.edit_occurrences(&plan, &changes, !self.plan.form_locks.is_empty())
             .map_err(code)
     }
 
@@ -766,6 +787,8 @@ mod tests {
                 importable_pages: vec![true],
                 accepts_imports: true,
                 can_reorder: true,
+                can_insert_blank: true,
+                organization_restriction: None,
                 edit_error: None,
             },
             revision: 0,

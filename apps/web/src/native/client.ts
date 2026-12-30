@@ -104,6 +104,8 @@ export function release(id: string) {
   return invoke("native_release", { id });
 }
 
+type OrganizationRestriction = "catalog" | "pageObjects" | "labels" | "destinations" | "outlines" | "annotations";
+
 export async function open() {
   const frame = await invoke<ArrayBuffer | number[] | { existing: string }>("native_open");
   if ("existing" in frame) return frame;
@@ -113,9 +115,11 @@ export async function open() {
   try {
     task = loadPdfDocument(new Uint8Array(await file.arrayBuffer()));
     const pdf = await task.promise;
-    const { rotations, canReorder, editError, canDelete, canDuplicate, duplicablePages, importablePages, acceptsImports, controls, formLocked } = await invoke<{
+    const { rotations, canReorder, canInsertBlank, organizationRestriction, editError, canDelete, canDuplicate, duplicablePages, importablePages, acceptsImports, controls, formLocked } = await invoke<{
       rotations: number[];
       canReorder: boolean;
+      canInsertBlank?: boolean;
+      organizationRestriction?: OrganizationRestriction | null;
       canDelete: boolean[];
       canDuplicate: boolean;
       duplicablePages?: boolean[];
@@ -133,6 +137,8 @@ export async function open() {
       id,
       file,
       canReorder,
+      canInsertBlank,
+      organizationRestriction,
       revision: 0,
       task,
       pdf,

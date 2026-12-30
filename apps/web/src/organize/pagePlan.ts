@@ -71,6 +71,31 @@ export function rotatePage(rotation: PageRotation, delta: -90 | 90): PageRotatio
   return (((rotation + delta + 360) % 360) as PageRotation);
 }
 
+export function isNativeBlank(page: OrganizedPage): boolean {
+  return page.id.startsWith(`${page.sourceDocumentId}:page:${page.sourcePageIndex}-blank`);
+}
+
+export function isNativeCopy(page: OrganizedPage): boolean {
+  return page.id.startsWith(`${page.sourceDocumentId}:page:${page.sourcePageIndex}-copy`);
+}
+
+export function isNativeOriginal(page: OrganizedPage): boolean {
+  return page.id === `${page.sourceDocumentId}:page:${page.sourcePageIndex}`;
+}
+
+export function insertOrganizedPages(
+  pages: OrganizedPage[],
+  sources: OrganizedPage[],
+  after: number,
+  create: (page: OrganizedPage) => OrganizedPage,
+): OrganizedPage[] {
+  return renumberOrganizedPages([
+    ...pages.slice(0, after + 1),
+    ...sources.map(create),
+    ...pages.slice(after + 1),
+  ]);
+}
+
 export function isPlanModified(plan: OrganizePagePlan, originalPageCount: number): boolean {
   if (plan.pages.length !== originalPageCount) {
     return true;
@@ -80,6 +105,7 @@ export function isPlanModified(plan: OrganizePagePlan, originalPageCount: number
     (page, index) =>
       page.sourceDocumentId !== plan.sourceDocumentId ||
       page.sourcePageIndex !== index ||
+      isNativeBlank(page) || isNativeCopy(page) ||
       page.rotation !== 0,
   );
 }

@@ -1,9 +1,10 @@
-use pdf_core::{Access, Document, Error, MAX_BYTES};
+use pdf_core::{Access, Document, Error, OrganizationRestriction, PageKind, MAX_BYTES};
 use std::path::Path;
 
 fn fixture(name: &str) -> Vec<u8> {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../..");
     for folder in [
+        "experiments/migration-native/QA-CORPUS-001/fixtures",
         "experiments/migration-native/MIG-MVP-003/fixtures",
         "experiments/migration-native/MIG-MVP-002/fixtures",
         "experiments/migration-native/MIG-003/fixtures",
@@ -148,27 +149,27 @@ fn save_evidence(name: &str, output: &[u8]) {
 }
 
 #[test]
-fn preserves_relations_and_refuses_orphans() {
+fn preserves_forms_and_refuses_to_delete_or_duplicate_widgets() {
     for name in ["gref-a.pdf", "workspace.pdf"] {
         let bytes = fixture(name);
         let doc = Document::open(&bytes).unwrap();
         assert_eq!(doc.access(), Access::Organize);
         assert!(!doc.can_duplicate());
-        assert_eq!(&doc.can_delete()[..2], &[false, false]);
-        for plan in [vec![(0, 0)], vec![(1, 0)]] {
-            assert_eq!(
-                Document::open(&bytes).unwrap().compose(&plan),
-                Err(Error::Unsupported)
-            );
-        }
+        assert_eq!(&doc.can_delete()[..2], &[true, false]);
+        assert_eq!(
+            Document::open(&bytes).unwrap().compose(&[(0, 0)]),
+            Err(Error::Unsupported)
+        );
         assert_eq!(
             Document::open(&bytes).unwrap().organize(&[
                 (0, 0, false),
-                (0, 0, false),
-                (1, 0, false)
+                (1, 0, false),
+                (1, 0, false),
             ]),
             Err(Error::Unsupported)
         );
+        let one = Document::open(&bytes).unwrap().compose(&[(1, 0)]).unwrap();
+        assert_eq!(Document::open(&one).unwrap().rotations().len(), 1);
         let out = doc.compose(&[(1, 90), (0, 0)]).unwrap();
         save_evidence(name, &out);
     }
@@ -576,7 +577,7 @@ fn remap_labels_but_keep_open_action_and_bookmark_targets() {
     pdf.write_to_with_options(&mut bytes, Default::default())
         .unwrap();
     let doc = Document::open(&bytes).unwrap();
-    assert_eq!(doc.can_delete(), [false, false, true, true]);
+    assert_eq!(doc.can_delete(), [true; 4]);
     let out = doc.compose(&[(1, 90), (0, 0)]).unwrap();
     let copy = PdfDocument::from_bytes(&out).unwrap();
     let nums = copy
@@ -601,7 +602,7 @@ fn remap_labels_but_keep_open_action_and_bookmark_targets() {
             n
         );
     }
-    assert_eq!(Document::open(&out).unwrap().can_delete(), [false, false]);
+    assert_eq!(Document::open(&out).unwrap().can_delete(), [true; 2]);
     save_evidence("navigation.pdf", &out);
 }
 
@@ -609,7 +610,7 @@ fn remap_labels_but_keep_open_action_and_bookmark_targets() {
 fn duplicate_unreferenced_sheet_next_to_widgets_and_links() {
     let source = fixture("workspace.pdf");
     let doc = Document::open(&source).unwrap();
-    assert_eq!(doc.duplicable_pages().unwrap(), [false, false, true]);
+    assert_eq!(doc.duplicable_pages().unwrap(), [true, false, true]);
     let bytes = doc
         .organize(&[
             (2, 90, false),
@@ -620,7 +621,7 @@ fn duplicate_unreferenced_sheet_next_to_widgets_and_links() {
         .unwrap();
     assert_eq!(
         Document::open(&bytes).unwrap().can_delete(),
-        [true, false, true, false]
+        [true, false, true, true]
     );
     save_evidence("repeated.pdf", &bytes);
 }
@@ -641,7 +642,7 @@ fn graft_does_not_merge_forms_or_alias_page_resources() {
         .unwrap();
     let reopened = Document::open(&copy).unwrap();
     assert_eq!(reopened.rotations(), [180, 0, 270, 90, 90]);
-    assert_eq!(reopened.can_delete(), [true, false, true, false, true]);
+    assert_eq!(reopened.can_delete(), [true, false, true, true, true]);
     save_evidence("merged.pdf", &copy);
 }
 
@@ -705,7 +706,7 @@ fn conversion_keeps_accents_selection_and_rejects_empty_text() {
 }
 
 #[test]
-fn pin_named_destinations_before_removing_unrelated_pages() {
+fn removes_only_named_destinations_whose_pages_are_removed() {
     use mupdf::pdf::PdfDocument;
     let mut pdf = PdfDocument::from_bytes(&fixture("geometry.pdf")).unwrap();
     let mut catalog = pdf.catalog().unwrap();
@@ -735,13 +736,280 @@ fn pin_named_destinations_before_removing_unrelated_pages() {
     pdf.write_to_with_options(&mut bytes, Default::default())
         .unwrap();
     let doc = Document::open(&bytes).unwrap();
-    assert_eq!(doc.can_delete(), [true, true, false, true]);
+    assert_eq!(doc.can_delete(), [true; 4]);
     assert_eq!(doc.importable_pages().unwrap(), [false; 4]);
-    assert_eq!(doc.compose(&[(0, 0), (1, 0)]), Err(Error::Unsupported));
+    let without_target = doc.compose(&[(0, 0), (1, 0)]).unwrap();
+    let reduced = PdfDocument::from_bytes(&without_target)
+        .unwrap()
+        .catalog()
+        .unwrap();
+    assert!(reduced.get_dict("Names").unwrap().is_none());
+    assert!(reduced.get_dict("Outlines").unwrap().is_none());
     let out = Document::open(&bytes)
         .unwrap()
         .compose(&[(2, 90), (1, 0)])
         .unwrap();
-    assert_eq!(Document::open(&out).unwrap().can_delete(), [false, true]);
+    assert_eq!(Document::open(&out).unwrap().can_delete(), [true; 2]);
     save_evidence("named.pdf", &out);
+}
+
+#[test]
+fn organization_public_corpus() {
+    use PageKind::{Blank, Copy, Original};
+    let report = "report-navigation.pdf";
+    type Plan = [(usize, usize, PageKind)];
+    let c01: &[(&str, &Plan)] = &[
+        (
+            "delete-one",
+            &[
+                (0, 0, Original),
+                (1, 0, Original),
+                (2, 0, Original),
+                (4, 0, Original),
+                (5, 0, Original),
+                (6, 0, Original),
+                (7, 0, Original),
+            ],
+        ),
+        (
+            "delete-named",
+            &[
+                (0, 0, Original),
+                (1, 0, Original),
+                (2, 0, Original),
+                (3, 0, Original),
+                (5, 0, Original),
+                (6, 0, Original),
+                (7, 0, Original),
+            ],
+        ),
+        (
+            "delete-open",
+            &[
+                (1, 0, Original),
+                (2, 0, Original),
+                (3, 0, Original),
+                (4, 0, Original),
+                (5, 0, Original),
+                (6, 0, Original),
+                (7, 0, Original),
+            ],
+        ),
+        (
+            "delete-multi",
+            &[
+                (0, 0, Original),
+                (1, 0, Original),
+                (3, 0, Original),
+                (4, 0, Original),
+                (6, 0, Original),
+                (7, 0, Original),
+            ],
+        ),
+        (
+            "copy-one",
+            &[
+                (0, 0, Original),
+                (1, 0, Original),
+                (2, 0, Original),
+                (2, 0, Copy),
+                (3, 0, Original),
+                (4, 0, Original),
+                (5, 0, Original),
+                (6, 0, Original),
+                (7, 0, Original),
+            ],
+        ),
+        (
+            "copy-multi",
+            &[
+                (0, 0, Original),
+                (1, 0, Original),
+                (2, 0, Original),
+                (3, 0, Original),
+                (2, 0, Copy),
+                (3, 0, Copy),
+                (4, 0, Original),
+                (5, 0, Original),
+                (6, 0, Original),
+                (7, 0, Original),
+            ],
+        ),
+        (
+            "keep-copy-only",
+            &[
+                (0, 0, Original),
+                (1, 0, Original),
+                (2, 0, Copy),
+                (3, 0, Original),
+                (4, 0, Original),
+                (5, 0, Original),
+                (6, 0, Original),
+                (7, 0, Original),
+            ],
+        ),
+        (
+            "copy-before-target",
+            &[
+                (0, 0, Original),
+                (1, 0, Original),
+                (2, 0, Copy),
+                (2, 0, Original),
+                (3, 0, Original),
+                (4, 0, Original),
+                (5, 0, Original),
+                (6, 0, Original),
+                (7, 0, Original),
+            ],
+        ),
+        (
+            "insert",
+            &[
+                (0, 0, Original),
+                (1, 0, Original),
+                (2, 0, Original),
+                (3, 0, Original),
+                (3, 0, Blank),
+                (4, 0, Original),
+                (5, 0, Original),
+                (6, 0, Original),
+                (7, 0, Original),
+            ],
+        ),
+        (
+            "move",
+            &[
+                (2, 0, Original),
+                (3, 0, Original),
+                (0, 0, Original),
+                (1, 0, Original),
+                (4, 0, Original),
+                (5, 0, Original),
+                (6, 0, Original),
+                (7, 0, Original),
+            ],
+        ),
+    ];
+    let bytes = fixture(report);
+    for &(scenario, plan) in c01 {
+        let copy = Document::open(&bytes)
+            .unwrap()
+            .edit_occurrences(plan, &vec![vec![]; plan.len()], false)
+            .unwrap();
+        save_evidence(&format!("pages-c01-{scenario}.pdf"), &copy);
+        if scenario == "copy-one" {
+            let removed_copy = Document::open(&copy)
+                .unwrap()
+                .compose(&[
+                    (0, 0),
+                    (1, 0),
+                    (2, 0),
+                    (4, 0),
+                    (5, 0),
+                    (6, 0),
+                    (7, 0),
+                    (8, 0),
+                ])
+                .unwrap();
+            save_evidence("pages-c01-remove-copy.pdf", &removed_copy);
+        }
+    }
+    for (profile, fixture_name, count) in [
+        ("c02", "slide-overlays.pdf", 4),
+        ("c03-raster", "scan-raster-only.pdf", 3),
+        ("c03-invisible", "scan-invisible-text.pdf", 3),
+        ("c03-hybrid", "scan-hybrid.pdf", 3),
+    ] {
+        let bytes = fixture(fixture_name);
+        let base: Vec<_> = (0..count).map(|p| (p, 0, Original)).collect();
+        let mut removed = base.clone();
+        removed.remove(1);
+        let mut duplicated = base;
+        duplicated.insert(2, (1, 0, Copy));
+        for (scenario, plan) in [("delete", removed), ("copy", duplicated)] {
+            let result = Document::open(&bytes)
+                .unwrap()
+                .edit_occurrences(&plan, &vec![vec![]; plan.len()], false)
+                .unwrap();
+            save_evidence(&format!("pages-{profile}-{scenario}.pdf"), &result);
+        }
+    }
+
+    let slides = fixture("slide-overlays.pdf");
+    let without_bookmark = Document::open(&slides)
+        .unwrap()
+        .compose(&[(1, 0), (2, 0), (3, 0)])
+        .unwrap();
+    save_evidence("pages-c02-delete-target.pdf", &without_bookmark);
+
+    let anomalous = fixture("slide-missing-outline.pdf");
+    let doc = Document::open(&anomalous).unwrap();
+    assert_eq!(
+        doc.organization_restriction(),
+        Some(OrganizationRestriction::Outlines)
+    );
+    assert!(!doc.can_insert_blank());
+    assert_eq!(doc.can_delete(), [false; 4]);
+    assert_eq!(doc.duplicable_pages().unwrap(), [false; 4]);
+    assert_eq!(
+        doc.compose(&[(0, 0), (1, 0), (3, 0)]),
+        Err(Error::Unsupported)
+    );
+    assert_eq!(
+        Document::open(&bytes).unwrap().compose(&[]),
+        Err(Error::InvalidPlan)
+    );
+}
+
+#[test]
+fn duplicates_popup_and_edits_only_the_copied_annotation() {
+    use mupdf::pdf::PdfDocument;
+    use PageKind::{Copy, Original};
+
+    let mut pdf = PdfDocument::from_bytes(&fixture("report-navigation.pdf")).unwrap();
+    let page = pdf
+        .catalog()
+        .unwrap()
+        .get_dict("Pages")
+        .unwrap()
+        .unwrap()
+        .get_dict("Kids")
+        .unwrap()
+        .unwrap()
+        .get_array(2)
+        .unwrap()
+        .unwrap();
+    let mut annots = page.get_dict("Annots").unwrap().unwrap();
+    let mut note = annots.get_array(1).unwrap().unwrap();
+    let note_id = note.as_indirect().unwrap();
+    let popup = pdf.new_object_from_str(&format!(
+        "<< /Type /Annot /Subtype /Popup /Rect [340 350 380 400] /Parent {note_id} 0 R /P {} 0 R >>",
+        page.as_indirect().unwrap(),
+    )).unwrap();
+    let popup = pdf.add_object(&popup).unwrap();
+    note.dict_put("Popup", popup.try_clone().unwrap()).unwrap();
+    annots.array_push(popup).unwrap();
+    let mut source = Vec::new();
+    pdf.write_to_with_options(&mut source, Default::default())
+        .unwrap();
+
+    let document = Document::open(&source).unwrap();
+    let plan = [(2, 90, Copy), (2, 0, Original)];
+    let edits = [
+        vec![Edit::Note {
+            id: note_id,
+            value: "Only the copy".into(),
+        }],
+        vec![],
+    ];
+    let bytes = document.edit_occurrences(&plan, &edits, false).unwrap();
+    let reopened = Document::open(&bytes).unwrap();
+    let copy = &reopened.notes(0).unwrap()[0];
+    let original = &reopened.notes(1).unwrap()[0];
+    assert_eq!(copy.content, "Only the copy");
+    assert_eq!(original.content, "Synthetic note");
+    assert_ne!(copy.id, original.id);
+    assert_eq!(reopened.rotations(), [90, 0]);
+    save_evidence("pages-c01-popup-source.pdf", &source);
+    save_evidence("pages-c01-popup-copy.pdf", &bytes);
 }

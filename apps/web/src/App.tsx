@@ -75,6 +75,10 @@ import {
 import {
   createInitialPagePlan,
   hydratePlanSourceNames,
+  insertOrganizedPages,
+  isNativeBlank,
+  isNativeCopy,
+  isNativeOriginal,
   isPlanModified,
   isValidPagePlanForDocument,
   moveOrganizedPageByIndex,
@@ -373,6 +377,7 @@ type PdfPageCanvasProps = {
   sourceImageName?: string;
   pdfDocument: PDFDocumentProxy;
   sourcePageNumber: number;
+  blank?: boolean;
   displayPageNumber: number;
   rotation: number;
   zoom: number;
@@ -434,6 +439,7 @@ function PdfPageCanvas({
   sourceImageName,
   pdfDocument,
   sourcePageNumber,
+  blank = false,
   displayPageNumber,
   rotation,
   zoom,
@@ -743,7 +749,7 @@ function PdfPageCanvas({
 
   useEffect(() => {
     const container = textLayerRef.current;
-    if (!shouldRender || presentation || !container || !geometryPage || !viewport) return;
+    if (blank || !shouldRender || presentation || !container || !geometryPage || !viewport) return;
     let task: PdfTextLayerRenderTask;
     try {
       task = renderPdfTextLayer({ page: geometryPage, viewport, container });
@@ -755,7 +761,7 @@ function PdfPageCanvas({
       if (rendered) setTextLayerRevision(revision => revision + 1);
     }).catch(error => console.warn("Impossible de rendre la couche texte PDF.", error));
     return () => task.cancel();
-  }, [geometryPage, presentation, shouldRender, viewport]);
+  }, [blank, geometryPage, presentation, shouldRender, viewport]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -787,11 +793,16 @@ function PdfPageCanvas({
         staging.height = canvasHeight;
         const context = staging.getContext("2d");
         if (!context) throw new Error("Le canvas n'est pas disponible.");
-        renderTask = page.render({
-          canvas: staging, canvasContext: context, viewport: view,
-          annotationMode: requestedAnnotationMode, transform,
-        });
-        await renderTask.promise;
+        if (blank) {
+          context.fillStyle = "#fff";
+          context.fillRect(0, 0, canvasWidth, canvasHeight);
+        } else {
+          renderTask = page.render({
+            canvas: staging, canvasContext: context, viewport: view,
+            annotationMode: requestedAnnotationMode, transform,
+          });
+          await renderTask.promise;
+        }
         if (cancelled) return;
         const visibleContext = visible.getContext("2d");
         if (!visibleContext) throw new Error("Canvas indisponible.");
@@ -832,7 +843,7 @@ function PdfPageCanvas({
       window.clearTimeout(timer);
       renderTask?.cancel();
     };
-  }, [devicePixelRatio, displayPageNumber, geometryPage, holdFrame, onRenderReady, onRenderError, requestedAnnotationMode, shouldRender, sourceImageName, sourcePageNumber, viewport, zoom]);
+  }, [blank, devicePixelRatio, displayPageNumber, geometryPage, holdFrame, onRenderReady, onRenderError, requestedAnnotationMode, shouldRender, sourceImageName, sourcePageNumber, viewport, zoom]);
 
   return (
     <article
@@ -1001,14 +1012,14 @@ function PdfPageCanvas({
             {localize("Aucun texte PDF natif modifiable sur cette page. Le texte présent uniquement dans une image ou converti en courbes ne peut pas être édité directement.")}
           </p>
         ) : null}
-        {shouldRender && viewport ? <PdfLinks
+        {!blank && shouldRender && viewport ? <PdfLinks
           key={sourcePageNumber}
           pdf={pdfDocument} pageNumber={sourcePageNumber} viewport={viewport}
           edits={edits.filter((edit): edit is PdfLinkEdit => edit.type === "link")}
           tool={activeTool} disabled={Boolean(eyedropperTarget)}
           onFollow={onFollowLink} onEdit={onEditLink}
         /> : null}
-        {shouldRender && viewport ? (
+        {!blank && shouldRender && viewport ? (
           <PdfEditLayer
             inert={presentation}
             pageNumber={sourcePageNumber}
@@ -1844,7 +1855,8 @@ function PdfViewer({
       <div className={multipage ? `pdf-document pdf-document--${viewerMode}` : scrolling ? "pdf-document" : "pdf-document pdf-document--page-transition"}
         style={multipage ? { gap: PAGE_ROW_GAP } : undefined} aria-label={localize("Document PDF {0}", document.fileName)}>
         {pagesToRender.map(({ page, isIncoming }) => {
-          const isActiveDocumentSource = page.sourceDocumentId === document.id;
+          const blank = native && isNativeBlank(page);
+          const isActiveDocumentSource = !blank && page.sourceDocumentId === document.id;
           const nativeTextRuntimeActive =
             isActiveDocumentSource &&
             (activeTool === "edit_text" || (native && editsBySourcePage.get(page.sourcePageIndex + 1)?.some(e => e.type === "native_text") === true)) &&
@@ -1861,10 +1873,11 @@ function PdfViewer({
               pdfDocument={page.sourceDocument.pdfDocument}
               sourcePageNumber={page.sourcePageIndex + 1}
               displayPageNumber={page.displayPageNumber}
+              blank={blank}
               rotation={page.rotation}
               zoom={document.zoom}
               edits={
-                isActiveDocumentSource
+                blank ? EMPTY_PDF_EDITS : isActiveDocumentSource
                   ? editsBySourcePage.get(page.sourcePageIndex + 1) ?? EMPTY_PDF_EDITS
                   : getDocumentEditingState(editsByDocument, page.sourceDocumentId).edits.filter(
                       (edit) => (edit.type === "link" || edit.type === "redaction") && edit.page === page.sourcePageIndex + 1,
@@ -2073,6 +2086,7 @@ type OrganizePagesProps = {
   documents: OpenPdfDocument[];
   plan: OrganizePagePlan;
   selectedPageId: string | null;
+  activePageNumber: number;
   outputName: string;
   saveToOutputDir: boolean;
   isExporting: boolean;
@@ -2082,8 +2096,9 @@ type OrganizePagesProps = {
   onToggleSelection: (pageId: string) => void;
   onMovePageByIndex: (fromIndex: number, toIndex: number) => void;
   onRangeChange: (pages: OrganizedPage[]) => void;
-  onDeletePage: (pageId: string) => void;
-  onDuplicatePage: (pageId: string) => void;
+  onDeletePages: (pageIds: string[]) => void;
+  onDuplicatePages: (pageIds: string[]) => void;
+  onInsertBlank: (pageId: string) => void;
   onRotatePage: (pageId: string) => void;
   onReset: () => void;
   onOutputNameChange: (outputName: string) => void;
@@ -2142,6 +2157,7 @@ function OrganizePages({
   documents,
   plan,
   selectedPageId,
+  activePageNumber,
   outputName,
   saveToOutputDir,
   isExporting,
@@ -2151,8 +2167,9 @@ function OrganizePages({
   onToggleSelection,
   onMovePageByIndex,
   onRangeChange,
-  onDeletePage,
-  onDuplicatePage,
+  onDeletePages,
+  onDuplicatePages,
+  onInsertBlank,
   onRotatePage,
   onReset,
   onOutputNameChange,
@@ -2164,6 +2181,20 @@ function OrganizePages({
 }: OrganizePagesProps) {
   const { t: localize } = useLocale();
   const source = document.nativeSource;
+  const organizationReasons = {
+    catalog: "Le catalogue comporte des structures ou actions hors prise en charge.",
+    pageObjects: "Des objets de page sont hors prise en charge.",
+    labels: "La structure des libellés de page est hors prise en charge.",
+    destinations: "Les destinations ou l’action d’ouverture sont hors prise en charge.",
+    outlines: "Un signet ou l’arbre des signets est invalide ou hors prise en charge.",
+    annotations: "Le graphe des annotations ou des champs est hors prise en charge.",
+  };
+  const organizationReason = source?.organizationRestriction
+    ? organizationReasons[source.organizationRestriction] : null;
+  const canDeletePage = (page: OrganizedPage) => page.sourceDocumentId !== document.id ||
+    !isNativeOriginal(page) || Boolean(source?.canDelete[page.sourcePageIndex]);
+  const canDuplicatePage = (page: OrganizedPage) => page.sourceDocumentId !== document.id ||
+    isNativeBlank(page) || Boolean(source?.duplicablePages[page.sourcePageIndex]);
   const moveRestricted = Boolean(source && !source.canReorder);
   const moveReason = "Déplacement indisponible. Des actions ou libellés dépendent de l’ordre des pages.";
   const hasPendingChanges = isPlanModified(plan, document.pageCount);
@@ -2176,8 +2207,12 @@ function OrganizePages({
   const inRange = (index: number) => range.length > 0 && index >= first && index <= last;
   const ownerPages = plan.pages.filter(p => p.sourceDocumentId === document.id).length;
   const ownerRange = range.filter(p => p.sourceDocumentId === document.id);
-  const rangeLocked = ownerRange.length === ownerPages ||
-    ownerRange.some(p => !source?.canDelete[p.sourcePageIndex]);
+  const rangeLocked = ownerRange.length === ownerPages || ownerRange.some(p => !canDeletePage(p));
+  const activeReference = plan.pages[anchor >= 0 ? anchor : activePageNumber - 1];
+  const blankReason = plan.pages.length >= 3000 ? "Limite de 3 000 pages atteinte."
+    : !source?.canInsertBlank ? organizationReason ?? "Insertion de page vierge indisponible."
+    : activeReference?.sourceDocumentId !== document.id ? "Sélectionnez une page du document actif."
+    : null;
   const move = (from: number, to: number) => {
     if (!inRange(from)) return onMovePageByIndex(from, to);
     if (inRange(to) && Math.abs(to - from) > 1) return;
@@ -2286,6 +2321,16 @@ function OrganizePages({
           >
             {localize("Réinitialiser")}
           </button>
+          {source ? <button
+            type="button"
+            className="organize-reset-button"
+            disabled={Boolean(blankReason) || isExporting}
+            aria-description={blankReason ? localize(blankReason) : undefined}
+            title={localize(blankReason ?? "Insérer une page vierge après la page active")}
+            onClick={() => activeReference && onInsertBlank(activeReference.id)}
+          >
+            {localize("Insérer une page vierge")}
+          </button> : null}
           <ExportQualitySelect value={exportQuality} onChange={setExportQuality} disabled={isExporting} />
           <button
             type="button"
@@ -2463,10 +2508,17 @@ function OrganizePages({
           {plan.pages.map((page, index) => {
             const grouped = inRange(index);
             const selected = grouped || page.id === selectedPageId;
-            const deleteReason = plan.pages.length === 1
-              ? "Gardez au moins une page."
-              : "Suppression indisponible pour préserver les destinations, champs et relations.";
-            const deleteLocked = source && (grouped ? rangeLocked : page.sourceDocumentId === document.id && (!source.canDelete[page.sourcePageIndex] || ownerPages === 1));
+            const pagesForAction = grouped ? range : [page];
+            const deleteReason = (grouped ? ownerRange.length === ownerPages : ownerPages === 1)
+              ? "Gardez au moins une page du document actif."
+              : organizationReason ?? "Cette page contient des champs de formulaire à conserver.";
+            const deleteLocked = Boolean(source && (grouped ? rangeLocked : !canDeletePage(page) ||
+              (page.sourceDocumentId === document.id && ownerPages === 1)));
+            const duplicateReason = source && (
+              plan.pages.length + pagesForAction.length > 3000 ? "Limite de 3 000 pages atteinte."
+              : pagesForAction.some(p => !canDuplicatePage(p))
+                ? organizationReason ?? "La duplication de champs de formulaire est indisponible."
+                : null);
             const pageLabel = `Page ${page.displayPageNumber}`;
             const sourceDocument = documents.find((openDocument) => openDocument.id === page.sourceDocumentId);
 
@@ -2556,9 +2608,14 @@ function OrganizePages({
                   <button
                     type="button"
                     className="organize-page__icon-button"
-                    onClick={() => onDuplicatePage(page.id)}
-                    aria-label={localize("Dupliquer la page {0}", page.displayPageNumber)}
-                    disabled={source && ((page.sourceDocumentId === document.id && !source.duplicablePages[page.sourcePageIndex]) || plan.pages.length >= 3000)} title={source && plan.pages.length >= 3000 ? "Limite de 3 000 pages atteinte." : source && (page.sourceDocumentId === document.id && !source.duplicablePages[page.sourcePageIndex]) ? "Duplication indisponible. Références ou annotations partagées." : localize("Dupliquer la page")}
+                    onClick={() => {
+                      onDuplicatePages(pagesForAction.map(p => p.id));
+                      setRangeEnd(null);
+                    }}
+                    aria-label={grouped ? localize("Dupliquer la sélection") : localize("Dupliquer la page {0}", page.displayPageNumber)}
+                    aria-description={duplicateReason ? localize(duplicateReason) : undefined}
+                    disabled={Boolean(duplicateReason)}
+                    title={localize(duplicateReason || "Dupliquer la page")}
                   >
                     <OrganizeIcon name="duplicate" />
                   </button>
@@ -2566,23 +2623,21 @@ function OrganizePages({
                     type="button"
                     className="organize-page__icon-button organize-page__delete"
                     onClick={() => {
-                      if (!grouped) return onDeletePage(page.id);
-                      onRangeChange(plan.pages.filter((_, i) => !inRange(i)));
+                      onDeletePages(pagesForAction.map(p => p.id));
                       setRangeEnd(null);
-                      if (selectedPageId) onToggleSelection(selectedPageId);
                     }}
-                    aria-label={localize("Supprimer la page {0}", page.displayPageNumber)}
+                    aria-label={grouped ? localize("Supprimer la sélection") : localize("Supprimer la page {0}", page.displayPageNumber)}
                     disabled={deleteLocked}
-                    aria-description={deleteLocked ? deleteReason : undefined}
-                    title={deleteLocked ? deleteReason : localize("Retirer du plan d'organisation")}
+                    aria-description={deleteLocked ? localize(deleteReason) : undefined}
+                    title={localize(deleteLocked ? deleteReason : "Retirer du plan d'organisation")}
                   >
                     <OrganizeIcon name="trash" />
                   </button>
                 </div>
                 <div className="organize-page__meta">
                   <strong>{pageLabel}</strong>
-                  <span className="organize-page__source" title={localize("{0} — p. {1}", page.sourceDocumentName, page.sourcePageIndex + 1)}>
-                    {page.sourceDocumentName} — p. {page.sourcePageIndex + 1}
+                  <span className="organize-page__source" title={native && isNativeBlank(page) ? undefined : localize("{0} — p. {1}", page.sourceDocumentName, page.sourcePageIndex + 1)}>
+                    {native && isNativeBlank(page) ? localize("Page vierge") : localize("{0} — p. {1}", page.sourceDocumentName, page.sourcePageIndex + 1)}
                   </span>
                   {page.rotation !== 0 ? <span>{localize("Rotation : ")}{page.rotation}°</span> : null}
                 </div>
@@ -3073,9 +3128,15 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
   const isActiveFormUiLocked = activeDocument
     ? Boolean(formUiLockedByDocument[activeDocument.id])
     : false;
-  const restriction = (tool: NavigationAction) => native
-    ? toolReason(tool, activeDocument?.nativeSource, activeOrganizationPlan?.pages[activePageNumber - 1]?.sourcePageIndex)
-    : undefined;
+  const currentOrganizedPage = activeOrganizationPlan?.pages[activePageNumber - 1];
+  const restriction = (tool: NavigationAction) => {
+    if (!native) return undefined;
+    if (currentOrganizedPage && isNativeBlank(currentOrganizedPage) &&
+        (tool.startsWith("shape_") || ["add_text", "edit_text", "signature", "freehand", "comment", "visual_mask", "watermark"].includes(tool))) {
+      return "Enregistrez puis rouvrez le PDF pour modifier la page vierge.";
+    }
+    return toolReason(tool, activeDocument?.nativeSource, currentOrganizedPage?.sourcePageIndex);
+  };
   const readOnly = native && Boolean(activeDocument?.nativeSource?.editError);
   const isActiveDocumentDirty = activeDocumentEditingState?.isDirty ?? false;
   const dirtyDocumentIds = useMemo(
@@ -3643,6 +3704,11 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
     [],
   );
 
+  const selectOrganizedOccurrence = useCallback((documentId: string, page: OrganizedPage) => {
+    setSelectedPageIdsByDocument(current => ({ ...current, [documentId]: page.id }));
+    recordActivePage(documentId, page.displayPageNumber);
+  }, [recordActivePage]);
+
   const goToActivePage = useCallback((pageNumber: number) => {
     if (!activeDocument) return;
     const pageCount = activeOrganizationPlan?.pages.length ?? activeDocument.pageCount;
@@ -3656,7 +3722,8 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
     }
     if (!activeDocument || !activeOrganizationPlan) return;
     const matches = activeOrganizationPlan.pages.filter((page) =>
-      page.sourceDocumentId === sourceDocumentId && page.sourcePageIndex === destination.pageIndex);
+      page.sourceDocumentId === sourceDocumentId && page.sourcePageIndex === destination.pageIndex &&
+      (!native || isNativeOriginal(page)));
     const target = matches.find((page) => page.displayPageNumber === fromPage) ?? matches[0];
     if (!target) {
       setStatus("La page cible du lien est absente de la disposition actuelle.");
@@ -3689,7 +3756,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
   const navigateToRedaction = useCallback((hit: PdfSearchHit | null) => {
     setRedactionHit(hit);
     if (!hit) return;
-    const display = activeOrganizationPlan?.pages.find((page) => page.sourceDocumentId === activeDocumentId && page.sourcePageIndex === hit.pageNumber - 1);
+    const display = activeOrganizationPlan?.pages.find((page) => page.sourceDocumentId === activeDocumentId && page.sourcePageIndex === hit.pageNumber - 1 && (!native || !isNativeBlank(page)));
     if (display) navigateToSearchResult(display.displayPageNumber);
   }, [activeDocumentId, activeOrganizationPlan, navigateToSearchResult]);
 
@@ -4203,21 +4270,24 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
     setIsImageDocumentOpen(false);
   }
 
-  const undoPdfEdit = useCallback(() => {
-    if (!activeDocument) {
-      return;
+  const moveEditingHistory = useCallback((direction: "undo" | "redo") => {
+    if (!activeDocument || !activeDocumentEditingState) return;
+    const { past, future } = activeDocumentEditingState;
+    const snapshot = direction === "undo" ? past[past.length - 1] : future[0];
+    if (!snapshot) return;
+    dispatchPdfEdits({ type: direction, documentId: activeDocument.id });
+    if (native && snapshot.plan !== activeDocumentEditingState.plan) {
+      const current = activeOrganizationPlan?.pages[activePageNumber - 1];
+      const next = snapshot.plan?.pages ??
+        createInitialPagePlan(activeDocument.id, activeDocument.fileName, activeDocument.pageCount).pages;
+      const page = next.find(p => p.id === current?.id) ?? next[Math.min(activePageNumber, next.length) - 1];
+      if (page) selectOrganizedOccurrence(activeDocument.id, page);
     }
-    dispatchPdfEdits({ type: "undo", documentId: activeDocument.id });
     setExportFeedback(null);
-  }, [activeDocument]);
+  }, [activeDocument, activeDocumentEditingState, activeOrganizationPlan, activePageNumber, selectOrganizedOccurrence]);
 
-  const redoPdfEdit = useCallback(() => {
-    if (!activeDocument) {
-      return;
-    }
-    dispatchPdfEdits({ type: "redo", documentId: activeDocument.id });
-    setExportFeedback(null);
-  }, [activeDocument]);
+  const undoPdfEdit = useCallback(() => moveEditingHistory("undo"), [moveEditingHistory]);
+  const redoPdfEdit = useCallback(() => moveEditingHistory("redo"), [moveEditingHistory]);
 
   const copySelectedPdfEdit = useCallback(() => {
     if (!selectedPdfEdit) {
@@ -4648,6 +4718,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
     (
       updatePlan: (plan: OrganizePagePlan) => OrganizePagePlan,
       marksDocumentDirty = true,
+      focus?: (before: OrganizedPage[], after: OrganizedPage[]) => OrganizedPage | undefined,
     ) => {
       if (!activeDocument) {
         return;
@@ -4664,13 +4735,18 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
         if (!marksDocumentDirty || !source || source.editError || !nextPlan.pages.length ||
           nextPlan.pages.length > 3000 ||
           (!source.canReorder && nextPlan.pages.some((p, index) => p.sourcePageIndex !== index)) ||
-          nextPlan.pages.some(p => p.id.includes("-copy") && !source.duplicablePages[p.sourcePageIndex]) ||
-          currentPlan.pages.some(p => p.sourceDocumentId === source.id && !source.canDelete[p.sourcePageIndex] && !nextPlan.pages.some(n => n.id === p.id)) ||
+          nextPlan.pages.some(p => isNativeCopy(p) && !source.duplicablePages[p.sourcePageIndex]) ||
+          nextPlan.pages.some(p => isNativeBlank(p) && !source.canInsertBlank) ||
+          currentPlan.pages.some(p => p.sourceDocumentId === source.id && isNativeOriginal(p) &&
+            !source.canDelete[p.sourcePageIndex] && !nextPlan.pages.some(n => n.id === p.id)) ||
           !nextPlan.pages.some(p => p.sourceDocumentId === source.id) ||
           nextPlan.pages.some(p => p.sourceDocumentId !== source.id && (!source.acceptsImports ||
             !documentsRef.current.find(d => d.id === p.sourceDocumentId)?.nativeSource?.importablePages?.[p.sourcePageIndex])) ||
           JSON.stringify(currentPlan.pages) === JSON.stringify(nextPlan.pages)) return;
         dispatchPdfEdits({ type: "organize", documentId: source.id, plan: nextPlan });
+        const activeId = currentPlan.pages[activePageNumber - 1]?.id;
+        const page = focus?.(currentPlan.pages, nextPlan.pages) ?? nextPlan.pages.find(p => p.id === activeId);
+        if (page) selectOrganizedOccurrence(source.id, page);
         setExportFeedback(null);
         return;
       }
@@ -4698,7 +4774,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
         };
       });
     },
-    [activeDocument, organizationPlans, pdfEditsByDocument],
+    [activeDocument, activePageNumber, organizationPlans, pdfEditsByDocument, selectOrganizedOccurrence],
   );
 
   const moveOrganizedPage = useCallback(
@@ -4717,48 +4793,59 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
       }
 
       updateActiveOrganizationPlan((plan) => plan, false);
+      if (native) {
+        const page = activeOrganizationPlan?.pages.find(p => p.id === pageId);
+        if (page) recordActivePage(activeDocument.id, page.displayPageNumber);
+      }
       setSelectedPageIdsByDocument((currentSelection) => ({
         ...currentSelection,
         [activeDocument.id]: currentSelection[activeDocument.id] === pageId ? null : pageId,
       }));
     },
-    [activeDocument, updateActiveOrganizationPlan],
+    [activeDocument, activeOrganizationPlan, recordActivePage, updateActiveOrganizationPlan],
   );
 
-  const deleteOrganizedPage = useCallback(
-    (pageId: string) => {
+  const deleteOrganizedPages = useCallback(
+    (pageIds: string[]) => {
+      const removed = new Set(pageIds);
       updateActiveOrganizationPlan((plan) => ({
         ...plan,
-        pages: renumberOrganizedPages(plan.pages.filter((page) => page.id !== pageId)),
-      }));
-      if (activeDocument) {
+        pages: renumberOrganizedPages(plan.pages.filter(page => !removed.has(page.id))),
+      }), true, (before, after) => {
+        const firstRemoved = before.findIndex(page => removed.has(page.id));
+        return after[Math.min(firstRemoved, after.length - 1)];
+      });
+      if (!native && activeDocument) {
         setSelectedPageIdsByDocument((currentSelection) => ({
           ...currentSelection,
-          [activeDocument.id]: currentSelection[activeDocument.id] === pageId ? null : currentSelection[activeDocument.id],
+          [activeDocument.id]: removed.has(currentSelection[activeDocument.id] ?? "") ? null : currentSelection[activeDocument.id],
         }));
       }
     },
     [activeDocument, updateActiveOrganizationPlan],
   );
 
-  const duplicateOrganizedPage = useCallback(
-    (pageId: string) => {
+  const addOrganizedPages = useCallback(
+    (pageIds: string[], blank = false) => {
+      const selected = new Set(pageIds);
+      const endOfSelection = (pages: OrganizedPage[]) => pages.reduce(
+        (last, page, index) => selected.has(page.id) ? index : last, -1,
+      );
       updateActiveOrganizationPlan((plan) => {
-        const currentIndex = plan.pages.findIndex((page) => page.id === pageId);
-
-        if (currentIndex < 0) {
-          return plan;
-        }
-
-        const pages = [...plan.pages];
-        const pageToDuplicate = pages[currentIndex];
-        pages.splice(currentIndex + 1, 0, {
-          ...pageToDuplicate,
-          id: native ? `${pageToDuplicate.sourceDocumentId}:page:${pageToDuplicate.sourcePageIndex}-${pageToDuplicate.importRotation === undefined ? "copy" : "import"}${nextOrganizedPageId.current}` : `${pageToDuplicate.id}:copy:${Date.now()}-${nextOrganizedPageId.current}`,
-        });
-        nextOrganizedPageId.current += 1;
-        return { ...plan, pages: renumberOrganizedPages(pages) };
-      });
+        const pages = plan.pages.filter(page => selected.has(page.id));
+        if (!pages.length || (blank && pages[0].sourceDocumentId !== plan.sourceDocumentId)) return plan;
+        return {
+          ...plan,
+          pages: insertOrganizedPages(plan.pages, pages, endOfSelection(plan.pages), page => {
+            const suffix = blank || isNativeBlank(page) ? "blank" : page.importRotation === undefined ? "copy" : "import";
+            const serial = nextOrganizedPageId.current++;
+            const id = native
+              ? `${page.sourceDocumentId}:page:${page.sourcePageIndex}-${suffix}${serial}`
+              : `${page.id}:copy:${Date.now()}-${serial}`;
+            return { ...page, id };
+          }),
+        };
+      }, true, (before, after) => after[endOfSelection(before) + 1]);
     },
     [updateActiveOrganizationPlan],
   );
@@ -6348,6 +6435,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
             documents={documents}
             plan={activeOrganizationPlan}
             selectedPageId={selectedOrganizedPageId}
+            activePageNumber={activePageNumber}
             outputName={native ? nativeNames[activeDocument.id] ?? NATIVE_COPY_NAME : outputName}
             saveToOutputDir={!activeDocument.sessionOnly && saveToOutputDir}
             isExporting={isExporting}
@@ -6357,8 +6445,9 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
             onToggleSelection={toggleOrganizedPageSelection}
             onMovePageByIndex={moveOrganizedPage}
             onRangeChange={pages => updateActiveOrganizationPlan(plan => ({ ...plan, pages: renumberOrganizedPages(pages) }))}
-            onDeletePage={deleteOrganizedPage}
-            onDuplicatePage={duplicateOrganizedPage}
+            onDeletePages={deleteOrganizedPages}
+            onDuplicatePages={addOrganizedPages}
+            onInsertBlank={id => addOrganizedPages([id], true)}
             onRotatePage={rotateOrganizedPage}
             onReset={resetActiveOrganizationPlan}
             onOutputNameChange={(nextOutputName) => {

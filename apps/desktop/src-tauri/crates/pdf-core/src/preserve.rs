@@ -24,7 +24,7 @@ pub(super) fn inspect(catalog: &PdfObject, pages: &[Page]) -> Result<bool> {
     // computed destinations. Preserve the order in these cases.
     let mut reorder = navigation::labels_supported(catalog, pages.len())
         && !has(catalog, "AA")?
-        && navigation::opening(catalog, &page_ids, &mut BTreeSet::new()).is_ok()
+        && navigation::opening(catalog, &page_ids, &navigation::Targets::new()).is_ok()
         && !has(catalog, "Threads")?;
     if let Some(names) = catalog.get_dict("Names")? {
         reorder &= !has(&names, "JavaScript")?;
