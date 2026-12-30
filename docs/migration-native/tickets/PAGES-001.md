@@ -439,3 +439,30 @@ Ctrl+S simulé, mais il reste présent. Rejeu isolé
 avait observé un échec similaire avant réalisation puis un rejeu isolé passant ;
 l'intermittence et sa cause restent à investiguer, sans conclure à une
 régression produit. Le contrôle complet reste FAIL pour cette tentative.
+
+### Complément de diagnostic du test web
+
+Sur le même candidat produit, un rejeu complet supplémentaire de
+`npm test -- --run --maxWorkers=2` termine code 0 : 91/91 fichiers et 506/506
+ tests, en 63,63 s. Journal conservé sous
+`data/output/PAGES-001/qa-independent/web-retry.log`. L'échec précédent reste
+un **FAIL** de cette exécution ; ce rejeu et le rejeu isolé ne l'annulent pas.
+
+Le test attend successivement les messages d'annulation et d'erreur, puis
+renvoie Ctrl+S et attend que le marqueur dirty disparaisse. Le raccourci est
+inactif pendant `isExporting` et le traitement utilise aussi un verrou
+`exportInProgress`. Une synchronisation insuffisante entre l'affichage du
+message et la disponibilité de la commande est une hypothèse à vérifier ; le
+journal d'échec ne relève ni le nombre d'appels du troisième essai ni l'état du
+verrou, et ne permet pas de confirmer cette cause ou de distinguer une commande
+ignorée d'une sauvegarde qui n'aurait pas marqué l'état comme enregistré. Les
+fonctions de sauvegarde et leurs gardes existaient déjà à la réservation ; cela
+ne démontre pas l'absence d'une interaction indirecte. Aucun défaut introduit
+par PAGES-001 n'est confirmé par ces observations.
+
+Rectification de l'entrée précédente : le rapport DEV mentionne un échec du
+fichier de présentation avant réalisation et un rejeu isolé réussi, mais le
+journal initial complet de cet échec n'a pas été retrouvé ici. Il ne permet pas
+d'affirmer qu'il s'agissait du même test ou du même symptôme. Le fichier
+`before/web-presentation.log` ne contient que le rejeu isolé réussi. Aucune
+conclusion sur une origine antérieure n'est établie.
