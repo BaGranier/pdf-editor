@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "generator": "generate.py",
+  "generator_version": "1",
+  "seed": null,
+  "deterministic_inputs": "Fixed geometry, colors, text and pixels. No PRNG, time, trailer ID or network.",
+  "regeneration": "python -B experiments/migration-native/QA-CORPUS-001/generate.py data/output/QA-CORPUS-001/<new-directory>",
+  "generation_environment": {
+    "python": "3.12.16",
+    "pillow": "11.3.0",
+    "zlib": "1.2.13",
+    "os": "Debian 12 amd64",
+    "freetype": "2.13.3 (Pillow wheel)"
+  },
+  "readers": {
+    "pypdf": "6.14.2",
+    "qpdf": "11.3.0",
+    "poppler": "22.12.0",
+    "render_dpi": 144
+  },
+  "source_resources": [
+    {
+      "path": "apps/web/public/fonts/NotoSans-Regular.ttf",
+      "usage": "Embedded unmodified in C01",
+      "license": "OFL-1.1",
+      "license_path": "apps/web/public/fonts/LICENSE-OFL-1.1.txt",
+      "sha256": "bfb7bb691513f12e734dc346c03a03f784912432d7e3fa8e56efcf906fe86b3d"
+    },
+    {
+      "path": "apps/web/public/fonts/LiberationMono-Regular.ttf",
+      "usage": "Rasterization only",
+      "license": "OFL-1.1",
+      "license_path": "apps/web/public/fonts/LICENSE-LIBERATION.txt",
+      "sha256": "f2b83c763e8afd21709333370bed4774337fae82267937e2b5aea7e2fbd922c1"
+    }
+  ],
+  "excluded": ["Type3 (MIG-003 article)", "AcroForm and tagged PDF are separate profiles", "product OCR, editing, export and redaction are not evaluated"],
+  "fixtures": [
+    {
+      "id": "C01-SYN",
+      "path": "fixtures/report-navigation.pdf",
+      "origin": "from-scratch synthetic",
+      "profile": "C01",
+      "status": "healthy",
+      "bytes": 1201965,
+      "sha256": "4a47c1b0098cc9a33276cddbb3a0efcfef96df4e93a239cca670da34812bf51b",
+      "pages": 8,
+      "page_identities": ["C01-P01", "C01-P02", "C01-P03", "C01-P04", "C01-P05", "C01-P06", "C01-P07", "C01-P08"],
+      "expectations": "expectations.json profiles.C01-SYN",
+      "checks": "oracle.py",
+      "capabilities": ["nested outline", "nested NameTree", "internal/external links", "labels", "passive GoTo", "note and square with appearance streams", "shared image", "CID Unicode", "columns", "CropBox/Rotate"]
+    },
+    {
+      "id": "C02-SYN",
+      "path": "fixtures/slide-overlays.pdf",
+      "origin": "from-scratch synthetic",
+      "profile": "C02",
+      "status": "healthy",
+      "bytes": 5680,
+      "sha256": "b1870c59896f0605227dd56e55d4d5a8011d9269e7afe3859bd512e85a34c77c",
+      "pages": 4,
+      "page_identities": ["C02-P01", "C02-P02", "C02-P03", "C02-P04"],
+      "expectations": "expectations.json profiles.C02-SYN",
+      "checks": "oracle.py",
+      "capabilities": ["16:9", "shared background and Form", "different detail images", "native text", "vector"]
+    },
+    {
+      "id": "C02-MISSING-OUTLINE",
+      "path": "fixtures/slide-missing-outline.pdf",
+      "origin": "from-scratch synthetic",
+      "profile": "C02",
+      "status": "missing-outline",
+      "bytes": 5681,
+      "sha256": "3cd1a1ffd384a66c53b8e14cc0cb1791a92b6352e90a60baa35901e9d8757602",
+      "pages": 4,
+      "page_identities": ["C02-P01", "C02-P02", "C02-P03", "C02-P04"],
+      "expectations": "expectations.json profiles.C02-MISSING-OUTLINE",
+      "checks": "oracle.py",
+      "capabilities": ["same rendered C02", "unresolved passive /Outlines"]
+    },
+    {
+      "id": "C03-SCAN",
+      "path": "fixtures/scan-raster-only.pdf",
+      "origin": "from-scratch synthetic",
+      "profile": "C03",
+      "status": "healthy",
+      "bytes": 179928,
+      "sha256": "29c01aceade86dc408a5332fbcc74f7be1eb964d42e32f015527694a67fdc3e6",
+      "pages": 3,
+      "page_identities": ["C03-P01", "C03-P02", "C03-P03"],
+      "expectations": "expectations.json profiles.C03-SCAN",
+      "checks": "oracle.py",
+      "capabilities": ["300 DPI", "no text", "Rotate 90", "low contrast and tilted raster", "vector marking"]
+    },
+    {
+      "id": "C03-LAYER",
+      "path": "fixtures/scan-invisible-text.pdf",
+      "origin": "from-scratch synthetic",
+      "profile": "C03",
+      "status": "healthy",
+      "bytes": 180486,
+      "sha256": "1e7a3142c867fbf3cd607346c8d28624807c9127d28a484e7e3db330bb48e521",
+      "pages": 3,
+      "page_identities": ["C03-P01", "C03-P02", "C03-P03"],
+      "expectations": "expectations.json profiles.C03-LAYER",
+      "checks": "oracle.py",
+      "capabilities": ["scan with synthetic invisible searchable text", "known transcript and geometry"]
+    },
+    {
+      "id": "C03-HYBRID",
+      "path": "fixtures/scan-hybrid.pdf",
+      "origin": "from-scratch synthetic",
+      "profile": "C03",
+      "status": "healthy",
+      "bytes": 142017,
+      "sha256": "1c8b91f1b7d637533f6d098af9b17c4cedae52b6b9307981bf34d67a97052c52",
+      "pages": 3,
+      "page_identities": ["C03-DIGITAL", "C03-P02", "C03-P03"],
+      "expectations": "expectations.json profiles.C03-HYBRID",
+      "checks": "oracle.py",
+      "capabilities": ["digital, scan only, scan plus invisible text"]
+    }
+  ]
+}

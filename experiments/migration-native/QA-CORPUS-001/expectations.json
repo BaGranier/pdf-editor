@@ -1,0 +1,344 @@
+{
+  "schema_version": 1,
+  "pages": {
+    "C01-P01": {
+      "media": [0, 0, 420, 480],
+      "text_class": "digital",
+      "identity_text": "C01-P01",
+      "images": [[2, 2]],
+      "forms": 0,
+      "vector_min": 1,
+      "cid": true,
+      "render": [840, 960],
+      "words": {
+        "Données": [39, 140, 103, 162],
+        "Mesure": [217, 140, 269, 162],
+        "Échantillon": [39, 169, 116, 194],
+        "Σ": [39, 234, 57, 269],
+        "Δα2": [55, 234, 101, 269]
+      }
+    },
+    "C01-P02": {
+      "media": [0, 0, 420, 480],
+      "text_class": "digital",
+      "identity_text": "C01-P02",
+      "images": [[2, 2]],
+      "forms": 0,
+      "vector_min": 1,
+      "cid": true,
+      "render": [840, 960],
+      "words": {
+        "Données": [39, 140, 103, 162],
+        "Mesure": [217, 140, 269, 162],
+        "Échantillon": [39, 169, 116, 194],
+        "Σ": [39, 234, 57, 269],
+        "Δα2": [55, 234, 101, 269]
+      }
+    },
+    "C01-P03": {
+      "media": [0, 0, 420, 480],
+      "text_class": "digital",
+      "identity_text": "C01-P03",
+      "images": [[2, 2]],
+      "forms": 0,
+      "vector_min": 1,
+      "cid": true,
+      "render": [840, 960],
+      "words": {
+        "Données": [39, 140, 103, 162],
+        "Mesure": [217, 140, 269, 162],
+        "Échantillon": [39, 169, 116, 194],
+        "Σ": [39, 234, 57, 269],
+        "Δα2": [55, 234, 101, 269]
+      },
+      "pixels": [{"xy": [326, 111], "rgb": [245, 207, 61]}]
+    },
+    "C01-P04": {
+      "media": [0, 0, 420, 480],
+      "text_class": "digital",
+      "identity_text": "C01-P04",
+      "images": [[2, 2]],
+      "forms": 0,
+      "vector_min": 1,
+      "cid": true,
+      "render": [812, 712],
+      "words": {
+        "Données": [287, 15, 310, 78],
+        "Échantillon": [257, 15, 280, 91],
+        "Σ": [180, 15, 216, 34],
+        "Δα2": [180, 31, 216, 76]
+      },
+      "crop": [24, 30, 380, 436],
+      "rotation": 90,
+      "pixels": [{"xy": [102, 38], "rgb": [132, 183, 182]}]
+    },
+    "C01-P05": {
+      "media": [0, 0, 420, 480],
+      "text_class": "digital",
+      "identity_text": "C01-P05",
+      "images": [[2, 2]],
+      "forms": 0,
+      "vector_min": 1,
+      "cid": true,
+      "render": [840, 960],
+      "words": {
+        "Données": [39, 140, 103, 162],
+        "Mesure": [217, 140, 269, 162],
+        "Échantillon": [39, 169, 116, 194],
+        "Σ": [39, 234, 57, 269],
+        "Δα2": [55, 234, 101, 269]
+      }
+    },
+    "C01-P06": {
+      "media": [0, 0, 420, 480],
+      "text_class": "digital",
+      "identity_text": "C01-P06",
+      "images": [[2, 2]],
+      "forms": 0,
+      "vector_min": 1,
+      "cid": true,
+      "render": [840, 960],
+      "words": {
+        "Données": [39, 140, 103, 162],
+        "Mesure": [217, 140, 269, 162],
+        "Échantillon": [39, 169, 116, 194],
+        "Σ": [39, 234, 57, 269],
+        "Δα2": [55, 234, 101, 269]
+      }
+    },
+    "C01-P07": {
+      "media": [0, 0, 420, 480],
+      "text_class": "digital",
+      "identity_text": "C01-P07",
+      "images": [[2, 2]],
+      "forms": 0,
+      "vector_min": 1,
+      "cid": true,
+      "render": [840, 960],
+      "words": {
+        "Données": [39, 140, 103, 162],
+        "Mesure": [217, 140, 269, 162],
+        "Échantillon": [39, 169, 116, 194],
+        "Σ": [39, 234, 57, 269],
+        "Δα2": [55, 234, 101, 269]
+      },
+      "pixels": [{"xy": [272, 218], "rgb": [36, 138, 102]}]
+    },
+    "C01-P08": {
+      "media": [0, 0, 420, 480],
+      "text_class": "digital",
+      "identity_text": "C01-P08",
+      "images": [[2, 2]],
+      "forms": 0,
+      "vector_min": 1,
+      "cid": true,
+      "render": [840, 960],
+      "words": {
+        "Données": [39, 140, 103, 162],
+        "Mesure": [217, 140, 269, 162],
+        "Échantillon": [39, 169, 116, 194],
+        "Σ": [39, 234, 57, 269],
+        "Δα2": [55, 234, 101, 269]
+      }
+    },
+    "C02-P01": {
+      "media": [0, 0, 640, 360],
+      "text_class": "digital",
+      "identity_text": "C02-P01",
+      "images": [[192, 108], [48, 29]],
+      "forms": 1,
+      "vector_min": 4,
+      "render": [1280, 720],
+      "words": {"Données": [45, 181, 119, 202], "Texte": [45, 207, 86, 227], "Référence": [45, 234, 112, 252]},
+      "pixels": [{"xy": [540, 102], "rgb": [252, 186, 61]}, {"xy": [10, 10], "rgb": [16, 42, 69]}]
+    },
+    "C02-P02": {
+      "media": [0, 0, 640, 360],
+      "text_class": "digital",
+      "identity_text": "C02-P02",
+      "images": [[192, 108], [56, 33]],
+      "forms": 1,
+      "vector_min": 4,
+      "render": [1280, 720],
+      "words": {"Données": [45, 181, 119, 202], "Texte": [45, 207, 86, 227], "Référence": [45, 234, 112, 252]},
+      "pixels": [{"xy": [540, 102], "rgb": [252, 186, 61]}, {"xy": [10, 10], "rgb": [16, 42, 69]}]
+    },
+    "C02-P03": {
+      "media": [0, 0, 640, 360],
+      "text_class": "digital",
+      "identity_text": "C02-P03",
+      "images": [[192, 108], [64, 37]],
+      "forms": 1,
+      "vector_min": 4,
+      "render": [1280, 720],
+      "words": {"Données": [45, 181, 119, 202], "Texte": [45, 207, 86, 227], "Référence": [45, 234, 112, 252]},
+      "pixels": [{"xy": [540, 102], "rgb": [252, 186, 61]}, {"xy": [10, 10], "rgb": [16, 42, 69]}]
+    },
+    "C02-P04": {
+      "media": [0, 0, 640, 360],
+      "text_class": "digital",
+      "identity_text": "C02-P04",
+      "images": [[192, 108], [72, 41]],
+      "forms": 1,
+      "vector_min": 4,
+      "render": [1280, 720],
+      "words": {"Données": [45, 181, 119, 202], "Texte": [45, 207, 86, 227], "Référence": [45, 234, 112, 252]},
+      "pixels": [{"xy": [540, 102], "rgb": [252, 186, 61]}, {"xy": [10, 10], "rgb": [16, 42, 69]}]
+    },
+    "C03-P01": {
+      "media": [0, 0, 360, 480],
+      "text_class": "scan",
+      "images": [[1500, 2000]],
+      "vector_min": 0,
+      "render": [720, 960],
+      "pixels": [{"xy": [286, 430], "rgb": [38, 115, 162]}],
+      "transcript": ["C03-P01", "Forêt claire et rivière.", "Station nord 2026.", "ALPHA-QA-7421", "Nearby sample remains."],
+      "ground_truth_pdf_zones": {"secret": [42, 225, 158, 260], "neighbor": [42, 167, 245, 198]}
+    },
+    "C03-P02": {
+      "media": [0, 0, 360, 480],
+      "text_class": "scan",
+      "images": [[1500, 2000]],
+      "rotation": 90,
+      "vector_min": 0,
+      "render": [960, 720],
+      "pixels": [{"xy": [50, 286], "rgb": [162, 74, 68]}],
+      "transcript": ["C03-P02", "Équipe au dépôt sud.", "Les mesures donnent 315.", "Field record stays open."],
+      "ground_truth_pdf_zones": {"fr_line": [42, 345, 222, 370]}
+    },
+    "C03-P03": {
+      "media": [0, 0, 360, 480],
+      "text_class": "scan",
+      "images": [[1500, 2000]],
+      "vector_min": 1,
+      "render": [720, 960],
+      "pixels": [{"xy": [286, 432], "rgb": [67, 118, 80]}, {"xy": [50, 336], "rgb": [191, 51, 31]}],
+      "transcript": ["C03-P03", "Étude de contraste.", "Série dégradée 708.", "A small tilt is intentional."],
+      "ground_truth_pdf_zones": {"en_line": [41, 226, 286, 263], "vector": [36, 142, 295, 167]}
+    },
+    "C03-DIGITAL": {
+      "media": [0, 0, 360, 480],
+      "text_class": "digital",
+      "identity_text": "C03-DIGITAL",
+      "images": [],
+      "render": [720, 960],
+      "words": {"numérique": [83, 113, 168, 131]}
+    }
+  },
+  "profiles": {
+    "C01-SYN": {
+      "order": ["C01-P01", "C01-P02", "C01-P03", "C01-P04", "C01-P05", "C01-P06", "C01-P07", "C01-P08"],
+      "relations": {
+        "labels": ["Intro-i", "Intro-ii", "Body-10", "Body-11", "Body-12", "Body-13", "Ann-A", "Ann-B"],
+        "named": {"alpha-start": [1, "/Fit"], "eta-target": [5, "/XYZ", 42, 365, null], "zeta-summary": [6, "/FitH", 402]},
+        "outlines": [
+          [0, "Overview", ["named", "alpha-start", 1, "/Fit"]],
+          [1, "Calculation", ["direct", 3, "/Fit"]],
+          [0, "Appendix", ["direct", 8, "/Fit"]]
+        ],
+        "open": ["named", "alpha-start", 1, "/Fit"],
+        "annotations": [
+          [1, "direct-kept", "/Link", [42, 316, 154, 339], "", false, ["direct", 6, "/Fit"]],
+          [2, "named-target", "/Link", [42, 316, 154, 339], "", false, ["named", "eta-target", 5, "/XYZ", 42, 365, null]],
+          [3, "named-kept", "/Link", [42, 316, 154, 339], "", false, ["named", "zeta-summary", 6, "/FitH", 402]],
+          [3, "note-p3", "/Text", [320, 350, 344, 374], "Synthetic note", true, null],
+          [7, "shape-p7", "/Square", [270, 250, 322, 274], "Synthetic marker", true, null],
+          [8, "external-passive", "/Link", [42, 316, 154, 339], "", false, ["uri", "https://example.invalid/navigation"]]
+        ],
+        "tree_depth": 3
+      },
+      "shared": {"image": [2, 2]}
+    },
+    "C02-SYN": {
+      "order": ["C02-P01", "C02-P02", "C02-P03", "C02-P04"],
+      "relations": {
+        "named": {},
+        "outlines": [[0, "Deck", ["direct", 1, "/Fit"]]],
+        "open": null,
+        "annotations": [],
+        "labels": ["1", "2", "3", "4"]
+      },
+      "shared": {"image": [192, 108], "form": true}
+    },
+    "C02-MISSING-OUTLINE": {
+      "order": ["C02-P01", "C02-P02", "C02-P03", "C02-P04"],
+      "status": "missing-outline",
+      "qpdf_codes": [0]
+    },
+    "C03-SCAN": {
+      "order": ["C03-P01", "C03-P02", "C03-P03"],
+      "relations": {"named": {}, "outlines": [], "open": null, "annotations": [], "labels": ["1", "2", "3"]}
+    },
+    "C03-LAYER": {
+      "order": ["C03-P01", "C03-P02", "C03-P03"],
+      "relations": {"named": {}, "outlines": [], "open": null, "annotations": [], "labels": ["1", "2", "3"]},
+      "page_overrides": {
+        "1": {
+          "text_class": "invisible",
+          "identity_text": "C03-P01",
+          "words": {"Forêt": [42, 113, 91, 129], "ALPHA-QA-7421": [42, 228, 158, 246], "Nearby": [42, 290, 99, 309]}
+        },
+        "2": {
+          "text_class": "invisible",
+          "identity_text": "C03-P02",
+          "words": {"Équipe": [349, 42, 368, 99], "Les": [304, 42, 324, 74]}
+        },
+        "3": {
+          "text_class": "invisible",
+          "identity_text": "C03-P03",
+          "words": {"Étude": [45, 109, 94, 129], "small": [57, 224, 109, 245]}
+        }
+      }
+    },
+    "C03-HYBRID": {
+      "order": ["C03-DIGITAL", "C03-P02", "C03-P03"],
+      "relations": {"named": {}, "outlines": [], "open": null, "annotations": [], "labels": ["1", "2", "3"]},
+      "page_overrides": {
+        "3": {
+          "text_class": "invisible",
+          "identity_text": "C03-P03",
+          "words": {"Étude": [45, 109, 94, 129], "small": [57, 224, 109, 245]}
+        }
+      }
+    },
+    "C01-MOVE-RANGE": {
+      "order": ["C01-P03", "C01-P04", "C01-P01", "C01-P02", "C01-P05", "C01-P06", "C01-P07", "C01-P08"],
+      "relations": {
+        "labels": ["Body-10", "Body-11", "Intro-i", "Intro-ii", "Body-12", "Body-13", "Ann-A", "Ann-B"],
+        "named": {"alpha-start": [3, "/Fit"], "eta-target": [5, "/XYZ", 42, 365, null], "zeta-summary": [6, "/FitH", 402]},
+        "outlines": [
+          [0, "Overview", ["named", "alpha-start", 3, "/Fit"]],
+          [1, "Calculation", ["direct", 1, "/Fit"]],
+          [0, "Appendix", ["direct", 8, "/Fit"]]
+        ],
+        "open": ["named", "alpha-start", 3, "/Fit"],
+        "annotations": [
+          [1, "named-kept", "/Link", [42, 316, 154, 339], "", false, ["named", "zeta-summary", 6, "/FitH", 402]],
+          [1, "note-p3", "/Text", [320, 350, 344, 374], "Synthetic note", true, null],
+          [3, "direct-kept", "/Link", [42, 316, 154, 339], "", false, ["direct", 6, "/Fit"]],
+          [4, "named-target", "/Link", [42, 316, 154, 339], "", false, ["named", "eta-target", 5, "/XYZ", 42, 365, null]],
+          [7, "shape-p7", "/Square", [270, 250, 322, 274], "Synthetic marker", true, null],
+          [8, "external-passive", "/Link", [42, 316, 154, 339], "", false, ["uri", "https://example.invalid/navigation"]]
+        ]
+      }
+    }
+  },
+  "visual_pairs": [
+    {
+      "left": "C02-SYN",
+      "right": "C02-MISSING-OUTLINE",
+      "pages": [[1, 1], [2, 2], [3, 3], [4, 4]],
+      "allow_warnings": true
+    },
+    {
+      "left": "C03-SCAN",
+      "right": "C03-LAYER",
+      "pages": [[1, 1], [2, 2], [3, 3]]
+    },
+    {
+      "left": "C03-SCAN",
+      "right": "C03-HYBRID",
+      "pages": [[2, 2], [3, 3]]
+    }
+  ]
+}
