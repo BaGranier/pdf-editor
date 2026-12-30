@@ -136,6 +136,7 @@ Le coordinateur ajoute une ligne lors du passage à IN_PROGRESS, dans le même c
 | WORKFLOW-001 | ff7880d9f47d2d73a89c6a4c62dce3eaadda160b | Codex, DEV workflow_dev | Luna si disponible, sinon revue mainteneur à organiser | /workspace · Linux x86_64 · DOC | 2026-12-28T09:26:00Z/2026-12-28T23:59:59Z | aucun | AGENTS.md, index et guides sous docs/, protocole, parité, stratégie, template, registre et fiche WORKFLOW-001 sous docs/migration-native/ · rédaction documentaire exclusive | GPT-6.2 Sol Medium demandé au lanceur pour DEV |
 | INFRA-001 | 34f9dcdc89504365195beaecaa564c13a333a7bc | dev | qa indépendante Terra Medium (Luna indisponible) | /workspace · Linux · DOC | 2026-12-29T18:04:45Z/2026-12-30T23:59:59Z | aucun | scripts/agent.py, couche Make, tests agent, documentation et ticket INFRA-001, contrôleurs documentaires si nécessaire | checkout partagé, données factices exclusivement |
 | INFRA-001 | f9b69bb412299fdbe2278f54e6342e8dc0a5d1ed | Codex | Terra Medium indépendante (Luna indisponible) | /workspace · Linux · DOC | 2026-12-29T18:52:58Z/2026-12-30T23:59:59Z | aucun | Procédure de libération INFRA-001, tests factices, documentation et ticket | Transfert autorisé par le mainteneur ; aucun nettoyage réel |
+| QA-CORPUS-001 | d7e09b4e4dc62bf0921e939b026775554b2e15e7 | dev corpus | QA indépendante Terra Medium en repli | /workspace · Linux x86_64 · DOC | 2026-12-30T14:50:10Z/2026-12-30T23:59:59Z | aucun | experiments/migration-native/QA-CORPUS-001/, fiche et documentation QA, registre · aucun produit | Sol High demandé pour DEV ; modèle QA selon disponibilité |
 | WORKFLOW-001 | f2d261837d61b06ef4e383525a19335d3306a4d7 | Codex | Luna si disponible, sinon Terra en contexte neuf | /workspace · Linux x86_64 · DOC | 2026-12-28T10:04:00Z/2026-12-28T23:59:59Z | aucun | Contrôleurs du registre et des liens, tests ciblés, index des fonctionnalités, registre et rapport WORKFLOW-001 | Codex en réalisation, variante et effort non exposés |
 
 ## Mandats documentaires et par fonctionnalité
@@ -147,7 +148,10 @@ Voir le [modèle par fonctionnalité](FEATURE_TICKET_TEMPLATE.md) et les [briefs
 | Mandat | Agent | Statut | Branche |
 |---|---|---|---|
 | [WORKFLOW-001](tickets/WORKFLOW-001.md) | Codex | VALIDATED | agent/20261228T095356153328Z |
-| [INFRA-001](tickets/INFRA-001.md) | Codex | IN_PROGRESS | agent/20261229T184544577775Z |
+| [INFRA-001](tickets/INFRA-001.md) | Codex | VALIDATED | agent/20261229T184544577775Z |
+| [QA-CORPUS-001](tickets/QA-CORPUS-001.md) | dev corpus | IN_PROGRESS | agent/20261230T144910878245Z |
+
+**30 décembre 2026 · passage autorisé à QA-CORPUS-001.** Le mainteneur accepte INFRA-001 dans son périmètre livré avec ses réserves, par instruction de passage au présent mandat. Référence de la dernière reprise : `5119f84d98771f0b0479ba151371c86b614e5342`, QA PASS limitée à cette reprise ; QA antérieure avec I10 NOT_RUN. Aucun montage Podman réel, nettoyage réel ou recette de libération réelle n'a été exécuté ; la procédure de libération conserve ses conditions de revue, exclusivité et autorisation par fichier. USER recette NOT_RUN et intégration PENDING, sans SHA intégré. Cette acceptation ne transforme aucune réserve en PASS. Base de réservation : `d7e09b4e4dc62bf0921e939b026775554b2e15e7`, également référence locale du registre central ; aucun changement de branche ni intégration autorisée.
 
 **29 décembre 2026 · passage autorisé à INFRA-001.** Le mainteneur accepte le périmètre documentaire de WORKFLOW-001, candidat `8650f23f008aba008b772959879aef47caff16ae` ; QA PASS, USER NOT_RUN et intégration PENDING restent distincts. Référence locale du registre central `migration/python-to-native` : `34f9dcdc89504365195beaecaa564c13a333a7bc`. Réservation INFRA-001 sur la branche de session, base de départ : commit de réservation contenant cette entrée.
 
