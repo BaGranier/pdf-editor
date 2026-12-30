@@ -25,3 +25,9 @@ Aucun build produit, nettoyage réel, push ni intégration.
 - `python -m unittest discover -s scripts/tests` : PASS, 19 tests synthétiques; overlay, refus et archives simulés. `python scripts/check-doc-links.py` : PASS, 1 606 liens, exception documentée existante. `python docs/migration-native/check.py` : PASS, 71 tickets, 1 119 liens. `git diff --check` : PASS. Aucun build produit.
 - Podman absent de PATH : montage réel, permissions hôte, redémarrage, apply et nouveau clone réels NOT_RUN; les simulations ne constituent pas une qualification runtime. Aucun fichier privé inspecté, déplacé ou supprimé. La recette USER synthétique figure dans `docs/agent.md`.
 - Proposition DEV : REVIEW. QA indépendante, USER et intégration restent à réaliser séparément sur le candidat transmis; aucune validation ni intégration déclarée ici.
+
+### FIX 1 — 30 décembre 2026
+
+Suite aux constats QA, le correctif `7e4d26d` persiste le choix dans `.env` hôte ignoré avec priorité à l'environnement, y compris valeur vide; cette disposition remplace la mention « dans l'environnement hôte » ci-dessus. Il refuse les points de montage bind via mountinfo, vérifie les chemins normalisés, masque le chemin dans les diagnostics Compose, ne relance pas un runtime déjà vérifié et retire le runtime jetable si le démarrage ou sa vérification échoue. En cas d'échec du retrait, l'erreur demande explicitement un arrêt manuel. Volumes conservés.
+
+`python -m unittest discover -s scripts/tests` : PASS, 24 tests synthétiques. `python scripts/check-doc-links.py` et `python docs/migration-native/check.py` : PASS; `git diff --check` : PASS. Aucun Podman, build ou corpus réel : essais runtime et cycle réel toujours NOT_RUN. Nouvelle qualification indépendante requise sur le candidat FIX.
