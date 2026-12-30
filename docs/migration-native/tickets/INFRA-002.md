@@ -37,3 +37,36 @@ Suite aux constats QA, le correctif `7e4d26d` persiste le choix dans `.env` hôt
 Le correctif `e6e5fb8` utilise `git ls-files -z` isolé pour détecter les chemins suivis, y compris les noms Unicode absents du disque, et refuse avant clonage une `.env` hôte suivie lorsque la configuration persistante est utilisée. La recette USER synthétique précise les commandes de démarrage, shell, refus d'écriture, statut Git, arrêt, apply et reprise.
 
 `python -m unittest discover -s scripts/tests` : PASS, 26 tests synthétiques; contrôles documentaires et `git diff --check` : PASS. Runtime Podman réel, USER et intégration restent NOT_RUN. Qualification indépendante requise sur ce nouveau candidat.
+
+## 17. Qualification indépendante et recette
+
+QA distincte `infra002_qa`, Terra Medium sélectionné en repli.
+Luna (`gpt-6-luna`) n'était pas proposé par le lanceur. Aucun corpus réel
+n'a été utilisé.
+
+| Candidat | Verdict | Résultat |
+|---|---|---|
+| `26358272e8fce183af3b57fbc2b62d899939904c` | FAIL | 19 tests. Le réglage n'était pas relu depuis le fichier local et un échec d'inspection après up laissait le runtime actif. |
+| `e301517f6b3f7871430f26fdf00c4a2cbcb5bd73` | FAIL | 24 tests. Relecture de .env et retrait du runtime confirmés en simulation. Un chemin Unicode suivi et absent sur disque échappait au contrôle à cause du format de sortie Git. |
+| `156cb77a79cc1d9eab491e103107cad923d54c98` | FAIL | 26 tests. Le refus du chemin Unicode passe sur Git réel avec un dépôt factice. La garde de .env suivi est contournée si QA_PRIVATE_SOURCE existe dans l'environnement, y compris si sa valeur est vide. |
+
+Dernière reproduction indépendante : avec un état Git simulant un `.env`
+suivi, `start()` refuse sans variable et atteint `check()` avec
+`QA_PRIVATE_SOURCE` vide, sans interroger Git. Le clone suivant peut alors
+reproduire un fichier de configuration déjà indexé. Aucune donnée réelle n'a
+été lue ou clonée pour reproduire ce problème.
+
+Commandes QA : `python -m unittest discover -s scripts/tests` (26 OK),
+`python docs/migration-native/check.py` et `python scripts/check-doc-links.py`
+(PASS, exception historique documentée), `git diff --check` (PASS).
+Les tests couvrent les arguments de montage et l'inspection en simulation, les
+refus de sources et destinations, l'absence de configuration et la protection
+de la retraite. Podman et podman-compose indisponibles : lecture seule effective,
+redémarrage, renouvellement après apply et export dans ce cycle restent NOT_RUN.
+
+La [recette USER factice](../../agent.md#optional-private-pdf-corpus-mount) couvre
+lecture, refus d'écriture, ignore Git, arrêt, reprise, apply et désactivation.
+USER NOT_RUN, intégration PENDING. Après deux cycles FIX–QA, réservation
+rendue, ticket BLOCKED. Arbitrage attendu pour corriger et requalifier le
+refus d'un .env suivi sur tous les modes de démarrage. Aucun changement de
+l'acceptation ou des preuves historiques d'INFRA-001.

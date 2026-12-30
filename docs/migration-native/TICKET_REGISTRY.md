@@ -151,7 +151,7 @@ Voir le [modèle par fonctionnalité](FEATURE_TICKET_TEMPLATE.md) et les [briefs
 | [WORKFLOW-001](tickets/WORKFLOW-001.md) | Codex | VALIDATED | agent/20261228T095356153328Z |
 | [INFRA-001](tickets/INFRA-001.md) | Codex | VALIDATED | agent/20261229T184544577775Z |
 | [QA-CORPUS-001](tickets/QA-CORPUS-001.md) | dev corpus | REVIEW | agent/20261230T144910878245Z |
-| [INFRA-002](tickets/INFRA-002.md) | infra002_dev | IN_PROGRESS | agent/20261230T183038742689Z |
+| [INFRA-002](tickets/INFRA-002.md) | infra002_dev | BLOCKED | agent/20261230T183038742689Z |
 
 **30 décembre 2026 · remise QA-CORPUS-001.** Candidat corrigé `011a0f291123e786f5a6d95c58a3992382025e68`, QA indépendante sur `4ce349b02c1dff049d35f6bb3de69e3c46ef6dff`, rapport `faf03c7`. Contrôles publics et correctif rejoués ; verdict global PARTIAL, Q01 privé NOT_RUN, USER NOT_RUN et intégration PENDING. Au prévol, une recherche de noms a retourné trois chemins dans le `/workspace` de la session ; `git check-ignore` les a reconnus ignorés et `git ls-files` n'a retourné aucun fichier suivi sous ce répertoire. Ces commandes ne démontrent ni présence sur le workspace hôte, ni copie conforme, ni persistance après la session. Aucune lecture ni empreinte des fichiers privés n'a été effectuée ; voir la [rectification](tickets/QA-CORPUS-001.md#rectification-du-prévol-des-références-privées). Réservation de réalisation rendue ; arbitrage sur Q01 et recette mainteneur restent à faire. Aucune parité produit déduite.
 
