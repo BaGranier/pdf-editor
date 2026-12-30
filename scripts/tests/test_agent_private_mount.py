@@ -100,12 +100,40 @@ class PrivateMountTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             agent.validate_private_destination()
 
-    def test_tracked_env_refused_before_prepare(self):
-        with patch.dict(os.environ, {}, clear=True), patch.object(agent, 'git', return_value='.env\0'), patch.object(agent, 'prepare') as prepare, patch.object(agent, 'check') as check:
-            with self.assertRaisesRegex(ValueError, 'tracked'):
-                agent.start()
-            prepare.assert_not_called()
-            check.assert_not_called()
+    def test_tracked_env_is_refused_before_clone_for_all_overrides(self):
+        subprocess.run(['git', 'init', '-q', str(self.root)], check=True)
+        env_file = self.root / '.env'
+        env_file.write_text('synthetic configuration\n')
+        subprocess.run(['git', '-C', str(self.root), 'add', '.env'], check=True)
+        for missing in (False, True):
+            if missing:
+                env_file.unlink()
+            for value in (None, '', str(self.source)):
+                with self.subTest(missing=missing, value=value):
+                    environment = {} if value is None else {'QA_PRIVATE_SOURCE': value}
+                    with patch.dict(os.environ, environment, clear=True), \
+                         patch.object(agent, 'check') as check, \
+                         patch.object(agent, 'prepare') as prepare:
+                        with self.assertRaisesRegex(ValueError, 'tracked'):
+                            agent.start()
+                        check.assert_not_called()
+                        prepare.assert_not_called()
+
+    def test_ignored_env_and_absent_configuration_allow_prepare(self):
+        subprocess.run(['git', 'init', '-q', str(self.root)], check=True)
+        (self.root / '.gitignore').write_text('.env\n')
+        env_file = self.root / '.env'
+        for present in (True, False):
+            if present:
+                env_file.write_text('synthetic configuration\n')
+            else:
+                env_file.unlink()
+            with self.subTest(present=present), patch.dict(os.environ, {}, clear=True), \
+                 patch.object(agent, 'check'), \
+                 patch.object(agent, 'prepare', side_effect=RuntimeError('prepare reached')) as prepare:
+                with self.assertRaisesRegex(RuntimeError, 'prepare reached'):
+                    agent.start()
+                prepare.assert_called_once()
 
     def test_overlay_and_mount_mismatch(self):
         observed = {}

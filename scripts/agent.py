@@ -1461,9 +1461,7 @@ def update(provider: str | None, version: str | None) -> None:
 
 def start() -> None:
     # Check before prepare can clone a tracked host configuration. Do not read it.
-    if "QA_PRIVATE_SOURCE" not in os.environ and git(
-        ROOT, "ls-files", "-z", "--", ":(literal).env", isolated=True
-    ):
+    if git(ROOT, "ls-files", "-z", "--", ":(literal).env", isolated=True):
         raise ValueError("Host .env is tracked; persistent private configuration is unsafe.")
     check()
     session = prepare()
