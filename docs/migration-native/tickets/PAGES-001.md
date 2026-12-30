@@ -273,3 +273,101 @@ Inscrire le ticket au registre et conserver les rapports de tentative selon WORK
 Un PAGES-001 accepté ne clôture pas automatiquement MIG-MVP-004 ni les limitations de greffe, OCR, biffage ou distribution. Actualiser FEATURE_PARITY.md uniquement sur les capacités effectivement démontrées.
 
 Créer des commits locaux cohérents. Aucun push, aucun changement de branche, aucune intégration non autorisée, aucune modification des PDF originaux. Le visa et la clôture suivent la convention du mainteneur, sans transformer un NOT_RUN en PASS.
+
+## Rapport de réalisation DEV du 30 décembre 2026
+
+Candidat produit `e593d37069e3db9edb05ae007f9f8a41dc66925a`, sur
+`agent/20261230T201626258920Z`. Base centrale
+`9a95b260b033347da03a9d62a978c3743451f9f2`. Référence du diagnostic et
+réservation `2a503ed91d1c846f5a8d53f2120a173b44187530`. Exécutant
+`pages_dev`. Profil demandé Sol High, modèle et effort effectifs non
+attestés directement dans cette phase. Verdict DEV **IMPLEMENTED**, avec la
+limite de qualification P12 détaillée ci-dessous. QA indépendante et recette
+USER **NOT_RUN**, intégration **PENDING**. Aucun document privé utilisé.
+Les commits de corpus `fe48147` et de correctif d’oracle `ee21c47` sont
+ancêtres de la réservation. Le coordinateur a confirmé leur usage avec le
+rejeu public. Les objets Git historiques `011a0f2…` et `4ce349b…` étaient
+indisponibles, et le verdict QA historique PARTIAL reste applicable.
+
+### Diagnostic avant et matrice après
+
+Le Core de référence a été compilé depuis le SHA de réservation. Les
+capacités déclarées proviennent du Core réel. Le comportement initial
+des commandes provient de la lecture du câblage de l’interface et de ces
+capacités. Aucun dialogue système ni WebView n’a été exécuté pour cette
+mesure. Les refus Core ont produit zéro octet. Les preuves sont conservées
+dans `data/output/PAGES-001/dev/before/`. La matrice et la relecture
+initiales portent les empreintes suivantes.
+
+- `matrix.tsv` · `bda1bd8b0ee5f085403928ef78b5d249c5b9b346e20efc764aa490bcb6173ba1`.
+- `oracles.txt` · `85cd390d3b7a2c85210e4f07f70dd94e66ce5f3c67e922befc1355ede0e33ade`.
+- `corpus.json` · `d0cd3f733d12baa803eddb9d9e88bed7548fecb4e13a4a7ec989108361a2d850`.
+
+| Critère et témoin | Référence | Candidat DEV |
+|---|---|---|
+| P01–P03 · C01, suppression simple, multiple, de page annotée et de cibles | UI désactivée. Core `Preserve { reorder: false }` puis `Unsupported`. L’arbre de noms imbriqué et l’action d’ouverture par nom dépassaient les analyseurs de la base. | Core et relecture indépendants PASS. P04 isolée, P05 nommée, P01 cible d’ouverture et parent de signets, puis P03/P06 dont une page annotée. Un lien dont la cible disparaît garde sa géométrie et son apparence. Les signets restants pointent vers les mêmes occurrences. |
+| P04–P05 · C01, duplication, retrait d’une copie et historique | Boutons désactivés, et l’action de duplication ne traitait qu’une page lorsque l’UI sélectionnait une plage. Core `Unsupported`. | PASS Core et oracles sur les copies simples et multiples, copie précédant l’original et copie seule après suppression de l’original. Parent/pop-up indépendants et édition du texte d’une note limitée à la copie dans le Core. Tests frontend PASS pour suppression d’une copie, undo/redo et onglets isolés. |
+| P06 · C02 sain, supprimer et dupliquer | P02 disponible, exports relus avec texte et pixels identiques. P01 épinglée à cause du signet, Core `Unsupported`. | PASS sur P02 et sur suppression de P01. Le signet devenu sans cible est retiré. Les superpositions et le texte de chaque occurrence restent identiques. |
+| P07 · C02, référence de signet absente | UI autorisée, Core `Organize` et exports générés. pypdf signale `PdfReadError` à la résolution de `/Outlines` malgré QPDF 0 et un contenu visuel inchangé. | PASS du refus de suppression et de duplication, plus insertion indisponible. `/Outlines` est le motif explicite remonté à l’interface. Les chemins historiques de rotation et de déplacement sur ce témoin restent PARTIAL et peuvent conserver l’anomalie d’origine. |
+| P08 · C03 raster, couche invisible et hybride | P02 supprimable et dupliquable sur les trois profils. Texte et pixels par occurrence relus. | PASS sur les six exports. Pixels et flux de contenu identiques, y compris les opérateurs de couche invisible et le marquage vectoriel, et géométrie et texte Poppler stables. |
+| P09 · C01, insertion vierge après P04 recadrée et tournée | Aucune commande UI. Primitive Core injoignable sur C01 à cause de `Preserve`. | PASS Core et oracles. Boîtes et rotation conservées, ressources vides, texte et annotations absents, raster blanc à 144 DPI. Miniature et undo/redo exercés en frontend simulé. |
+| P10 · déplacement, rotation, formulaires et onglets | Déplacement C01 refusé par le Core. Rotation C01 exportée et relue avec `/Rotate 90`. | Déplacement C01 PASS sur export et oracles. Rotation et formulaires historiques PASS en Rust. Onglets séparés PASS dans le test frontend. Greffe historique rejouée en Rust dans son périmètre antérieur. |
+| P11 · limites et restrictions | Dernière page et graphes inconnus refusés. Détection imparfaite de l’anomalie C02. | Suppression de toutes les pages refusée dans l’UI et le Core. Page à widgets qualifiés conservée lors d’une autre suppression, copie du widget refusée. Tests historiques de permissions, signature, graphes actifs et xref réparée PASS. |
+| P12 · vraie WebView, export et dialogue | NOT_RUN. | NOT_RUN. Le test du shell s’arrête au préalable système `gobject-2.0.pc` (code 101). WebKitGTK et session graphique absents de l’environnement testé. Le test de l’interface simule l’ouverture, et les exports relus sont produits par le Core. |
+
+### Résultats et reprise
+
+Debian 12 x86-64, Rust et Cargo 1.90.0, libclang 18.1.1, Node 22.22.0,
+npm 10.9.4, Python 3.12.16, Pillow 11.3.0, pypdf 6.14.2, QPDF 11.3.0 et
+Poppler 22.12.0. Cache local sous `.cache/PAGES-001`, commandes de
+configuration dans `.cache/PAGES-001/tasks/core-env.sh`. Le profil MuPDF
+reste celui du lockfile. Les dépendances produit sont inchangées.
+
+- Synthétique initial · `oracle.py suite` code 0, cinq SAIN et un
+  NÉGATIF_DÉTECTÉ. Le relevé du Core de référence et ses oracles utilisaient
+  `.cache/PAGES-001/tasks/{probe.rs,matrix.sh,matrix.tsv}`. La suite web
+  initiale comptait 503 PASS et un test de présentation en échec. Le rejeu
+  isolé de ce fichier est passé 3/3.
+- Rust · `cargo fmt -p pdf-core -p pdf-studio-local --check`,
+  `cargo test --locked -p pdf-core`, `cargo build --locked -p pdf-core --lib`
+  et `cargo clippy --locked -p pdf-core --all-targets -- -D warnings`,
+  codes 0. Core 25 tests réussis, zéro omis.
+- Oracles · la [recette reproductible](../../../experiments/migration-native/PAGES-001/README.md)
+  relit 21 exports du candidat. L’injection d’un lien explicitement redirigé
+  est détectée par l’oracle sémantique malgré QPDF 0. Ruff format et check
+  réussis. Sorties et rapport JSON filtré conservés sous
+  `data/output/PAGES-001/dev/rejeu.IwCade/`. SHA du rapport JSON
+  `d20fb33ee33b7a990b8e4f8609697b487d18073ba6971f1e6f6fd6bd0038b61b`. SHA du
+  témoin injecté `8fe899ad6923f00f4047aa9949eecf080e7fc16e0d9fe2438df8b44a2775aed5`.
+- Frontend · `npm ci`, `npm run typecheck`, `npm run typecheck:e2e`,
+  `VITE_NATIVE_MVP=1 npm run build` et
+  `npm test -- --run --maxWorkers=2` codes 0, 506 tests sur 91 fichiers.
+  Les deux tests ciblés d’organisation
+  utilisent les composants réels avec l’ouverture simulée. La version bâtie
+  émet l’avertissement Vite habituel sur la taille des chunks.
+- Shell · `cargo test --locked -p pdf-studio-local --features native-mvp --lib`,
+  code 101. Log local `data/output/PAGES-001/dev/shell-tests.log`. Les
+  essais Playwright complets, la WebView réelle, le dialogue, le profil
+  installé et les recettes des autres systèmes restent NOT_RUN.
+- DOC · contrôleur du programme et liens, SHA des 34 fixtures historiques,
+  contrôle Git et format. 71 tickets, 104 arêtes, 1 123 liens de migration,
+  1 614 liens internes et zéro cassé, exception historique documentée.
+  Les sources du corpus sont de nouveau vérifiées
+  contre le manifeste par l’oracle candidat. Les tests ne modifient aucun PDF
+  versionné.
+
+Les copies se placent à la suite de la plage, dans l’ordre de sélection.
+Les références entrantes conservent l’objet de l’original, y compris si une
+copie le précède. Les pages à libellés explicites gardent leur libellé et
+une page vierge prend `Vierge N`, selon son ordre dans le plan. Sans
+libellé explicite, la numérotation est positionnelle. La page vierge reprend
+l’affichage et les boîtes de la référence et devient éditable après export
+et réouverture. Les changements proposés utilisent l’historique isolé de
+l’onglet. Les refus annoncés par les capacités Core sont appliqués avant le
+brouillon. Une erreur de composition imprévue se signale à l’export dans le
+brouillon existant. Les objets inutilisés peuvent subsister dans le conteneur
+après retrait de pages, ce qui exclut une garantie d’effacement confidentiel.
+
+Remise au relecteur indépendant sur le SHA candidat. La checklist USER de la
+section 6 reste à exécuter après qualification. Le passage à PAGES-002
+reste soumis à la décision du mainteneur et à la clôture applicable.

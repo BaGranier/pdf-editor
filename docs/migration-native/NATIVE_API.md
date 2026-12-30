@@ -1,5 +1,31 @@
 # Faisabilité Rust et C au 15 décembre 2026
 
+## Organisation intradocument proposée le 30 décembre 2026
+
+Le candidat [PAGES-001](tickets/PAGES-001.md#rapport-de-réalisation-dev-du-30-décembre-2026)
+conserve le couple IPC/moteur `1.1` et `mupdf-1.27.2-rs-0.8.0`.
+`native_info` ajoute `canInsertBlank` et `organizationRestriction`. Ce
+dernier distingue le catalogue, les objets des pages, les libellés, les
+destinations, les signets et le graphe d’annotations ou de champs lorsque la
+suppression, la duplication et l’insertion ne sont pas qualifiées.
+`canDelete` et `duplicablePages` permettent de refuser une page portant des
+widgets tout en autorisant les pages passives du même document.
+
+Les identifiants `pN`, `pN-copyR` et `pN-blankR` conservent leur sens même
+si une copie précède l’original ou lui survit. Les destinations visant
+l’original demeurent liées à celui-ci. Si l’occurrence est retirée, le Core
+élague sa destination nommée, retire son action d’ouverture, neutralise les
+liens concernés et conserve les signets parents utiles comme rubriques.
+Les copies ont leurs propres dictionnaires de page et d’annotation. Les
+apparences et autres ressources immuables peuvent rester partagées.
+
+La page vierge est insérée après la page active. Elle reprend ses boîtes, son
+unité et son orientation affichée, avec des ressources vides. En présence de
+libellés explicites, les pages existantes et leurs copies conservent leur
+libellé et les pages vierges reçoivent `Vierge 1`, `Vierge 2` et ainsi de
+suite dans l’ordre du plan. En l’absence de `PageLabels`, la numérotation
+ordinaire reste positionnelle.
+
 ## Évolutions du 27 décembre 2026
 
 Le contrat ci-dessous s’ajoute à celui du 24 décembre. Le couple IPC/moteur reste `1.1` et `mupdf-1.27.2-rs-0.8.0`.
