@@ -368,3 +368,26 @@ user: NOT_RUN
 integration: PENDING
 next_action: Arbitrage mainteneur sur Q01 et recette du corpus synthétique.
 ```
+
+### Rectification du prévol des références privées
+
+À la suite du signalement du mainteneur : les trois PDF étaient absents du
+workspace hôte après QA-CORPUS-001. La mention antérieure de leur « présence »
+était trop large ; elle ne permettait pas de conclure à leur présence sur
+l'hôte ou à leur conservation après la session.
+
+Dans le `/workspace` du contexte d'exécution de la session, `rg --files
+--hidden --no-ignore` filtré sur les trois noms a retourné trois chemins.
+`git check-ignore` a retourné ces chemins comme ignorés ; `git ls-files` sur
+le répertoire privé n'a retourné aucun fichier suivi. `git check-ignore`
+contrôle des règles Git et ne prouve pas à lui seul l'existence des fichiers.
+Ces observations ne prouvent ni l'identité ou le contenu des fichiers, ni
+leur origine, leur intégrité, une copie vers l'hôte ou leur présence après
+la session. Aucune empreinte avant/après, inspection du contenu, vérification
+du montage ou contrôle du workspace hôte n'a été effectué. La cause de
+l'absence signalée n'est pas établie.
+
+Q01 privé demeure **NOT_RUN** ; les résultats et SHA de qualification du
+corpus synthétique restent inchangés. Cette rectification ne constitue ni une
+nouvelle campagne QA, ni une recette USER, ni une intégration. Aucun PDF privé
+n'a été modifié dans le cadre de cette rectification.
