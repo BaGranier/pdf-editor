@@ -17,3 +17,11 @@ nouveau clone après apply, absence du montage dans Git et les archives.
 Distinguer contrôles simulés et exécution réelle. Préparer une recette USER
 courte. DEV et FIX Terra Medium, QA Luna si disponible ou Terra Medium distinct.
 Aucun build produit, nettoyage réel, push ni intégration.
+
+## 16. Réalisation DEV — 30 décembre 2026
+
+- Base de réservation `72869d3e6c28d240cdd2106fdfb20fa1b360592a`, référence centrale `c82d66dce349677b6ef381243fc4e11de380f910`; branche `agent/20261230T183038742689Z`. Réalisation `2635827` (SHA complet à relever par Git). DEV `infra002_dev`; environnement Linux, sans corpus réel.
+- Montage optionnel généré uniquement au démarrage, source et destination contrôlées, lecture seule et sans relabel. Changement d'un runtime actif refusé. Arrêt et apply indépendants de la configuration. Retraite historique refusée en présence d'une copie privée; aucune copie existante supprimée. Le choix reste dans l'environnement hôte et doit être fourni à chaque démarrage, y compris après renouvellement.
+- `python -m unittest discover -s scripts/tests` : PASS, 19 tests synthétiques; overlay, refus et archives simulés. `python scripts/check-doc-links.py` : PASS, 1 606 liens, exception documentée existante. `python docs/migration-native/check.py` : PASS, 71 tickets, 1 119 liens. `git diff --check` : PASS. Aucun build produit.
+- Podman absent de PATH : montage réel, permissions hôte, redémarrage, apply et nouveau clone réels NOT_RUN; les simulations ne constituent pas une qualification runtime. Aucun fichier privé inspecté, déplacé ou supprimé. La recette USER synthétique figure dans `docs/agent.md`.
+- Proposition DEV : REVIEW. QA indépendante, USER et intégration restent à réaliser séparément sur le candidat transmis; aucune validation ni intégration déclarée ici.
