@@ -1,0 +1,275 @@
+# PAGES-001 — Organisation intradocument des PDF complexes
+
+**Famille :** PAGES  
+**Priorité :** P0  
+**Statut initial :** à réserver  
+**Profil cible :** desktop natif Tauri / PDF Core Rust / MuPDF  
+**Orchestrateur :** Sol Medium  
+**DEV :** Sol High  
+**QA indépendante :** Luna si disponible ; Terra Medium en repli  
+**FIX :** Sol Medium ou Sol High selon la difficulté  
+**USER :** mainteneur
+
+## 1. Contexte et objectif
+
+MIG-MVP-004 reste PARTIAL. Sur douze PDF complexes non protégés de sa campagne, la rotation a été obtenue sur douze, le déplacement sur sept, mais la suppression et la duplication sur un seul. Le mainteneur a constaté que certaines opérations ordinaires d'organisation ne répondent toujours pas à ses besoins, notamment l'ajout et la suppression de pages.
+
+Le ticket QA-CORPUS-001 a fourni six PDF synthétiques, des attentes indépendantes et des oracles vérifiés. INFRA-002 permet de mettre à disposition les trois références privées hors Git par montage optionnel en lecture seule. La qualification du montage après renouvellement par agent-apply reste à consigner séparément. Ne pas traiter ces tickets comme une preuve de qualification du produit.
+
+**Objectif de PAGES-001 :** rendre utilisables les modifications du nombre et de l'ordre des pages dans un même document, sans corruption silencieuse du catalogue, des relations, des annotations ou du contenu des pages restantes.
+
+Priorités :
+
+1. Suppression d'une ou plusieurs pages.
+2. Duplication d'une ou plusieurs pages dans le même PDF.
+3. Insertion de page vierge, notamment à partir de la primitive native existante si son état est confirmé.
+4. Non-régression du déplacement, de la rotation, de l'annulation/rétablissement et de l'export.
+
+**Découpage assumé :** ce mandat couvre les opérations intradocument. L'ajout depuis un autre PDF, l'extraction vers un nouveau document et la fusion interdocument relèvent de PAGES-002. Ne pas élargir le présent ticket à la greffe générale.
+
+## 2. Inspection préalable, diagnostic et réservation
+
+Depuis la racine :
+
+```bash
+git status --short
+git branch --show-current
+git rev-parse HEAD
+git log -5 --oneline
+```
+
+Lire les instructions applicables et inspecter les documents et fichiers réellement concernés :
+
+- `AGENTS.md`, `docs/migration-native/AGENTS.md`, `docs/agent-workflow.md`, registre et modèle de ticket par fonctionnalité ;
+- `docs/features/README.md`, `FEATURE_PARITY.md`, `TEST_STRATEGY.md`, `NATIVE_API.md` et les contrats de publication/intégrité ;
+- MIG-103/104 et rapports MIG-MVP-003/004 pertinents, sans relire tout le backlog ;
+- `experiments/migration-native/QA-CORPUS-001/README.md`, `manifest.json`, `expectations.json`, générateur, `oracle.py` et tests ;
+- les fixtures et oracles historiques pour organisation, labels, liens, signets, annotations, géométrie, formulaires et catalogues complexes ;
+- les modules Core de navigation, relations, édition et composition, les contrats IPC, l'adaptateur natif et la couche interface/historique de l'organisation.
+
+Vérifier l'état réel du dernier candidat, de la référence centrale et des tickets préparatoires. Le mainteneur a accepté le passage à PAGES-001 ; consigner cette décision selon le registre, en préservant les résultats NOT_RUN et les réserves existantes. Ne pas déclarer une intégration ou un visa humain non démontré. Réserver PAGES-001 conformément au workflow en vigueur, sans réservation concurrente.
+
+### Diagnostic obligatoire avant modification
+
+Reproduire les cas pertinents sur les fixtures synthétiques actuelles. Établir une matrice **avant/après**, opération par opération, distinguant :
+
+- opération disponible ou désactivée dans l'UI ;
+- refus avant mutation du plan, ou échec lors de la composition/publication ;
+- résultat de l'export et réouverture indépendante ;
+- type de restriction réellement invoqué : permission, signature, relation, catalogue, widget, structure balisée, anomalie d'objet ou autre ;
+- comportement de la version de référence historique si elle existe localement et est pertinente, sans modifier cette référence.
+
+Identifier les limitations du Core et celles de l'UI. Ne pas considérer un refus générique ou un bouton désactivé comme une preuve de compatibilité. Ne pas extrapoler à partir d'une simple ouverture.
+
+Si un cas décrit par le mainteneur n'est pas reproductible, consigner le diagnostic et ne pas inventer une cause. Conserver les preuves des échecs initiaux.
+
+## 3. Périmètre contractuel
+
+### A. Identité des pages et état de l'éditeur
+
+Réutiliser le modèle natif de plan/document existant. Une page doit être identifiée par son occurrence stable dans le plan, indépendamment de son index courant.
+
+- Suppression : seules les occurrences sélectionnées sont retirées.
+- Duplication : chaque nouvelle occurrence a une identité distincte ; son contenu et ses boîtes restent ceux de la page d'origine.
+- Insertion : la nouvelle page reçoit une identité distincte.
+- Déplacement et rotation : préserver les identités des pages restantes.
+- Les plans, historiques et états dirty des onglets ouverts restent indépendants.
+- Une opération réussie est annulable/rétablissable conformément aux mécanismes existants ; une opération refusée ne crée ni entrée d'historique, ni dirty state, ni changement de sélection trompeur.
+- Après modification, maintenir une sélection et une page visible cohérentes. Après suppression, sélectionner la page suivante disponible, ou la précédente si la dernière a été retirée. Ne pas laisser un index obsolète.
+- Interdire la suppression de toutes les pages si le modèle produit ne supporte pas un document vide. Refus avant mutation, explication claire.
+
+### B. Suppression de pages
+
+Permettre la suppression d'une ou plusieurs pages sur les catalogues passifs des profils qualifiés.
+
+Pour les pages conservées :
+
+- préserver contenu texte, raster et vectoriel, ressources, boîtes, rotations et apparences ;
+- préserver annotations et liens qui ne sont pas affectés par la suppression ;
+- maintenir les destinations et signets pointant vers les mêmes **contenus**, même si leur numéro de page change ;
+- préserver les hyperliens externes passifs existants sans les activer ;
+- conserver les labels logiques des occurrences restantes, en adaptant les entrées PageLabels au nouvel ordre si nécessaire.
+
+#### Politique pour une destination dont la page est supprimée
+
+Le retrait d'une page ne doit ni laisser une référence pendante créée par l'opération, ni rediriger silencieusement le lecteur vers une autre page.
+
+Politique proposée pour les catalogues passifs qualifiés :
+
+1. Retirer les destinations nommées qui pointaient vers la page supprimée ; préserver les destinations valides, leur résolution et les structures nécessaires.
+2. Neutraliser ou retirer les actions/liens internes qui pointaient uniquement vers cette destination ou page supprimée. Préserver, autant que possible, le contenu et l'apparence non concernés sur la page source.
+3. Pour un signet dont la cible disparaît : retirer son action/destination ; retirer une feuille devenue sans objet, ou conserver un parent comme rubrique non navigable s'il possède encore des descendants valides. Préserver les descendants et leur ordre.
+4. Si l'action interne d'ouverture pointait vers une page supprimée, retirer cette action plutôt que rediriger silencieusement.
+5. Les références valides restent inchangées sémantiquement.
+
+Documenter les conséquences précisément. Le traitement ne constitue pas un biffage sécurisé du contenu supprimé. Ne jamais prétendre qu'un retrait de page efface tous les résidus confidentiels du conteneur PDF.
+
+Si un type de relation ne peut pas être traité correctement, refuser **l'opération concernée** sans modifier le plan ou le document, et préciser le motif. Ne pas retirer silencieusement l'ensemble du catalogue pour éviter la difficulté.
+
+### C. Duplication de pages
+
+Permettre la duplication d'une sélection dans le même PDF, via le parcours existant.
+
+- Les copies apparaissent après la sélection ou selon la convention actuelle clairement définie et vérifiée.
+- La duplication doit créer des occurrences distinctes, y compris au niveau des objets page du PDF exporté lorsque nécessaire, pas simplement répéter une référence page invalide.
+- Préserver intégralement le contenu, la géométrie, le rendu et les annotations passives compatibles.
+- Les annotations propres à l'occurrence dupliquée doivent être rattachées à celle-ci et rester indépendantes de l'original (y compris les relations parent/pop-up si elles existent dans les témoins pris en charge).
+- Les ressources immuables peuvent rester partagées. Ne pas imposer une duplication coûteuse de tous les flux et ressources.
+- Les liens de la copie gardent par défaut leurs cibles logiques d'origine. Les références entrantes, signets et destinations nommées existants ne sont pas dupliqués ni redirigés automatiquement.
+- Préserver le label de l'occurrence d'origine sur la copie lorsque le format le permet ; documenter toute convention différente indispensable à la cohérence du produit.
+- Vérifier l'indépendance des occurrences : supprimer ensuite une copie ou modifier son état de page ne doit pas altérer l'original.
+
+Les widgets, champs et actions de formulaires nécessitant une duplication complexe ne sont pas à déclarer compatibles sans preuve. Préserver les formulaires non ciblés et les fonctionnalités déjà qualifiées.
+
+### D. Insertion d'une page vierge
+
+Inspecter l'état de la primitive native de page vierge et le parcours éventuellement existant dans l'UI. Mettre à disposition une insertion simple, dans le même document, avec un contrôle minimal cohérent avec l'interface actuelle.
+
+- Insérer après la page active, ou avant/après si une convention UI déjà existante le prévoit.
+- Ne pas introduire de nouvelle architecture : réutiliser le plan, l'historique et l'export natifs.
+- La nouvelle page doit être réellement vierge, sans texte, annotation, formulaire ou ressource héritée invalidement.
+- Utiliser des dimensions et une orientation cohérentes avec la page de référence active ; définir le comportement de CropBox/MediaBox et rotation de façon explicite. À défaut de référence applicable, utiliser le format par défaut du produit.
+- Préserver l'ordre, les relations et le rendu des autres pages ; attribuer un label déterministe conforme à la convention documentée.
+- Undo/redo, miniatures, sélection, dirty state et export/réouverture fonctionnent comme pour les autres opérations.
+
+Aucune refonte de l'interface. Si l'insertion vierge exige une extension d'architecture disproportionnée ou que le Core ne peut pas la soutenir, isoler le blocage, conserver la portée principale et demander un arbitrage ; ne pas annoncer un PASS sur l'insertion non livrée.
+
+### E. Compatibilité, restrictions et intégrité
+
+Périmètre minimal à qualifier positivement : documents non protégés à catalogue passif, liens directs/nommés, signets hiérarchisés, labels, annotations passives, ressources partagées, images et scans à couche textuelle visible ou invisible. Préserver les cas déjà qualifiés de formulaires et les témoins historiques utilisés par le produit.
+
+- Les permissions PDF, signatures cryptographiques, chiffrement et autres restrictions légitimes restent respectés. Ne pas leur substituer une édition permissive.
+- Les documents balisés, arbres de structure, AcroForms avec actions ou widgets complexes, XFA et graphes actifs ne doivent pas être déclarés entièrement supportés par défaut. Ne pas les dégrader silencieusement. Cibler les restrictions restantes à l'opération et au sous-graphe réellement affectés, avec diagnostic explicite. Documenter les limites et mandats futurs.
+- Pour le C02 négatif (référence passive invalide connue), distinguer l'anomalie initiale de l'opération. Étudier une prise en charge ciblée sûre (par exemple normalisation d'une référence d'outlines effectivement pendante et sans contenu récupérable) seulement si elle est démontrée. Préserver le contenu et les autres relations. Si impossible, fournir un refus localisé, documenter sa cause, garder cette compatibilité PARTIAL et ne pas annoncer qu'un simple affichage prouve l'édition.
+- Ne pas rasteriser des pages numériques pour simplifier la reconstruction ; préserver texte, couche invisible et contenu vectoriel.
+- Maintenir les exports transactionnels : fichier source jamais modifié ; destination nouvelle ou publication selon le contrat existant ; aucune sortie partielle présentée comme valide ; aucune altération du plan si le Core refuse l'opération.
+- Ne pas modifier le moteur PDF ou le runtime au-delà de ce qui est nécessaire à ces opérations ; pas de retour au backend Python de production.
+
+## 4. Corpus et stratégie de tests
+
+Utiliser le corpus synthétique public QA-CORPUS-001 :
+
+| Témoin | Usage |
+|---|---|
+| `report-navigation.pdf` (C01) | Catalogue, signets, destinations, labels, annotations, géométrie |
+| `slide-overlays.pdf` (C02 sain) | Ressources partagées, texte natif, superpositions, rendu |
+| `slide-missing-outline.pdf` (C02 négatif) | Référence passive anormale, politique de refus ou normalisation ciblée |
+| `scan-raster-only.pdf` | Préservation du scan et absence de texte |
+| `scan-invisible-text.pdf` | Préservation de la couche invisible et du raster |
+| `scan-hybrid.pdf` | Cohérence des types de pages et de la géométrie après organisation |
+
+Réutiliser les anciennes fixtures `workspace.pdf`, `complex.pdf`, formulaires passifs, PDF balisés et témoins utiles réellement présents. Ne pas remplacer ni régénérer silencieusement les fixtures versionnées. Si de nouveaux témoins sont nécessaires, les créer de zéro, avec provenance, attendu indépendant et négatifs ciblés.
+
+### Corpus privé
+
+Les trois PDF réels sont accessibles, si le montage est configuré, sous `/workspace/data/input/qa-private/`.
+
+Ils sont destinés à la recette indépendante du mainteneur. **Ne pas contourner les instructions AGENTS.md interdisant leur inspection par un agent.** Ne pas lire, copier, rasteriser, modifier ni transmettre leurs contenus si cela n'est pas explicitement autorisé par le protocole. Le corpus synthétique suffit à l'implémentation et à la QA. L'original de recette reste protégé en lecture seule ; les tests humains utilisent des copies et des destinations séparées.
+
+La recette USER sur les PDF réels est distincte de la réussite des tests synthétiques. Ne pas publier leurs noms réels, leurs extraits, hashes ou résultats confidentiels.
+
+### Scénarios d'acceptation
+
+Définir l'ordre attendu des identités indépendamment de la sortie produite. Exemple : A–B–C–D, suppression B → A–C–D ; duplication C → A–B–C–C'–D ; insertion vierge après B → A–B–V–C–D. Adapter aux identifiants réels de chaque fixture.
+
+| ID | Scénario | Critère obligatoire |
+|---|---|---|
+| P01 | Suppression simple puis multiple sur C01 | Ordre exact, nombre de pages, rendu des pages conservées et liens/labels non affectés |
+| P02 | Suppression d'une cible de lien/signets/destination sur C01 | Politique explicite ci-dessus, absence de référence pendante introduite, préservation des cibles et branches restantes |
+| P03 | Suppression d'une page annotée | Annotations de page supprimées avec l'occurrence ; autres annotations et relations valides conservées |
+| P04 | Duplication simple et multiple sur C01 | Identités et objets page distincts, contenu/boîtes/rendu, annotations et cibles conservés selon contrat |
+| P05 | Suppression d'une copie et undo/redo de la duplication | Original indépendant, historique et état cohérents |
+| P06 | Suppression et duplication C02 sain | Superpositions, texte natif, ressources graphiques/rendu conservés |
+| P07 | C02 négatif | Diagnostic avant mutation ou normalisation ciblée démontrée ; aucune aggravation ni perte silencieuse ; distinguer la portée réellement supportée |
+| P08 | Organisation des pages C03 | Préserver le raster, les propriétés visibles/invisibles du texte, le marquage et la géométrie des pages restantes/dupliquées |
+| P09 | Insertion vierge | Nouvelle page effectivement vierge, position/dimensions déterministes, export, undo/redo |
+| P10 | Opérations déjà qualifiées | Rotation/déplacement, onglets isolés, annotations/formulaires simples non ciblés ; aucune régression |
+| P11 | Refus légitimes et cas limites | Dernière page, source protégée, graphes réellement hors contrat ; refus explicite, plan/original/destination inchangés |
+| P12 | Parcours UI natif → Core → export → réouverture | Exécution réelle Tauri lorsque possible, pas seulement mock IPC ; signaler chaque environnement NOT_RUN |
+
+Exiger des succès sur les cas positifs P01–P06 et P08–P09 pour une validation complète du périmètre principal. Les cas volontairement incompatibles ou protégés sont évalués séparément. Ne pas gonfler le taux de réussite en comptabilisant les refus légitimes comme des opérations d'organisation réussies. Présenter les résultats avant/après par fixture et opération, avec motifs des refus.
+
+### Oracles indépendants
+
+Utiliser QPDF, pypdf et Poppler, dans le cadre prévu par QA-CORPUS-001 et les oracles historiques :
+
+- réouverture et validation structurelle de chaque export ;
+- identités, ordre et nombre de pages ;
+- relations et cibles sémantiques, labels, annotations et boîtes ;
+- texte et propriété des couches C03 ;
+- rendu comparé à la page/occurrence source correspondante, à résolution égale ; pour les changements intentionnels, établir l'attendu indépendamment ;
+- SHA des fixtures et sources synthétiques inchangés ;
+- défauts induits ou résultats négatifs ciblés pour prouver que les assertions détectent une régression.
+
+Respecter le contrat de l'oracle QA-CORPUS-001 : une comparaison de profil (`--profile-only`) ne prouve pas une équivalence visuelle. Utiliser une référence visuelle indépendante (`--visual-reference`) et la correspondance d'occurrences prévue par scénario pour affirmer la conservation du rendu. Ne pas prendre l'export candidat comme sa propre référence. Pour une page dont un lien apparent est intentionnellement neutralisé, identifier le changement attendu et vérifier toutes les zones non affectées.
+
+Si une fonction manque à l'oracle générique, ajouter une assertion complémentaire bornée et un négatif, sans affaiblir les contrôles du corpus.
+
+## 5. Workflow agents et budget
+
+Appliquer les relais de WORKFLOW-001 sur le même checkout.
+
+- ORCHESTRATEUR : Sol Medium, contrôle la réservation et transmet le mandat, le SHA et les chemins autorisés.
+- DEV : Sol High. Établit la matrice avant, inspecte les restrictions, implémente les correctifs localisés, ajoute les tests Rust et frontend ciblés, effectue les contrôles rapides.
+- QA : exécutant distinct en contexte neuf, reçoit le ticket immuable, le SHA candidat et les oracles. Tenter Luna via un identifiant vérifié si le lanceur le permet, sinon Terra Medium distinct. Ne pas présumer du modèle effectif sans attestation. Les tests mécaniques sont automatisés ; la QA vérifie réellement les exports, les cas négatifs et la conformité aux critères. Aucun changement de code produit par QA.
+- FIX : Sol Medium ou High selon difficulté ; reçoit l'anomalie et sa reproduction, corrige dans le périmètre, produit le nouveau SHA. Rejouer les tests affectés.
+- Au maximum deux cycles FIX → QA, puis arbitrage. Escalade Astra seulement si un blocage de graphe ou d'intégrité justifié ne peut être résolu sur le périmètre ; demander accord si l'escalade change significativement le coût ou le mandat.
+- USER : recette indépendante sur les postes et documents réels.
+
+Ne pas arrêter/appliquer/recréer la sandbox pendant les relais. Conserver les caches actifs et réutiliser les scripts existants. Éviter les suites historiques complètes sans rapport, sans omettre les contrôles natifs critiques.
+
+### Campagne de qualification
+
+Inspecter les commandes réellement disponibles dans les manifestes et guides. Typiquement :
+
+- tests Rust ciblés du Core et IPC, puis suite workspace native pertinente et Clippy pour le candidat QA ;
+- tests Vitest ciblés du plan/organisation/UI, lint/typecheck et build frontend si modifié ;
+- E2E natifs pertinents avec IPC simulée, en distinguant leurs limites ;
+- vrai smoke Tauri Linux (`npm --prefix apps/desktop run native:smoke` si la commande actuelle le confirme), et scénario organisation réellement exécuté par la WebView avec réouverture indépendante de ses exports ;
+- oracles et contrôles des fichiers exportés, intégrité des sources ;
+- contrôleur de registre, vérification des liens, `git diff --check`.
+
+Pour le vrai parcours Tauri, préciser si les dialogues sont instrumentés, si le runtime réel ou uniquement Chromium est utilisé. Ne jamais déclarer Windows/WSLg réel testé s'il ne l'est pas. Toute impossibilité d'environnement reste NOT_RUN avec recette USER ciblée. Ne pas exécuter des builds Windows/MSVC dans le conteneur Linux par défaut. Ne pas faire de publication ou packaging de release dans ce ticket.
+
+La QA doit être rattachée au SHA réellement testé. Si un commit produit est ajouté après QA, requalifier le candidat corrigé.
+
+## 6. Recette mainteneur — 10 à 20 minutes hors compilation
+
+Fournir une checklist concise et les commandes de démarrage réellement existantes, notamment `npm --prefix apps/desktop run native:smoke` / `native:start` ou l'équivalent Windows avec npm.cmd. Une seule compilation/smoke par plateforme concernée, puis lancement normal ; ne pas demander au mainteneur de réexécuter tous les oracles automatisés.
+
+Sur des copies des trois PDF réels, enregistrer dans des destinations neuves, séparées des originaux :
+
+1. C01 : supprimer une page ordinaire, puis une page portant une destination ou annotation si possible. Vérifier miniatures, ordre et sauvegarde ; rouvrir dans un lecteur distinct, contrôler les signets/liens restants.
+2. C01 : dupliquer une page, déplacer ou tourner la copie, annuler puis rétablir. Vérifier que l'original n'a pas changé et que la copie exportée a le bon ordre.
+3. C02 : supprimer et dupliquer une page. Vérifier que fond, texte sélectionnable et éléments graphiques sont préservés après réouverture. Si le catalogue anormal est refusé, relever l'explication précise.
+4. C03 : supprimer ou dupliquer une page scannée. Vérifier le nombre de pages, le rendu, la sélection du texte invisible et le marquage visuel sur les pages conservées.
+5. Insérer une page vierge dans un document, vérifier position, géométrie, undo/redo et export.
+6. Essayer de supprimer la dernière page restante : refus clair, aucune altération. Vérifier que deux onglets restent indépendants.
+
+Pour chaque opération : noter PASS / FAIL / NOT_RUN, préciser si le problème est un bouton désactivé, un refus Core, un échec d'export ou un résultat exporté incorrect. Les documents réels et preuves confidentielles restent locaux.
+
+À la prochaine intégration normale, demander au mainteneur de confirmer séparément que le montage INFRA-002 reste accessible après `make agent-stop`, `make agent-apply` et `make agent-codex`. Ce test de persistance ne doit pas être confondu avec la qualification produit.
+
+## 7. Hors périmètre
+
+- Import depuis un autre PDF, fusion, extraction et greffe interdocument : PAGES-002.
+- Restauration générale des structures balisées, édition avancée des formulaires, graphes actifs ou réparation universelle de PDF.
+- OCR natif, détection/édition du texte, biffage sécurisé, conversions, refonte du viewer/UI.
+- Modification de l'outillage Podman, archivage ou corpus privé.
+- Levée de MIG-001 BLOCKED, des restrictions de redistribution ou clôture globale du programme MIG-MVP-004.
+
+## 8. Rapport et remise Git
+
+Inscrire le ticket au registre et conserver les rapports de tentative selon WORKFLOW-001 :
+
+- branche, base, candidats, SHA QA et commits locaux ;
+- matrice avant/après, symptômes reproduits, causes établies, correctifs ;
+- comportement documenté des relations lors du retrait, de la duplication et de l'insertion ;
+- résultats structurels et visuels indépendants, critères testés, refus et limitations ;
+- couverture Core, frontend, IPC, vraie WebView et plateforme ; distinguer les simulations et NOT_RUN ;
+- modèle demandé/effectif si exposé, verdict DEV/QA/USER/intégration ;
+- checklist mainteneur et prochaine action vers PAGES-002.
+
+Un PAGES-001 accepté ne clôture pas automatiquement MIG-MVP-004 ni les limitations de greffe, OCR, biffage ou distribution. Actualiser FEATURE_PARITY.md uniquement sur les capacités effectivement démontrées.
+
+Créer des commits locaux cohérents. Aucun push, aucun changement de branche, aucune intégration non autorisée, aucune modification des PDF originaux. Le visa et la clôture suivent la convention du mainteneur, sans transformer un NOT_RUN en PASS.
