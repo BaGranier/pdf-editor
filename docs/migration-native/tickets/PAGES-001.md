@@ -483,3 +483,93 @@ local. Préserver les originaux et exclure du suivi et des rapports publics
 les documents, exports, extraits, empreintes et données confidentielles.
 Le refus du mainteneur demeure distinct des verdicts techniques et aucune
 intégration ou publication n'est autorisée.
+
+### Rapport DEV de reprise Core du 30 décembre 2026
+
+Réservation `3803c7d2370d35b8fdd5aee8b3a60e4534aa878d`, branche
+`agent/20261230T201626258920Z`, référence centrale
+`9a95b260b033347da03a9d62a978c3743451f9f2`. Candidat produit
+`1d30b2f6b6d0e029775675b73a615ccbc66a30d2`. DEV remis en REVIEW pour le
+périmètre compatible, avec un résultat privé PARTIAL. QA indépendante de
+reprise NOT_RUN, visa USER refusé sur la tentative précédente, intégration
+PENDING.
+
+#### Causes et limites
+
+- **T2 · destinations, rotation et déplacement.** `navigation::read_names`
+  accepte un dictionnaire `/Names` dont l’unique entrée est `/Dests`.
+  Une unique entrée `/JavaScript` dont la référence est libre dans la xref
+  entraîne donc le diagnostic `Destinations`. `preserve::inspect` imposait
+  aussi une identité indirecte positive et unique à chaque annotation.
+  Un dictionnaire de lien URI direct faisait tomber l’accès de `Preserve`
+  à `ReadOnly`. Le Core conserve maintenant les liens directs passifs dans
+  leur page, compare à la réouverture l’URI, le rectangle, la bordure et
+  les types, et laisse les gardes de permutation s’appliquer. La référence
+  libre se résout en valeur nulle pour ces gardes et reste libre après
+  export. Un arbre JavaScript résolu bloque encore le déplacement.
+  Un lien direct avec des actions en chaîne reste en lecture seule.
+- **T2 · suppression, duplication et insertion.** `Document::edit_occurrences`
+  refuse la cardinalité hors `Organize`. Après le garde de
+  `navigation::read_names`, une référence libre `/Outlines` échouerait aussi
+  au contrôle de dictionnaire de `navigation::outlines`. Les liens directs
+  déclencheraient ensuite le garde d’identité de `relations::inspect`.
+  Pour lever ces refus, il faudrait distinguer de façon fiable les entrées
+  libres des erreurs de chargement, établir quelles références du catalogue
+  peuvent être neutralisées, puis qualifier la copie indépendante des liens
+  directs et leur conservation après suppression. Le wrapper MuPDF peut
+  retourner une valeur absente dans les deux cas et n’expose pas le statut
+  de l’entrée de xref. La reprise conserve les références existantes.
+- **T3 · objets de page.** `qualifies_pages` rejetait la clé `/Thumb`.
+  Le Core admet maintenant un flux raster indirect et autonome avec
+  paramètres scalaires qualifiés. Les originaux et leurs copies conservent
+  le même flux, une page vierge n’en hérite pas et une référence non image
+  garde le refus de cardinalité. La garde de greffe limite cette extension
+  à l’organisation intradocument.
+
+#### Matrice Core avant et après
+
+Les cas sont exécutés avec les mêmes plans sur la réservation et sur le
+candidat. Chaque réussite produit un PDF rouvert, contrôlé séparément.
+
+| Cas | Rotation | Déplacement | Suppression | Duplication | Insertion |
+|---|---|---|---|---|---|
+| T1 | OK → OK | OK → OK | OK → OK | OK → OK | OK → OK |
+| T2 | Refus → OK | Refus → OK | Refus | Refus | Refus |
+| T3 | OK → OK | OK → OK | Refus → OK | Refus → OK | Refus → OK |
+| Lien direct passif seul | Refus → OK | Refus → OK | Refus | Refus | Refus |
+| Lien direct et références libres | Refus → OK | Refus → OK | Refus | Refus | Refus |
+| Arbre JavaScript résolu seul | OK → OK | Refus | Refus | Refus | Refus |
+| Lien direct et arbre JavaScript résolu | Refus → OK | Refus | Refus | Refus | Refus |
+| Lien direct avec chaîne d’actions | Refus | Refus | Refus | Refus | Refus |
+| Vignette raster incorporée | OK → OK | OK → OK | Refus → OK | Refus → OK | Refus → OK |
+| Référence de vignette non image | OK → OK | OK → OK | Refus | Refus | Refus |
+
+Sur les trois références privées, chaque refus ne produit aucun export et
+chaque tentative de suppression totale renvoie `InvalidPlan`. Les empreintes
+des originaux sont identiques avant et après le rejeu, selon le contrôle local.
+Les exports produits passent QPDF et la réouverture pypdf stricte.
+Le contrôle local vérifie ordre, identités, libellés, relations, géométrie,
+texte, pixels Poppler et vignette quand elle existe. La référence de rotation
+est produite par QPDF à partir de la source. Pour les coordonnées
+d’annotation, la comparaison tient compte de la précision numérique
+`f32` de MuPDF. Les preuves et exports privés restent dans les répertoires
+ignorés autorisés.
+
+#### Contrôles sur le candidat
+
+Linux x86_64, Rust 1.90.0, MuPDF 1.27.2, QPDF 11.3.0, Poppler 22.12.0,
+pypdf 6.14.2 et Pillow 11.3.0. Profil dev Core verrouillé, cache Cargo
+conservé, sans port ni service graphique.
+
+- `cargo fmt -p pdf-core --check`, `cargo test --offline --locked -p pdf-core`
+  (27 tests), `cargo clippy --offline --locked -p pdf-core --all-targets -- -D warnings`
+  et `cargo build --offline --locked -p pdf-core --lib` au code 0.
+- Les sept témoins de compatibilité sont reproductibles et vérifiés par
+  QPDF. [Leur oracle](../../../experiments/migration-native/PAGES-001/verify_compat.py)
+  valide onze exports et détecte le lien volontairement modifié dans une copie
+  structurellement valide. [L’oracle du corpus historique](../../../experiments/migration-native/PAGES-001/verify.py)
+  valide ses 21 exports et détecte la redirection volontaire d’un lien.
+  Rapports synthétiques sous
+  `data/output/PAGES-001/candidate-1d30b2f.S2Dp7c/`.
+- Profil DOC au code 0 à la réservation et sur la remise. Le parcours
+  graphique et la recette mainteneur restent distincts de ce rejeu Core.
