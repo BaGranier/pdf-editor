@@ -488,6 +488,13 @@ def stop_session_runtime() -> None:
 
 
 def retire_session() -> Path:
+    # Never move a controlled copy into the historical complete-clone archive.
+    destination = WORKSPACE / "data/input/qa-private"
+    for path in (WORKSPACE / "data", WORKSPACE / "data/input", destination):
+        if path.is_symlink() or os.path.ismount(path) or (path.exists() and not path.is_dir()):
+            raise ValueError("Private corpus destination is unsafe; inspect it before archiving.")
+    if destination.exists() and any(destination.iterdir()):
+        raise ValueError("Private corpus copies must be relocated by their owner before archiving.")
     archive = STATE_DIR / "archive"
     if archive.is_symlink():
         raise ValueError("Agent archive must not be a symlink.")
@@ -849,7 +856,8 @@ def environment(*, preferred: bool = False) -> dict[str, str]:
     return env
 
 
-def compose(*args: str, capture: bool = False, ports: dict[str, int] | None = None) -> str:
+def compose(*args: str, capture: bool = False, ports: dict[str, int] | None = None,
+            private_source: Path | None = None) -> str:
     if not shutil.which("podman-compose"):
         raise ValueError(
             "podman-compose is unavailable. Install it on the host; see docs/podman.md."
@@ -858,19 +866,79 @@ def compose(*args: str, capture: bool = False, ports: dict[str, int] | None = No
     if ports is not None:
         for key in PORTS:
             env[key] = str(ports[service_name(key)])
-    return run(
-        [
-            "podman",
-            "compose",
-            "--env-file",
-            "/dev/null",
-            "-f",
-            str(ROOT / "containers/compose.agent.yaml"),
-            *args,
-        ],
-        capture=capture,
-        env=env,
-    )
+    command = ["podman", "compose", "--env-file", "/dev/null", "-f",
+               str(ROOT / "containers/compose.agent.yaml")]
+    if private_source is None:
+        return run([*command, *args], capture=capture, env=env)
+    # JSON is a YAML subset. Keep the host path out of command arguments and
+    # remove this ephemeral overlay even when Compose fails.
+    overlay = {"services": {"agent": {"volumes": [{"type": "bind",
+        "source": str(private_source), "target": "/workspace/data/input/qa-private",
+        "read_only": True}]}}}
+    with tempfile.NamedTemporaryFile(mode="w", dir=STATE_DIR, prefix=".private-mount-",
+                                     suffix=".json") as stream:
+        json.dump(overlay, stream)
+        stream.flush()
+        return run([*command, "-f", stream.name, *args], capture=capture, env=env)
+
+
+def private_mount_source() -> Path | None:
+    value = os.environ.get("QA_PRIVATE_SOURCE", "")
+    if not value:
+        return None
+    source = Path(value)
+    if (not source.is_absolute() or any(c in value for c in "$:\n\r") or
+            any(part in ("..", ".") for part in value.split("/"))):
+        raise ValueError("Private corpus source must be an absolute, unambiguous directory.")
+    try:
+        for path in (source, *source.parents):
+            if path.is_symlink():
+                raise ValueError("Private corpus source contains a symbolic link.")
+        source = source.resolve(strict=True)
+        home = Path.home().resolve()
+        root = ROOT.resolve()
+        if source == home or source in home.parents or source == root or source in root.parents or root in source.parents:
+            raise ValueError("Private corpus source overlaps a protected directory.")
+        names = {".pdf-studio-qa-private", "C01.pdf", "C02.pdf", "C03.pdf"}
+        if not source.is_dir() or {p.name for p in source.iterdir()} != names:
+            raise ValueError("Private corpus source must contain exactly the authorized files.")
+        for name in names:
+            if not stat.S_ISREG((source / name).lstat().st_mode):
+                raise ValueError("Private corpus entries must be regular files.")
+        if (source / ".pdf-studio-qa-private").read_bytes() != b"PDF_STUDIO_QA_PRIVATE_V1\n":
+            raise ValueError("Invalid private corpus authorization marker.")
+    except OSError as exc:
+        raise ValueError("Cannot validate the private corpus source.") from exc
+    return source
+
+
+def validate_private_destination() -> None:
+    destination = WORKSPACE / "data/input/qa-private"
+    for path in (STATE_DIR, WORKSPACE, WORKSPACE / "data", WORKSPACE / "data/input", destination):
+        if path.is_symlink() or os.path.ismount(path):
+            raise ValueError("Private corpus destination contains a link or mount.")
+        if path.exists() and not path.is_dir():
+            raise ValueError("Private corpus destination is not a directory.")
+    tracked = git(WORKSPACE, "ls-files", "--", "data", "data/input", "data/input/qa-private")
+    if any(line in ("data", "data/input", "data/input/qa-private") or
+           line.startswith("data/input/qa-private/") for line in tracked.splitlines()):
+        raise ValueError("Private corpus destination contains tracked paths.")
+    if destination.exists() and any(destination.iterdir()):
+        raise ValueError("Private corpus destination is not empty; preserve existing files.")
+    destination.mkdir(parents=True, exist_ok=True)
+
+
+def verify_private_mount(container: dict[str, Any], source: Path | None) -> None:
+    mounts = [m for m in container.get("Mounts", [])
+              if m.get("Destination", "").rstrip("/") == "/workspace/data/input/qa-private"]
+    if source is None:
+        valid = not mounts
+    else:
+        valid = (len(mounts) == 1 and mounts[0].get("Type") == "bind" and
+                 mounts[0].get("Source") == str(source) and mounts[0].get("RW") is False)
+    if not valid:
+        raise ValueError("Private corpus mount changed; run make agent-stop before restarting.")
+
 
 
 @contextmanager
@@ -969,13 +1037,17 @@ def published_ports(container: dict[str, Any]) -> dict[str, int]:
 
 
 def start_stack(session: AgentState) -> None:
+    source = private_mount_source()
+    if source is not None:
+        validate_private_destination()
     env = environment(preferred=True)
     preferences = {service_name(key): int(env[key]) for key in PORTS}
     container = agent_container()
     if container is not None and container["State"]["Running"]:
+        verify_private_mount(container, source)
         # Never reallocate a running agent's own busy ports, even for old states.
         effective = published_ports(container)
-        compose("up", "-d", "--no-build", ports=effective)
+        compose("up", "-d", "--no-build", ports=effective, private_source=source)
     else:
         for attempt in range(3):
             with reserve_ports(
@@ -984,7 +1056,7 @@ def start_stack(session: AgentState) -> None:
                 effective = dict(effective)
             # Podman must bind these itself. Retry a bind race across projects.
             try:
-                compose("up", "-d", "--no-build", "--force-recreate", ports=effective, capture=True)
+                compose("up", "-d", "--no-build", "--force-recreate", ports=effective, capture=True, private_source=source)
                 break
             except subprocess.CalledProcessError as exc:
                 message = f"{exc.stderr or ''} {exc.output or ''}".lower()
@@ -1005,6 +1077,7 @@ def start_stack(session: AgentState) -> None:
     container = agent_container()
     if container is None or not container["State"]["Running"]:
         raise ValueError("Agent container did not start. Inspect make agent-logs.")
+    verify_private_mount(container, source)
     session["ports"] = published_ports(container)
     STATE.write_text(json.dumps(session, indent=2) + "\n")
 

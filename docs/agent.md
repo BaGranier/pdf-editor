@@ -500,10 +500,36 @@ The export itself always retains the original clone, state and caches. A separat
 manual procedure for individually reviewed rebuildable files follows below; it
 requires explicit maintainer authorization and does not remove the checkout.
 
+### Optional private PDF corpus mount
+
+Set `QA_PRIVATE_SOURCE` in the host environment to an absolute dedicated directory
+outside the repository before `make agent-start`. Keep this choice in the host
+shell or another private host configuration outside the session checkout; it is
+not stored in Git or session state. The directory must contain exactly the three
+regular files `C01.pdf`, `C02.pdf`, `C03.pdf` and the regular authorization
+marker described below. The launcher rejects links in the source path, broad or
+repository-overlapping sources, extra entries, ambiguous paths and unsafe or
+nonempty destinations. It mounts the directory at
+`/workspace/data/input/qa-private` read-only, without relabeling or extra
+privileges. Access still depends on host permissions and SELinux policy; do not
+relax them to make the mount work. Write outputs elsewhere.
+
+Use the same environment setting on each start, including after apply and a new
+clone. To change or remove it, run `make agent-stop` first and then start with
+the desired setting. A running container with a different mount is refused.
+Stop and apply do not require a valid source. The start overlay is temporary;
+the mounted source is not part of the checkout or selective export. Actual
+Podman behavior on the target host still requires USER qualification.
+
+For a short USER check with a synthetic dedicated directory and marker: start,
+confirm the three files are readable and a write fails in the container; stop
+and restart with the same setting; stop and apply an authorized synthetic
+session, create the next clone and repeat; finally unset the variable and verify
+no private mount. Confirm no source path is committed or included in exports.
+
 ### Private PDF corpus by controlled local copy
 
-A read-only Podman bind mount is not implemented or qualified. The maintainer may
-instead use a dedicated host directory containing only the three supplied files
+The maintainer may alternatively use a dedicated host directory containing only the three supplied files
 and an authorization marker, and copy them into the existing stopped session.
 The marker is an explicit local authorization by the maintainer, not proof of the
 documents' provenance. Set `QA_PRIVATE_SOURCE` to the chosen dedicated directory
@@ -569,8 +595,10 @@ Do not commit command output, source paths, document names beyond these logical
 names, contents or hashes. If a copy or comparison fails, stop and inspect the
 partially copied files manually; the originals are not modified. The corpus is
 optional and absent by default. `make agent-start` resumes the same workspace and
-therefore its existing copies; `make agent-archive` moves them with the complete
-clone and must be treated as private. Selective final export excludes the entire
+therefore its existing copies. `make agent-archive` and refresh refuse a nonempty
+private input directory: the owner must relocate those copies safely before
+retirement. Previously created complete-clone archives can contain private copies
+and remain private; this change does not inspect or alter them. Selective final export excludes the entire
 input directory, and refuses a tracked private corpus path.
 
 ### Reclaiming a reviewed rebuildable file after selective export
