@@ -619,3 +619,20 @@ une deuxième implémentation indépendante complète. Profil DOC :
 `python scripts/check-doc-links.py` et `python docs/migration-native/check.py`,
 code 0. Environnement graphique, interface et recette humaine non rejoués,
 conformément au mandat ; pas de conclusion sur les documents hors corpus.
+
+## Correctif ciblé T2 autorisé le 30 décembre 2026
+
+Sur la reprise Core, le mainteneur mandate la levée des trois refus de
+cardinalité de T2. Distinguer une référence absente ou libre d'une erreur
+de chargement, traiter uniquement les entrées pendantes /JavaScript et
+/Outlines démontrées et préserver le reste du catalogue et ses relations.
+Qualifier la copie indépendante des liens URI directs. Les arbres
+JavaScript résolus et autres graphes actifs non qualifiés gardent leurs
+restrictions.
+
+Créer des témoins synthétiques positifs et négatifs, dont un objet présent
+dans la table des références mais illisible. Rejouer les quinze opérations
+sur le corpus privé dans les limites déjà autorisées et qualifier les
+exports avec QPDF, pypdf et Poppler. Les preuves privées restent locales et
+ignorées, les originaux intacts. QA distincte sur le candidat Core. Aucun
+changement frontend, build Tauri, push ou intégration dans cette phase.

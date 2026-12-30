@@ -141,6 +141,7 @@ Le coordinateur ajoute une ligne lors du passage à IN_PROGRESS, dans le même c
 | INFRA-002 | dfb3ae169aaf1a8d25e51ba77f0129668c864023 | Codex | QA Terra Medium indépendante | /workspace · Linux · DOC | 2026-12-30T18:57:39Z/2026-12-31T23:59:59Z | aucun | Garde .env suivi, tests ciblés, ticket et registre | Troisième cycle autorisé explicitement, données factices uniquement |
 | PAGES-001 | 9a95b260b033347da03a9d62a978c3743451f9f2 | pages_dev | pages_qa (Terra Medium) | /workspace · Linux x86_64 · natif | 2026-12-30T20:45:34Z/2026-12-31T23:59:59Z | aucun réservé | apps/desktop, apps/web, expériences synthétiques QA, documentation et registre · accès privé interdit | DEV Sol High demandé ; QA Terra Medium distincte ; orchestration modèle non attesté |
 | PAGES-001 | 34db6eaf0d7fbaa7b0cdec3502532f3c61ff8676 | pages_compat_dev | pages_compat_qa (Terra Medium) | /workspace · Linux x86_64 · Core | 2026-12-30T21:27:37Z/2026-12-31T23:59:59Z | aucun | Core Rust, tests et fixtures synthétiques, rapports et sorties privées ignorées | DEV Sol High, QA Terra Medium demandés |
+| PAGES-001 | dac873d7c2833453cb6f7af7e11b4a31f25d2104 | pages_t2_dev | pages_t2_qa (Terra Medium) | /workspace · Linux x86_64 · Core | 2026-12-30T21:56:44Z/2026-12-31T23:59:59Z | aucun | Core, adaptation MuPDF bornée, fixtures et oracles synthétiques, rapports et sorties privées ignorées | DEV Sol High, QA Terra Medium demandés |
 | WORKFLOW-001 | f2d261837d61b06ef4e383525a19335d3306a4d7 | Codex | Luna si disponible, sinon Terra en contexte neuf | /workspace · Linux x86_64 · DOC | 2026-12-28T10:04:00Z/2026-12-28T23:59:59Z | aucun | Contrôleurs du registre et des liens, tests ciblés, index des fonctionnalités, registre et rapport WORKFLOW-001 | Codex en réalisation, variante et effort non exposés |
 
 ## Mandats documentaires et par fonctionnalité
@@ -155,7 +156,9 @@ Voir le [modèle par fonctionnalité](FEATURE_TICKET_TEMPLATE.md) et les [briefs
 | [INFRA-001](tickets/INFRA-001.md) | Codex | VALIDATED | agent/20261229T184544577775Z |
 | [QA-CORPUS-001](tickets/QA-CORPUS-001.md) | dev corpus | REVIEW | agent/20261230T144910878245Z |
 | [INFRA-002](tickets/INFRA-002.md) | Codex | REVIEW | agent/20261230T185548302928Z |
-| [PAGES-001](tickets/PAGES-001.md) | pages_compat_dev | BLOCKED | agent/20261230T201626258920Z |
+| [PAGES-001](tickets/PAGES-001.md) | pages_t2_dev | IN_PROGRESS | agent/20261230T201626258920Z |
+
+**30 décembre 2026 · correctif ciblé T2 de PAGES-001.** Le mainteneur autorise la poursuite sur la distinction entre références libres ou absentes et erreurs de chargement, les entrées de catalogue visées et les liens URI directs. Base de session `dac873d7c2833453cb6f7af7e11b4a31f25d2104`, référence centrale `9a95b260b033347da03a9d62a978c3743451f9f2`. Rejeu privé limité aux 15 opérations autorisées et qualification Core indépendante.
 
 **30 décembre 2026 · qualification de la reprise Core PAGES-001.** Produit `1d30b2f6b6d0e029775675b73a615ccbc66a30d2`, candidat testé `87c1b82e3aa728c553e98b094ae3115d745ec8ff`, rapport QA `30bbf1812abdb68b20cb52cd9aeb43ca1d01780f`. QA PASS borné, compatibilité T2 PARTIAL. La levée exige une distinction fiable des références libres et des erreurs de chargement, puis la qualification de la copie des liens directs et des relations. P12 reste NOT_RUN, USER a refusé la validation précédente et l’intégration reste PENDING. [Rapport de reprise](tickets/PAGES-001.md#qa-indépendante-de-la-reprise-core-du-30-décembre-2026).
 
