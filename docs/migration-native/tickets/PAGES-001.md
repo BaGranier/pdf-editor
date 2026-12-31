@@ -803,3 +803,58 @@ normal puis vérifie le parcours de démarrage `step=15`. Ensuite exécuter
 opérations PAGES-001 : les exercer séparément dans la WebView avec sauvegarde,
 réouverture et vérification des résultats. Consigner plateforme, SHA, résultats,
 preuves et tout refus ; aucune recette USER n'est déclarée ici.
+
+### QA indépendante du démarrage · 31 décembre 2026
+
+- Relecteur indépendant `pages_start_qa`, Terra Medium en repli autorisé ; Luna
+  absente du catalogue transmis. Base centrale `8bcdb67ecbbb27e207fd0996584ffbce0af844cf`,
+  réservation `306724e5bb4f16a17c0759b6eb70977ccf0f0447`, produit
+  `73f42847c4e4519dc986359bd79c13cd4be28d36`, HEAD testé
+  `d264ecf41d952ef1242eea7dc12fe173b79cd9b2` ; branche attendue,
+  checkout initial propre. Aucun accès aux documents privés.
+- Un calcul Python indépendant sur les blobs Git, chemins triés et séparateurs
+  NUL, trouve 67 fichiers à chaque révision : avant `c030e98`, SHA-256
+  `70b34e6266f333ded1cb56aaedfb94059dfe49de5ebe8ebcbd31893a43175cf3` ;
+  au produit, `76d1edfe47775546139b0d4589073a7ab45251120d424817d12b3cfdd4d99d51`.
+  Le diff ne contient que `src/pdf/document.rs` et `src/pdf/mod.rs`, portés par
+  les commits appliqués `c030e98` et `fb7a9b1` : état xref et contrôle du
+  document associé. Les 65 autres blobs sont identiques. Entre base et produit,
+  aucun changement au Core, au wrapper ou à `Cargo.lock`. La provenance du
+  wrapper et le checksum du registre restent contrôlés ; MIG-001 reste BLOCKED,
+  sans visa de droits ni modification de son statut.
+- `node --test apps/desktop/mupdf-profile.test.mjs` : PASS 1/1. Sonde
+  indépendante dans une copie synthétique temporaire sous le dépôt : verrou
+  valide atteint le diagnostic de binaire absent ; checksum `mupdf-sys` modifié
+  et octets de `src/pdf/mod.rs` modifiés sont chacun refusés, code 1, dans les
+  vrais points d'entrée `node native.mjs` et `node native.mjs --start`. Lecture
+  de `native.mjs` : `checkLock()` précède sélection de binaire, build web et
+  Cargo ; `checkArchives()` précède copie et exécution après build. Le smoke
+  appelle ce même lanceur après ses prérequis. Les archives réelles ne sont pas
+  inspectées par cette sonde.
+- `npm --prefix apps/desktop run native:smoke` : FAIL environnement, absence de
+  DISPLAY et WAYLAND_DISPLAY, avant build ou parcours ; preuve locale ignorée
+  `data/output/MIG-MVP-004/smoke-CabUoH/result.log`. Linux x86_64, Node 22.22.0.
+  Le build desktop complet, la WebView et Windows/WSL restent NOT_RUN ici.
+  Contrôles
+  documentaires `python3 -B docs/migration-native/check.py` et
+  `python3 -B scripts/check-doc-links.py` PASS ; `git diff --check` PASS.
+- La recette proposée couvre `native:smoke` puis `native:start`, Windows MSVC
+  et WSLg, et rappelle que les cinq opérations exigent une vérification séparée.
+  Sur chaque poste, relever le SHA et préparer un build correspondant :
+  `native:start` choisit le binaire `native-mvp-*` le plus récemment modifié,
+  sans vérifier son SHA. Le smoke reconstruit avant le lancement ; relever aussi
+  son journal `step=15`, les refus et les résultats des opérations. USER reste
+  une recette humaine distincte, non réalisée ici.
+- Après installation locale de Rust 1.90.0 et libclang 18.1.1 sous `.cache`
+  par le coordinateur, archives officielles vérifiées par SHA-256,
+  `source /workspace/.cache/pages-start-rust/core-env.sh` puis, dans
+  `apps/desktop/src-tauri`, `cargo test --locked -p pdf-core` : PASS, 30 tests
+  (1 unitaire, 29 intégration), 0 échec. Depuis la racine, dans le même
+  environnement, `node experiments/migration-native/MIG-MVP-002/check-alignment.mjs`
+  : PASS, archives Linux réellement inspectées et alignements 8/16/32 vérifiés.
+  Cette preuve ne qualifie pas les archives Windows ni le build desktop complet.
+
+**Verdict QA : PASS borné au correctif de verrou et aux contrôles ci-dessus**,
+avec smoke graphique, parcours WebView et recette USER à réaliser sur les
+postes appropriés ; aucune validation globale PAGES-001, aucun visa USER et
+aucune intégration ne sont déduits.
