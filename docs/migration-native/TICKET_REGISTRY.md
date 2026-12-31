@@ -157,7 +157,9 @@ Voir le [modèle par fonctionnalité](FEATURE_TICKET_TEMPLATE.md) et les [briefs
 | [INFRA-001](tickets/INFRA-001.md) | Codex | VALIDATED | agent/20261229T184544577775Z |
 | [QA-CORPUS-001](tickets/QA-CORPUS-001.md) | dev corpus | REVIEW | agent/20261230T144910878245Z |
 | [INFRA-002](tickets/INFRA-002.md) | Codex | REVIEW | agent/20261230T185548302928Z |
-| [PAGES-001](tickets/PAGES-001.md) | pages_start_fix | IN_PROGRESS | agent/20261231T120241432899Z |
+| [PAGES-001](tickets/PAGES-001.md) | pages_start_fix | REVIEW | agent/20261231T120241432899Z |
+
+**31 décembre 2026 · qualification du verrou de démarrage PAGES-001.** Produit `73f42847c4e4519dc986359bd79c13cd4be28d36`, candidat testé `d264ecf41d952ef1242eea7dc12fe173b79cd9b2`, rapport QA `c26d252`. QA PASS borné au verrou, aux 30 tests Core et à l’inspection des archives Linux. Smoke local interrompu au prérequis d’affichage, build desktop et WebView NOT_RUN. Nouvelle recette USER Windows et WSL en attente sur ce candidat, intégration PENDING. MIG-001 reste BLOCKED. [Rapport et recette](tickets/PAGES-001.md#reprise-du-démarrage-desktop-du-31-décembre-2026).
 
 **31 décembre 2026 · reprise du démarrage PAGES-001.** Le mainteneur rapporte un échec USER sous Windows et WSL de `native:start` et `native:smoke` sur l’empreinte du patch MuPDF. La base et la référence centrale locales sont `8bcdb67ecbbb27e207fd0996584ffbce0af844cf`. Correctif et QA indépendants autorisés avec contrôle d’intégrité et réserves MIG-001 conservés.
 
