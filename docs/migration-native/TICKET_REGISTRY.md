@@ -142,6 +142,7 @@ Le coordinateur ajoute une ligne lors du passage à IN_PROGRESS, dans le même c
 | PAGES-001 | 9a95b260b033347da03a9d62a978c3743451f9f2 | pages_dev | pages_qa (Terra Medium) | /workspace · Linux x86_64 · natif | 2026-12-30T20:45:34Z/2026-12-31T23:59:59Z | aucun réservé | apps/desktop, apps/web, expériences synthétiques QA, documentation et registre · accès privé interdit | DEV Sol High demandé ; QA Terra Medium distincte ; orchestration modèle non attesté |
 | PAGES-001 | 34db6eaf0d7fbaa7b0cdec3502532f3c61ff8676 | pages_compat_dev | pages_compat_qa (Terra Medium) | /workspace · Linux x86_64 · Core | 2026-12-30T21:27:37Z/2026-12-31T23:59:59Z | aucun | Core Rust, tests et fixtures synthétiques, rapports et sorties privées ignorées | DEV Sol High, QA Terra Medium demandés |
 | PAGES-001 | dac873d7c2833453cb6f7af7e11b4a31f25d2104 | pages_t2_dev | pages_t2_qa (Terra Medium) | /workspace · Linux x86_64 · Core | 2026-12-30T21:56:44Z/2026-12-31T23:59:59Z | aucun | Core, adaptation MuPDF bornée, fixtures et oracles synthétiques, rapports et sorties privées ignorées | DEV Sol High, QA Terra Medium demandés |
+| PAGES-001 | 8bcdb67ecbbb27e207fd0996584ffbce0af844cf | pages_start_fix | pages_start_qa (Terra Medium) | /workspace · Linux x86_64 · Core et démarrage natif | 2026-12-31T12:04:01Z/2026-12-31T23:59:59Z | aucun réservé | verrou MuPDF, tests du lanceur, rapports PAGES-001 et preuves locales | FIX Terra Medium, QA Luna si disponible sinon Terra Medium |
 | WORKFLOW-001 | f2d261837d61b06ef4e383525a19335d3306a4d7 | Codex | Luna si disponible, sinon Terra en contexte neuf | /workspace · Linux x86_64 · DOC | 2026-12-28T10:04:00Z/2026-12-28T23:59:59Z | aucun | Contrôleurs du registre et des liens, tests ciblés, index des fonctionnalités, registre et rapport WORKFLOW-001 | Codex en réalisation, variante et effort non exposés |
 
 ## Mandats documentaires et par fonctionnalité
@@ -156,7 +157,9 @@ Voir le [modèle par fonctionnalité](FEATURE_TICKET_TEMPLATE.md) et les [briefs
 | [INFRA-001](tickets/INFRA-001.md) | Codex | VALIDATED | agent/20261229T184544577775Z |
 | [QA-CORPUS-001](tickets/QA-CORPUS-001.md) | dev corpus | REVIEW | agent/20261230T144910878245Z |
 | [INFRA-002](tickets/INFRA-002.md) | Codex | REVIEW | agent/20261230T185548302928Z |
-| [PAGES-001](tickets/PAGES-001.md) | pages_t2_dev | REVIEW | agent/20261230T201626258920Z |
+| [PAGES-001](tickets/PAGES-001.md) | pages_start_fix | IN_PROGRESS | agent/20261231T120241432899Z |
+
+**31 décembre 2026 · reprise du démarrage PAGES-001.** Le mainteneur rapporte un échec USER sous Windows et WSL de `native:start` et `native:smoke` sur l’empreinte du patch MuPDF. La base et la référence centrale locales sont `8bcdb67ecbbb27e207fd0996584ffbce0af844cf`. Correctif et QA indépendants autorisés avec contrôle d’intégrité et réserves MIG-001 conservés.
 
 **31 décembre 2026 · qualification du correctif ciblé T2 de PAGES-001.** Produit `5d705c880075faa2dd756c946833bf39087a032d`, candidat testé `2ac174d6c2ea43b35b8e31784a87b8a513316708`, rapport `acee0d55c2cc4438c4f82a03c14f2cd035544a76`. QA PASS borné au Core et au périmètre du correctif. Les contrôles privés autorisés passent. PAGES-001 reste en REVIEW globale, P12 WebView NOT_RUN, USER en attente sur ce candidat, intégration PENDING. [Rapport QA](tickets/PAGES-001.md#qa-indépendante-du-correctif-ciblé-t2--31-décembre-2026).
 

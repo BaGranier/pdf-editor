@@ -740,3 +740,18 @@ Les sorties et journaux privés restent dans le répertoire ignoré neuf.
 écart reproductible relevé sur ce périmètre. P12 WebView réelle demeure
 NOT_RUN, USER demeure en attente et intégration PENDING ; ce verdict ne
 modifie ni la qualification antérieure ni les décisions du mainteneur.
+
+## Reprise du démarrage desktop du 31 décembre 2026
+
+Le mainteneur rapporte un échec de `native:start` et `native:smoke` sous
+Windows et WSL à la vérification d’empreinte du wrapper MuPDF. Le résultat
+Core du candidat antérieur reste rattaché à sa qualification. Cette reprise
+doit identifier et vérifier la provenance des octets divergents, mettre à jour
+le verrou seulement si ces changements sont autorisés et ajouter un témoin
+d’intégrité avant lancement. Les contrôles d’empreinte, la provenance Cargo
+et les réserves MIG-001 restent applicables.
+
+Rejouer les contrôles Core pertinents et tenter le smoke dans l’environnement
+disponible. Consigner les essais exécutés et les NOT_RUN, puis préparer la
+recette USER Windows et WSL. FIX Terra Medium, QA Luna si disponible ou Terra
+Medium en repli. Commits locaux uniquement.
