@@ -636,3 +636,60 @@ sur le corpus privé dans les limites déjà autorisées et qualifier les
 exports avec QPDF, pypdf et Poppler. Les preuves privées restent locales et
 ignorées, les originaux intacts. QA distincte sur le candidat Core. Aucun
 changement frontend, build Tauri, push ou intégration dans cette phase.
+
+### Remise DEV du 31 décembre 2026
+
+DEV `pages_t2_dev`, modèle et effort non attestés dans le journal. Base
+`dac873d7c2833453cb6f7af7e11b4a31f25d2104`, réservation
+`a7dadf837babb8912fb5682a1d076713e558f566`, branche de session
+`agent/20261230T201626258920Z`. Réalisation
+`1f06084e401763239788c1a200cce6fdc5b70b07` et borne FFI
+`5d705c880075faa2dd756c946833bf39087a032d`, tête produit soumise.
+
+MuPDF 1.27.2 distingue une absence, une entrée explicitement libre et une
+entrée occupée dans la table effective, y compris les révisions
+incrémentales. Le Core relève ce statut avant de charger les objets visés.
+Le contrôle de bornes et l’absence de table temporaire délimitent l’appel
+FFI. Une entrée occupée peut se résoudre à `null` ou échouer au chargement.
+La décision de retrait repose uniquement sur une entrée explicitement libre.
+Le C02 historique et les références sans entrée gardent leur refus de
+cardinalité. Les arbres JavaScript résolus gardent la rotation sur place et
+le refus du déplacement et des changements de cardinalité. Les graphes à
+actions en chaîne gardent le mode lecture seule.
+
+Dans la transaction autorisée, le Core copie le dictionnaire `/Names` avant
+d’en retirer `/JavaScript` et supprime `/Outlines` si son entrée est libre.
+Il vérifie l’absence des clés traitées après réouverture. Le lien URI direct
+reste direct et la copie possède son dictionnaire, son action et ses tableaux
+`/Rect` et `/Border`. Un test modifie ces objets en mémoire après duplication
+et vérifie l’original. Les protections documentaires, les restrictions de
+greffe et l’accès historique aux champs restent en vigueur.
+
+#### Contrôles sur la tête produit
+
+Linux x86_64, Rust 1.90.0, MuPDF 1.27.2, QPDF 11.3.0, pypdf 6.14.2,
+Poppler 22.12.0 et Pillow 11.3.0. Profil Core verrouillé et cache conservé.
+
+- `cargo fmt -p pdf-core --check`, `cargo build --offline --locked -p pdf-core
+  --lib`, `cargo test --offline --locked -p pdf-core` et `cargo clippy
+  --offline --locked -p pdf-core --all-targets -- -D warnings` au code 0.
+  Les 30 tests Core passent.
+- [L’oracle de compatibilité](../../../experiments/migration-native/PAGES-001/verify_compat.py)
+  régénère les 15 témoins à l’identique, valide 36 exports et détecte la
+  mutation d’une URI dans une seule occurrence dupliquée. Les deux témoins
+  occupés illisibles produisent l’avertissement QPDF prévu. Le test Core
+  confirme que le statut de ces deux entrées reste occupé après la tentative
+  de résolution. [L’oracle historique](../../../experiments/migration-native/PAGES-001/verify.py)
+  valide 21 exports et détecte la redirection volontaire d’un lien.
+- Les 15 opérations privées autorisées produisent 15 exports conformes, soit
+  cinq sur chacun des trois témoins. Sur T2, QPDF et pypdf strict vérifient
+  la disparition des deux références libres, la présence des autres clés
+  du catalogue et les relations restantes. Le contrôle par occurrence couvre
+  l’ordre, les identités, les boîtes, les rotations, les libellés, les liens,
+  les vignettes, le texte et les pixels Poppler à 72 DPI. Les coordonnées
+  des annotations sont comparées à la précision `f32` de MuPDF. Les trois
+  suppressions totales renvoient `InvalidPlan` sans export. Les sources sont
+  restées intactes. Rapports et sorties sous
+  `data/output/PAGES-001/t2-candidate-5d705c8.NH3MfZ/`, répertoire ignoré neuf.
+- Profil DOC au code 0. QA indépendante de ce candidat, WebView réelle et
+  recette mainteneur restent à exécuter. Intégration PENDING.

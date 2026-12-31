@@ -19,15 +19,16 @@ npm --prefix apps/web test -- --run src/NativeOrganizeApp.test.tsx
 
 Le test web simule l’ouverture côté Tauri et exécute ensuite le parcours de l’interface dans jsdom. Le Core génère des copies de test dans le répertoire ignoré. Le contrôle par WebView réelle, le dialogue de publication et la recette du mainteneur relèvent des phases distinctes prévues au [mandat](../../../docs/migration-native/tickets/PAGES-001.md).
 
-## Reprise Core du 30 décembre 2026
+## Témoins de compatibilité Core
 
-[Le générateur](compat_fixtures.py) crée sept PDF minimaux à partir d’objets
-synthétiques. Il isole un lien URI direct et un arbre de noms JavaScript
-résolu. Il combine le lien avec l’arbre résolu, puis avec deux références à
-des entrées libres de xref, l’une dans l’arbre de noms et l’autre dans le
-catalogue des signets. Une chaîne d’actions et une référence de vignette qui
-désigne une page servent de cas négatifs. Le témoin de vignette positive
-contient un flux image raster incorporé.
+[Le générateur](compat_fixtures.py) crée quinze PDF minimaux à partir d’objets
+synthétiques. Les témoins distinguent une référence libre, une entrée absente,
+une entrée occupée illisible et un objet occupé dont la valeur est `null`. Deux
+PDF à révisions incrémentales vérifient que l’état le plus récent prime. Les
+cas avec lien URI direct couvrent aussi la copie sans page originale, les
+destinations nommées, les libellés, l’action d’ouverture, un arbre JavaScript
+résolu et une chaîne d’actions. Les deux témoins de vignette couvrent un flux
+image raster incorporé et une référence qui désigne une page.
 
 Exécuter les tests Core avec le répertoire de preuves neuf indiqué ci-dessus,
 puis vérifier les exports de la reprise depuis la racine.
@@ -36,9 +37,10 @@ puis vérifier les exports de la reprise depuis la racine.
 python -B experiments/migration-native/PAGES-001/verify_compat.py "$run"
 ```
 
-[L’oracle](verify_compat.py) vérifie que les entrées de catalogue et les liens
-directs restent identiques, que les occurrences dupliquées partagent le flux
-image et que les nouvelles pages sont vierges. QPDF produit la référence
-indépendante pour la rotation. Poppler compare les pixels à résolution
-commune. Un lien modifié dans une copie structurellement valide doit être
-détecté.
+[L’oracle](verify_compat.py) vérifie le retrait des références libres ciblées,
+les autres relations du catalogue et les liens directs conservés ou copiés.
+Il vérifie que les occurrences dupliquées partagent le flux image et que les
+nouvelles pages sont vierges. QPDF identifie les entrées occupées et produit
+la référence indépendante pour la rotation. Poppler compare les pixels à
+résolution commune. L’oracle exige aussi la détection d’une modification URI
+dans une seule des deux occurrences d’un lien dupliqué.
