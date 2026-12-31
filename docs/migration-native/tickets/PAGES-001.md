@@ -755,3 +755,51 @@ Rejouer les contrôles Core pertinents et tenter le smoke dans l’environnement
 disponible. Consigner les essais exécutés et les NOT_RUN, puis préparer la
 recette USER Windows et WSL. FIX Terra Medium, QA Luna si disponible ou Terra
 Medium en repli. Commits locaux uniquement.
+
+### FIX démarrage · 31 décembre 2026
+
+- Base centrale `8bcdb67ecbbb27e207fd0996584ffbce0af844cf`, réservation et
+  HEAD de départ `306724e5bb4f16a17c0759b6eb70977ccf0f0447`, branche
+  `agent/20261231T120241432899Z`, checkout propre ; produit FIX
+  `73f4284` ; QA indépendante et recette USER à refaire sur le candidat,
+  intégration PENDING. Aucun accès privé, aucun changement de Core ni décision
+  MIG-001.
+- Reproduction : `node -e 'import("./apps/desktop/mupdf-profile.mjs").then(m=>m.checkLock())'`
+  échoue ligne 23 avec « Empreinte du patch MuPDF incorrecte ». Un calcul Python
+  indépendant sur les 67 blobs Git triés, chemin relatif UTF-8 + NUL + octets +
+  NUL, donne avant `c030e98` :
+  `70b34e6266f333ded1cb56aaedfb94059dfe49de5ebe8ebcbd31893a43175cf3` ;
+  au HEAD : `76d1edfe47775546139b0d4589073a7ab45251120d424817d12b3cfdd4d99d51`.
+  `git diff c030e98^ HEAD` ne montre que `src/pdf/document.rs` et
+  `src/pdf/mod.rs` dans le wrapper ; tous les autres octets versionnés sont
+  identiques. Les commits appliqués `c030e98cfc594cae60df9fcdc4a962b338c3300e`
+  et `fb7a9b1fa24fba954d0f190f94f92f68a7e8cbeb` portent les adaptations
+  PAGES-001 ; ces identifiants diffèrent des SHA historiques avant application,
+  dont l'objet produit `5d705c880075faa2dd756c946833bf39087a032d` n'est pas
+  présent dans ce clone. `Cargo.lock`, le wrapper et le Core sont inchangés
+  entre la base centrale et le produit FIX. Le verrou est actualisé sans retirer
+  les contrôles de provenance, d'arborescence et d'archives.
+- Linux x86_64, Node 22.22.0 : `node --test apps/desktop/mupdf-profile.test.mjs`
+  PASS 1/1 : copie synthétique isolée dans le workspace, `native:start` passe
+  le verrou et atteint le diagnostic de build absent ; après mutation, refus
+  avant le lancement d'un faux binaire. `npm ci` web avec cache local PASS ;
+  `npm run native:smoke` atteint ensuite le prérequis d'affichage absent, FAIL
+  environnement, preuve `data/output/MIG-MVP-004/smoke-Zvw0qH/result.log`.
+  Build et parcours WebView NOT_RUN. `cargo test --locked -p pdf-core --test pages`
+  NOT_RUN : Cargo absent ; installation de Rust 1.90.0 dans `.cache` tentée,
+  téléchargement de l'installateur sans progression interrompu. Les résultats
+  Core précédents restent attachés à leur SHA ; aucune requalification Core ici.
+  `python3 -B scripts/check-doc-links.py` et `python3 -B docs/migration-native/check.py`
+  PASS ; `git diff --check` PASS.
+
+#### Recette proposée Windows et WSL
+
+Sur le SHA qualifié, en Developer PowerShell MSVC configuré sous Windows, ou en
+session WSLg sous WSL, installer les dépendances web si absentes avec
+`npm --prefix apps/web ci` (`npm.cmd` sous Windows). Exécuter
+`npm --prefix apps/desktop run native:smoke`, qui construit d'abord le binaire
+normal puis vérifie le parcours de démarrage `step=15`. Ensuite exécuter
+`npm --prefix apps/desktop run native:start`. Ce smoke ne valide pas les cinq
+opérations PAGES-001 : les exercer séparément dans la WebView avec sauvegarde,
+réouverture et vérification des résultats. Consigner plateforme, SHA, résultats,
+preuves et tout refus ; aucune recette USER n'est déclarée ici.
