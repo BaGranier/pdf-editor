@@ -5,7 +5,7 @@ import { join, relative, sep } from "node:path";
 import { spawnSync } from "node:child_process";
 
 const wrapper = fileURLToPath(new URL("./src-tauri/vendor/mupdf-0.8.0/", import.meta.url));
-const wrapperHash = "70b34e6266f333ded1cb56aaedfb94059dfe49de5ebe8ebcbd31893a43175cf3";
+const wrapperHash = "76d1edfe47775546139b0d4589073a7ab45251120d424817d12b3cfdd4d99d51";
 const sysChecksum = "1c20755e9694e43da4ce8ee2e0211d63883cccd68d314ea4d518c031efee7d8e";
 
 // Cargo omits checksums for path patches. Pin the complete source tree,

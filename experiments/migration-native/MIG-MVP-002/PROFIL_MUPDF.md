@@ -44,7 +44,8 @@ Python et l’affichage virtuel sont des outils de recette.
 `native.mjs` contrôle les deux versions et le SHA-256 de mupdf-sys dans Cargo.lock.
 Cargo omet la somme des dépendances locales. Le contrôle vérifie donc le chemin du
 manifeste effectivement compilé et le SHA-256 de l’arborescence locale du wrapper,
-`70b34e6266f333ded1cb56aaedfb94059dfe49de5ebe8ebcbd31893a43175cf3`.
+`76d1edfe47775546139b0d4589073a7ab45251120d424817d12b3cfdd4d99d51`.
+Les adaptations PAGES-001 du wrapper sont décrites dans le [README vendor](../../../apps/desktop/src-tauri/vendor/README.md).
 Pour chaque chemin relatif trié avec séparateurs `/`, il concatène le chemin,
 un octet nul, les octets du fichier et un octet nul. Git maintient les fins de ligne LF.
 Le contrôle inspecte ensuite les archives produites par le build invoqué. Il exige le symbole du writer PDF et rejette
