@@ -8,6 +8,15 @@ URI = b"<< /Type /Action /S /URI /URI (mailto:qa@example.invalid) >>"
 NAMES = b" /Names << /JavaScript << /Names [(synthetic) 9 0 R] >> >>"
 FREE_NAMES = b" /Names << /JavaScript 9 0 R >> /Outlines 10 0 R"
 SCRIPT = b"<< /S /JavaScript /JS (void 0;) >>"
+RICH_CATALOG = (
+    b" /Names 11 0 R /Outlines 10 0 R /Lang (en-GB)"
+    b" /OpenAction [3 0 R /Fit]"
+    b" /PageLabels << /Nums [0 << /P (QA-) /S /D /St 9 >>] >>"
+)
+RICH_NAMES = (
+    b"<< /JavaScript 9 0 R /Dests"
+    b" << /Names [(Alpha) [3 0 R /Fit] (Beta) [4 0 R /Fit]] >> >>"
+)
 
 
 def stream(dictionary, contents):
@@ -17,7 +26,7 @@ def stream(dictionary, contents):
     )
 
 
-def pdf(*, names=None, inline_link=False, chained=False, thumbnail=None):
+def pdf(*, names=None, inline_link=False, chained=False, thumbnail=None, navigation=None):
     catalog = b"<< /Type /Catalog /Pages 2 0 R" + (names or b"") + b" >>"
     first_page = b"<< /Type /Page /Parent 2 0 R /Contents 5 0 R"
     if inline_link:
@@ -42,10 +51,10 @@ def pdf(*, names=None, inline_link=False, chained=False, thumbnail=None):
             b"/Filter /FlateDecode",
             zlib.compress(bytes([255, 0, 0, 0, 0, 255])),
         ),
-        None if names == FREE_NAMES else SCRIPT,
     ]
-    if names == FREE_NAMES:
-        objects.append(None)
+    if navigation is None:
+        navigation = (None, None) if names == FREE_NAMES else (SCRIPT,)
+    objects.extend(navigation)
     contents = b"%PDF-1.4\n%\xff\xff\xff\xff\n"
     offsets = []
     for index, obj in enumerate(objects, 1):
@@ -69,12 +78,50 @@ def pdf(*, names=None, inline_link=False, chained=False, thumbnail=None):
     ).encode()
 
 
+def revise_script(contents, script):
+    prev_xref = int(contents.rsplit(b"startxref\n", 1)[1].splitlines()[0])
+    if script is None:
+        first_free = 9
+        entry = b"0000000010 00001 f \n"
+    else:
+        first_free = 10
+        entry = f"{len(contents):010d} 00000 n \n".encode()
+        contents += b"9 0 obj\n" + script + b"\nendobj\n"
+    xref = len(contents)
+    return (
+        contents + f"xref\n0 1\n{first_free:010d} 65535 f \n9 1\n".encode() + entry
+        + f"trailer\n<< /Size 11 /Root 1 0 R /Prev {prev_xref} >>\n".encode()
+        + f"startxref\n{xref}\n%%EOF\n".encode()
+    )
+
+
 def cases():
+    free = pdf(names=FREE_NAMES, inline_link=True)
+    active_revision = revise_script(free, b"<< /Names [(sample) " + SCRIPT + b"] >>")
     return {
         "compat-active-names": pdf(names=NAMES),
         "compat-direct-link": pdf(inline_link=True),
         "compat-active-direct-link": pdf(names=NAMES, inline_link=True),
-        "compat-free-names-direct-link": pdf(names=FREE_NAMES, inline_link=True),
+        "compat-free-names-direct-link": free,
+        "compat-free-names-with-dests": pdf(
+            names=RICH_CATALOG, inline_link=True, navigation=(None, None, RICH_NAMES),
+        ),
+        "compat-live-null-script": revise_script(free, b"null"),
+        "compat-invalid-dests": pdf(
+            names=b" /Names << /JavaScript 9 0 R /Dests 12 0 R >> /Outlines 10 0 R",
+            inline_link=True, navigation=(None, None),
+        ),
+        "compat-live-script-revision": active_revision,
+        "compat-free-script-revision": revise_script(active_revision, None),
+        "compat-absent-names": pdf(
+            names=b" /Names << /JavaScript 12 0 R >> /Outlines 13 0 R", inline_link=True,
+        ),
+        "compat-unreadable-script": pdf(
+            names=FREE_NAMES, inline_link=True, navigation=(b"unreadable-token", None),
+        ),
+        "compat-unreadable-outlines": pdf(
+            names=FREE_NAMES, inline_link=True, navigation=(None, b"unreadable-token"),
+        ),
         "compat-chained-direct-link": pdf(inline_link=True, chained=True),
         "compat-thumbnail": pdf(thumbnail=b"8 0 R"),
         "compat-nonimage-thumbnail": pdf(thumbnail=b"4 0 R"),

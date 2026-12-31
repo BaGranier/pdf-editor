@@ -20,7 +20,7 @@ pub use annotation::{
 pub use document::{
     EmbeddedFileInfo, EmbeddedFileOptions, Encryption, InsertPdfOptions, InsertPdfResult,
     InsertPosition, OptionalContentGroup, OptionalContentRef, PageLabelRule, PageLabelStyle,
-    PageRange, PageSelection, PdfDocument, PdfWriteOptions, Permission,
+    PageRange, PageSelection, PdfDocument, PdfWriteOptions, Permission, XrefReferenceStatus,
 };
 pub use filter::PdfFilterOptions;
 pub use graft_map::PdfGraftMap;

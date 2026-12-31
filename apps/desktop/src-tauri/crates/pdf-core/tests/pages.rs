@@ -62,40 +62,26 @@ fn read_only_is_enforced_by_core() {
 }
 
 #[test]
-fn direct_links_are_preserved_without_enabling_active_catalog_reordering() {
+fn active_catalog_restrictions_survive_direct_link_qualification() {
     let rotate = [(0, 90, false), (1, 0, false)];
     let move_ = [(1, 0, false), (0, 0, false)];
     let delete = [(1, 0, false)];
     let duplicate = [(0, 0, false), (0, 0, false), (1, 0, false)];
     let insert = [(0, 0, false), (0, 0, true), (1, 0, false)];
-    for (name, reason, reorder) in [
-        (
-            "compat-direct-link",
-            OrganizationRestriction::Annotations,
-            true,
-        ),
-        (
-            "compat-active-names",
-            OrganizationRestriction::Destinations,
-            false,
-        ),
-        (
-            "compat-active-direct-link",
-            OrganizationRestriction::Destinations,
-            false,
-        ),
-        (
-            "compat-free-names-direct-link",
-            OrganizationRestriction::Destinations,
-            true,
-        ),
+    for name in [
+        "compat-active-names",
+        "compat-active-direct-link",
+        "compat-live-script-revision",
     ] {
         let filename = format!("{name}.pdf");
         let bytes = fixture(&filename);
         let doc = Document::open(&bytes).unwrap();
-        assert_eq!(doc.access(), Access::Preserve { reorder });
-        assert_eq!(doc.can_reorder(), reorder);
-        assert_eq!(doc.organization_restriction(), Some(reason));
+        assert_eq!(doc.access(), Access::Preserve { reorder: false });
+        assert!(!doc.can_reorder());
+        assert_eq!(
+            doc.organization_restriction(),
+            Some(OrganizationRestriction::Destinations)
+        );
         assert_eq!(doc.can_delete(), [false, false]);
         assert_eq!(doc.duplicable_pages().unwrap(), [false, false]);
         assert!(!doc.can_insert_blank());
@@ -103,17 +89,14 @@ fn direct_links_are_preserved_without_enabling_active_catalog_reordering() {
         let output = doc.organize(&rotate).unwrap();
         let copy = Document::open(&output).unwrap();
         assert_eq!(copy.rotations(), [90, 0]);
-        assert_eq!(copy.access(), Access::Preserve { reorder });
-        assert_eq!(copy.organization_restriction(), Some(reason));
+        assert_eq!(copy.access(), Access::Preserve { reorder: false });
+        assert_eq!(
+            copy.organization_restriction(),
+            Some(OrganizationRestriction::Destinations)
+        );
         save_evidence(&format!("{name}-rotate.pdf"), &output);
 
-        let moved = Document::open(&bytes).unwrap().organize(&move_);
-        if reorder {
-            save_evidence(&format!("{name}-move.pdf"), &moved.unwrap());
-        } else {
-            assert_eq!(moved, Err(Error::Unsupported));
-        }
-        for plan in [delete.as_slice(), &duplicate, &insert] {
+        for plan in [delete.as_slice(), &move_, &duplicate, &insert] {
             assert_eq!(
                 Document::open(&bytes).unwrap().organize(plan),
                 Err(Error::Unsupported)
@@ -129,6 +112,135 @@ fn direct_links_are_preserved_without_enabling_active_catalog_reordering() {
         Some(OrganizationRestriction::Annotations)
     );
     assert_eq!(doc.organize(&rotate), Err(Error::Unsupported));
+}
+
+#[test]
+fn qualified_catalog_and_direct_links_support_all_page_operations() {
+    use PageKind::{Blank, Copy, Original};
+    for name in [
+        "compat-direct-link",
+        "compat-free-names-direct-link",
+        "compat-free-names-with-dests",
+        "compat-free-script-revision",
+    ] {
+        let bytes = fixture(&format!("{name}.pdf"));
+        let doc = Document::open(&bytes).unwrap();
+        assert_eq!(doc.access(), Access::Organize, "{name}");
+        assert_eq!(doc.organization_restriction(), None);
+        assert_eq!(doc.can_delete(), [true, true]);
+        assert_eq!(doc.duplicable_pages().unwrap(), [true, true]);
+        assert!(doc.can_insert_blank());
+        assert!(!doc.accepts_imports().unwrap());
+        assert_eq!(doc.importable_pages().unwrap(), [false, false]);
+        assert_eq!(doc.form_locked(), None);
+        for (operation, plan, rotations) in [
+            (
+                "rotate",
+                &[(0, 90, Original), (1, 0, Original)][..],
+                &[90, 0][..],
+            ),
+            ("move", &[(1, 0, Original), (0, 0, Original)], &[0, 0]),
+            ("delete", &[(1, 0, Original)], &[0]),
+            ("delete-other", &[(0, 0, Original)], &[0]),
+            (
+                "copy-without-original",
+                &[(0, 0, Copy), (1, 0, Original)],
+                &[0, 0],
+            ),
+            (
+                "duplicate",
+                &[(0, 0, Copy), (0, 0, Original), (1, 0, Original)],
+                &[0, 0, 0],
+            ),
+            (
+                "blank",
+                &[(0, 0, Original), (0, 0, Blank), (1, 0, Original)],
+                &[0, 0, 0],
+            ),
+        ] {
+            let output = Document::open(&bytes)
+                .unwrap()
+                .edit_occurrences(plan, &vec![vec![]; plan.len()], false)
+                .unwrap_or_else(|error| panic!("{name} {operation}: {error:?}"));
+            let copy = Document::open(&output).unwrap();
+            assert_eq!(copy.access(), Access::Organize);
+            assert_eq!(copy.rotations(), rotations);
+            save_evidence(&format!("{name}-{operation}.pdf"), &output);
+        }
+    }
+}
+
+#[test]
+fn occupied_but_unreadable_or_null_catalog_targets_keep_their_restrictions() {
+    use mupdf::pdf::{PdfDocument, XrefReferenceStatus};
+
+    for (name, key, reason) in [
+        (
+            "compat-unreadable-script",
+            "JavaScript",
+            OrganizationRestriction::Destinations,
+        ),
+        (
+            "compat-unreadable-outlines",
+            "Outlines",
+            OrganizationRestriction::Outlines,
+        ),
+        (
+            "compat-live-null-script",
+            "JavaScript",
+            OrganizationRestriction::Destinations,
+        ),
+    ] {
+        let bytes = fixture(&format!("{name}.pdf"));
+        let engine = PdfDocument::from_bytes(&bytes).unwrap();
+        let catalog = engine.catalog().unwrap();
+        let parent = if key == "Outlines" {
+            catalog
+        } else {
+            catalog.get_dict("Names").unwrap().unwrap()
+        };
+        let value = parent.get_dict(key).unwrap().unwrap();
+        assert!(value.is_indirect().unwrap());
+        assert_eq!(
+            engine.xref_reference_status(&value).unwrap(),
+            XrefReferenceStatus::Occupied
+        );
+        assert!(value.is_null().unwrap());
+        assert_eq!(
+            engine.xref_reference_status(&value).unwrap(),
+            XrefReferenceStatus::Occupied
+        );
+
+        let doc = Document::open(&bytes).unwrap();
+        assert_eq!(doc.access(), Access::ReadOnly, "{name}");
+        assert_eq!(doc.organization_restriction(), Some(reason));
+        assert_eq!(doc.organize(&[(1, 0, false)]), Err(Error::Unsupported));
+    }
+
+    let bytes = fixture("compat-invalid-dests.pdf");
+    let doc = Document::open(&bytes).unwrap();
+    assert_eq!(
+        doc.organization_restriction(),
+        Some(OrganizationRestriction::Destinations)
+    );
+    assert_eq!(doc.organize(&[(1, 0, false)]), Err(Error::Unsupported));
+
+    let bytes = fixture("compat-absent-names.pdf");
+    let engine = PdfDocument::from_bytes(&bytes).unwrap();
+    let outline = engine
+        .catalog()
+        .unwrap()
+        .get_dict("Outlines")
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        engine.xref_reference_status(&outline).unwrap(),
+        XrefReferenceStatus::Missing
+    );
+    assert!(outline.is_null().unwrap());
+    let doc = Document::open(&bytes).unwrap();
+    assert_eq!(doc.access(), Access::Preserve { reorder: true });
+    assert_eq!(doc.organize(&[(1, 0, false)]), Err(Error::Unsupported));
 }
 
 #[test]

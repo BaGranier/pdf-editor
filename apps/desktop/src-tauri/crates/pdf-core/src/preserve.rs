@@ -1,6 +1,7 @@
 //! Operations on the original indirect pages. Never graft a page, remove a
 //! target, copy a widget, or evaluate an action on this path.
 use super::*;
+use mupdf::pdf::XrefReferenceStatus::{Free, Missing, Occupied};
 
 #[derive(PartialEq)]
 pub(super) enum AnnotationIdentity {
@@ -18,7 +19,7 @@ pub(super) struct DirectLink {
 }
 
 impl DirectLink {
-    fn read(annotation: &PdfObject) -> Result<Self> {
+    pub(super) fn read(annotation: &PdfObject) -> Result<Self> {
         let fields = |object: &PdfObject, allowed: &[&[u8]]| -> Result<()> {
             for entry in object.dict_iter()? {
                 let (key, value) = entry?;
@@ -96,7 +97,11 @@ fn direct_numbers<const N: usize>(object: &PdfObject) -> Result<[f32; N]> {
     Ok(values)
 }
 
-pub(super) fn inspect(catalog: &PdfObject, pages: &[Page]) -> Result<bool> {
+pub(super) fn inspect(
+    catalog: &PdfObject,
+    pages: &[Page],
+    references: navigation::NavigationReferences,
+) -> Result<bool> {
     let page_ids: BTreeSet<_> = pages.iter().map(|p| p.id).collect();
     if let Some(form) = catalog.get_dict("AcroForm")? {
         if let Some(fields) = form.get_dict("Fields")? {
@@ -120,8 +125,18 @@ pub(super) fn inspect(catalog: &PdfObject, pages: &[Page]) -> Result<bool> {
         && !has(catalog, "AA")?
         && navigation::opening(catalog, &page_ids, &navigation::Targets::new()).is_ok()
         && !has(catalog, "Threads")?;
+    if references.outlines == Occupied && !relations::get(catalog, "Outlines")?.is_dict()? {
+        return Err(Error::Unsupported);
+    }
     if let Some(names) = catalog.get_dict("Names")? {
-        reorder &= !has(&names, "JavaScript")?;
+        if let Some(script) = names.get_dict("JavaScript")? {
+            if !matches!(references.javascript, Free | Missing) {
+                if !script.is_dict()? {
+                    return Err(Error::Unsupported);
+                }
+                reorder = false;
+            }
+        }
     }
     let mut budget = MAX_OBJECTS;
     let mut seen = BTreeSet::new();

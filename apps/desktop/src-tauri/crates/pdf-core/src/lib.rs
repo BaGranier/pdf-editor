@@ -78,6 +78,7 @@ pub struct Document {
     document: PdfDocument,
     access: Access,
     relations: relations::Relations,
+    navigation_references: navigation::NavigationReferences,
     organization_restriction: Option<OrganizationRestriction>,
 }
 
@@ -114,6 +115,10 @@ impl Document {
             return Err(Error::Limit);
         }
         let catalog = document.catalog()?;
+        // Capture the xref evidence before inspecting any page or navigation
+        // target. Resolving a corrupt object can trigger xref repair.
+        let navigation_references =
+            navigation::NavigationReferences::inspect(&document, &catalog).unwrap_or_default();
         let root = catalog.get_dict("Pages")?.ok_or(Error::Invalid)?;
         let mut pages = Vec::new();
         read_tree(root.try_clone()?, None, 0, &mut BTreeSet::new(), &mut pages)?;
@@ -139,7 +144,7 @@ impl Document {
             Access::Protected
         } else {
             let ids = pages.iter().map(|page| page.id).collect();
-            let targets = navigation::named_targets(&catalog, &ids);
+            let targets = navigation::named_targets(&catalog, &ids, navigation_references);
             let graph = relations::inspect(
                 &catalog,
                 &pages,
@@ -157,7 +162,7 @@ impl Document {
             }) {
                 Some(Destinations)
             } else if targets.as_ref().map_or(true, |names| {
-                navigation::inspect_outlines(&catalog, &ids, names).is_err()
+                navigation::inspect_outlines(&catalog, &ids, names, navigation_references).is_err()
             }) {
                 Some(Outlines)
             } else if graph.is_err() {
@@ -167,13 +172,15 @@ impl Document {
             };
             if organization_restriction.is_none() {
                 relations = graph?;
+                relations.qualified_fields = !relations.has_direct_links;
                 Access::Organize
             } else {
-                match preserve::inspect(&catalog, &pages) {
+                match preserve::inspect(&catalog, &pages, navigation_references) {
                     Ok(reorder) => {
                         // Only the original form checker may authorize writes
                         // to fields. Other widgets remain untouched.
-                        relations.qualified_fields = graph.is_ok();
+                        relations.qualified_fields =
+                            graph.is_ok_and(|graph| !graph.has_direct_links);
                         Access::Preserve { reorder }
                     }
                     Err(Error::Protected) => Access::Protected,
@@ -194,6 +201,7 @@ impl Document {
             document,
             access,
             relations,
+            navigation_references,
             organization_restriction,
         })
     }
@@ -256,7 +264,7 @@ impl Document {
             return Err(Error::Unsupported);
         }
         let page = &self.pages.get(index).ok_or(Error::InvalidPlan)?.object;
-        let fields = if self.access == Access::Organize || self.relations.qualified_fields {
+        let fields = if self.relations.qualified_fields {
             forms::fields(page).unwrap_or_default()
         } else {
             Vec::new()
@@ -271,7 +279,7 @@ impl Document {
 
     /// None means no qualified form. Only Some(false) admits a new lock.
     pub fn form_locked(&self) -> Option<bool> {
-        if self.access != Access::Organize && !self.relations.qualified_fields {
+        if !self.relations.qualified_fields {
             return None;
         }
         Some(
@@ -333,11 +341,6 @@ impl Document {
                     || plan.iter().enumerate().any(|(i, &(source, _, kind))| {
                         kind != PageKind::Original || (!reorder && source != i)
                     })
-                    || (!self.relations.qualified_fields
-                        && changes
-                            .iter()
-                            .flatten()
-                            .any(|e| matches!(e, Edit::Field { .. })))
                 {
                     return Err(Error::Unsupported);
                 }
@@ -345,7 +348,13 @@ impl Document {
             Access::Protected => return Err(Error::Protected),
             Access::ReadOnly => return Err(Error::Unsupported),
         }
-        if lock_form && self.form_locked() != Some(false) {
+        if (lock_form && self.form_locked() != Some(false))
+            || (!self.relations.qualified_fields
+                && changes
+                    .iter()
+                    .flatten()
+                    .any(|edit| matches!(edit, Edit::Field { .. })))
+        {
             return Err(Error::Unsupported);
         }
         let mut remaining = BTreeSet::new();
@@ -366,7 +375,7 @@ impl Document {
                     if self.relations.widget_pages.contains(&original.id) {
                         return Err(Error::Unsupported);
                     }
-                    1 + annotation_count(&original.object)?
+                    1 + indirect_annotation_count(&original.object)?
                 }
             };
             object_budget = object_budget.checked_sub(new_objects).ok_or(Error::Limit)?;
@@ -380,6 +389,9 @@ impl Document {
                 .iter()
                 .enumerate()
                 .all(|(i, &(p, _, kind))| i == p && kind == PageKind::Original);
+        if self.access == Access::Organize {
+            self.navigation_references.remove_free(&self.document)?;
+        }
         let mut selection = Vec::new();
         let mut original_annotations = Vec::new();
         let mut changes = changes.to_vec();
@@ -471,6 +483,11 @@ impl Document {
                 Error::Integrity
             }
         })?;
+        if self.access == Access::Organize {
+            self.navigation_references
+                .verify_free_removed(&output.document)
+                .map_err(|_| Error::Integrity)?;
+        }
         if lock_form
             && (output.form_locked() != Some(true)
                 || forms::flags(&output.document).map_err(|_| Error::Integrity)? != locked)
@@ -502,12 +519,18 @@ impl Document {
     }
 }
 
-fn annotation_count(page: &PdfObject) -> Result<usize> {
-    Ok(page
-        .get_dict("Annots")?
-        .map(|list| list.len())
-        .transpose()?
-        .unwrap_or_default())
+fn indirect_annotation_count(page: &PdfObject) -> Result<usize> {
+    let Some(list) = page.get_dict("Annots")? else {
+        return Ok(0);
+    };
+    if list.is_null()? {
+        return Ok(0);
+    }
+    let mut count = 0;
+    for annotation in list.array_iter()? {
+        count += usize::from(annotation?.is_indirect()?);
+    }
+    Ok(count)
 }
 
 fn has(obj: &PdfObject, key: &str) -> Result<bool> {

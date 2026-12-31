@@ -1,8 +1,91 @@
 //! Passive navigation uses original indirect page identities.
 use super::{relations::get, *};
+use mupdf::pdf::XrefReferenceStatus::{self, Free, Missing};
 use std::collections::BTreeMap;
 
 pub(super) type Targets = BTreeMap<Vec<u8>, i32>;
+
+#[derive(Clone, Copy, Default)]
+pub(super) struct NavigationReferences {
+    pub javascript: XrefReferenceStatus,
+    pub outlines: XrefReferenceStatus,
+}
+
+impl NavigationReferences {
+    pub fn inspect(doc: &PdfDocument, catalog: &PdfObject) -> Result<Self> {
+        let outlines = Self::status(doc, catalog, "Outlines")?;
+        let javascript = match catalog.get_dict("Names")? {
+            Some(names) => Self::status(doc, &names, "JavaScript")?,
+            None => Missing,
+        };
+        Ok(Self {
+            javascript,
+            outlines,
+        })
+    }
+
+    fn status(doc: &PdfDocument, parent: &PdfObject, key: &str) -> Result<XrefReferenceStatus> {
+        match parent.get_dict(key)? {
+            Some(value) => Ok(doc.xref_reference_status(&value)?),
+            None => Ok(Missing),
+        }
+    }
+
+    pub fn has_free_entries(self) -> bool {
+        self.javascript == Free || self.outlines == Free
+    }
+
+    pub fn remove_free(self, doc: &PdfDocument) -> Result<()> {
+        if !self.has_free_entries() {
+            return Ok(());
+        }
+        let mut catalog = doc.catalog()?;
+        if self.javascript == Free {
+            // Replace the catalog's dictionary so another reference to the
+            // original /Names object retains its own contents.
+            let mut names = get(&catalog, "Names")?.copy_dict()?;
+            names.dict_delete("JavaScript")?;
+            catalog.dict_put("Names", names)?;
+        }
+        if self.outlines == Free {
+            catalog.dict_delete("Outlines")?;
+        }
+        Ok(())
+    }
+
+    pub fn verify_free_removed(self, doc: &PdfDocument) -> Result<()> {
+        if !self.has_free_entries() {
+            return Ok(());
+        }
+        let catalog = doc.catalog()?;
+        if self.javascript == Free {
+            if let Some(names) = catalog.get_dict("Names")? {
+                Self::verify_absent(&names, b"JavaScript")?;
+            }
+        }
+        if self.outlines == Free {
+            Self::verify_absent(&catalog, b"Outlines")?;
+        }
+        Ok(())
+    }
+
+    fn verify_absent(parent: &PdfObject, key: &[u8]) -> Result<()> {
+        if !parent.is_dict()? {
+            return Err(Error::Integrity);
+        }
+        for index in 0..parent.dict_len()? as i32 {
+            if parent
+                .get_dict_key(index)?
+                .ok_or(Error::Integrity)?
+                .as_name()?
+                == key
+            {
+                return Err(Error::Integrity);
+            }
+        }
+        Ok(())
+    }
+}
 
 enum NameEntries {
     Leaf(Vec<(PdfObject, PdfObject, i32)>),
@@ -176,17 +259,37 @@ impl NameInspection<'_> {
     }
 }
 
-pub(super) fn named_targets(catalog: &PdfObject, ids: &BTreeSet<i32>) -> Result<Targets> {
-    Ok(read_names(catalog, ids)?.0)
+pub(super) fn named_targets(
+    catalog: &PdfObject,
+    ids: &BTreeSet<i32>,
+    references: NavigationReferences,
+) -> Result<Targets> {
+    Ok(read_names(catalog, ids, references)?.0)
 }
 
-fn read_names(catalog: &PdfObject, ids: &BTreeSet<i32>) -> Result<(Targets, Option<NameNode>)> {
+fn read_names(
+    catalog: &PdfObject,
+    ids: &BTreeSet<i32>,
+    references: NavigationReferences,
+) -> Result<(Targets, Option<NameNode>)> {
     let Some(names) = catalog.get_dict("Names")? else {
         return Ok((Targets::new(), None));
     };
-    if !names.is_dict()? || names.dict_iter()?.len() != 1 {
+    if !names.is_dict()? {
         return Err(Error::Unsupported);
     }
+    let mut tree = None;
+    for pair in names.dict_iter()? {
+        let (key, value) = pair?;
+        match key.as_name()?.as_slice() {
+            b"Dests" => tree = Some(value),
+            b"JavaScript" if references.javascript == Free => {}
+            _ => return Err(Error::Unsupported),
+        }
+    }
+    let Some(tree) = tree else {
+        return Ok((Targets::new(), None));
+    };
     let mut scan = NameInspection {
         ids,
         seen: BTreeSet::new(),
@@ -194,7 +297,7 @@ fn read_names(catalog: &PdfObject, ids: &BTreeSet<i32>) -> Result<(Targets, Opti
         entries: MAX_OBJECTS,
         bytes: MAX_BYTES,
     };
-    let tree = scan.node(get(&names, "Dests")?, 0)?;
+    let tree = scan.node(tree, 0)?;
     Ok((scan.targets, Some(tree)))
 }
 
@@ -400,8 +503,11 @@ pub(super) fn inspect_outlines(
     catalog: &PdfObject,
     ids: &BTreeSet<i32>,
     names: &Targets,
+    references: NavigationReferences,
 ) -> Result<()> {
-    outlines(catalog, ids, names)?;
+    if references.outlines != Free {
+        outlines(catalog, ids, names)?;
+    }
     Ok(())
 }
 
@@ -413,7 +519,7 @@ pub(super) fn remove_targets(
 ) -> Result<()> {
     let mut catalog = doc.catalog()?;
     let ids = pages.iter().map(|page| page.id).collect();
-    let (targets, names) = read_names(&catalog, &ids)?;
+    let (targets, names) = read_names(&catalog, &ids, NavigationReferences::default())?;
     for item in selection.array_iter()? {
         relations::remove_link_targets(&item?, &targets, remaining)?;
     }

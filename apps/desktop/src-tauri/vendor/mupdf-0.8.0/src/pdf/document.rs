@@ -48,6 +48,15 @@ pub struct PdfWriteOptions {
     inner: pdf_write_options,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum XrefReferenceStatus {
+    Missing,
+    Free,
+    Occupied,
+    #[default]
+    Unknown,
+}
+
 impl Default for PdfWriteOptions {
     fn default() -> Self {
         unsafe {
@@ -1444,6 +1453,39 @@ impl PdfDocument {
 
     pub fn xref_len(&self) -> Result<usize, Error> {
         self.count_objects().map(|count| count as usize)
+    }
+
+    /// Reads the effective cross-reference status without loading the target object.
+    /// Only call this after opening a complete document and before resolving the reference.
+    pub fn xref_reference_status(&self, reference: &PdfObject) -> Result<XrefReferenceStatus, Error> {
+        use XrefReferenceStatus::*;
+        if !reference.is_indirect()? || !self.can_be_saved_incrementally() {
+            return Ok(Unknown);
+        }
+        let num = reference.as_indirect()?;
+        let ctx = context();
+        // The reference and document are live. We borrow the xref entry only
+        // for its metadata; the range-checked lookup cannot throw in 1.27.2.
+        unsafe {
+            if num <= 0 || pdf_get_indirect_document(ctx, reference.inner) != self.inner {
+                return Ok(Unknown);
+            }
+            if num >= pdf_xref_len(ctx, self.inner) {
+                return Ok(Missing);
+            }
+            let entry = pdf_get_xref_entry_no_change(ctx, self.inner, num);
+            Ok(match entry.as_ref() {
+                None => Missing,
+                Some(entry) => match entry.type_ as u8 {
+                    0 => Missing,
+                    // A failed object-number match can mark an entry free with
+                    // offset -1 before repair. This is not a recorded free slot.
+                    b'f' if entry.ofs >= 0 => Free,
+                    b'n' | b'o' => Occupied,
+                    _ => Unknown,
+                },
+            })
+        }
     }
 
     pub fn xref_object(&self, xref: i32) -> Result<Option<PdfObject>, Error> {

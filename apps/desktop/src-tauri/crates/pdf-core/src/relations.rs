@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 pub(super) struct Relations {
     pub widget_pages: BTreeSet<i32>,
     pub qualified_fields: bool,
+    pub has_direct_links: bool,
 }
 
 pub(super) fn get(obj: &PdfObject, key: &str) -> Result<PdfObject> {
@@ -166,6 +167,7 @@ pub(super) fn inspect(
     let mut relations = Relations::default();
     let mut widgets = BTreeMap::new();
     let mut seen = BTreeSet::new();
+    let mut budget = MAX_OBJECTS;
     for page in pages {
         let Some(annots) = page.object.get_dict("Annots")? else {
             continue;
@@ -173,12 +175,16 @@ pub(super) fn inspect(
         if annots.is_null()? {
             continue;
         }
-        if annots.len()? > MAX_OBJECTS - seen.len() {
-            return Err(Error::Limit);
-        }
+        budget = budget.checked_sub(annots.len()?).ok_or(Error::Limit)?;
         let mut local = BTreeSet::new();
         for obj in annots.array_iter()? {
-            let id = reference(&obj?)?;
+            let obj = obj?;
+            if !obj.is_indirect()? {
+                preserve::DirectLink::read(&obj)?;
+                relations.has_direct_links = true;
+                continue;
+            }
+            let id = reference(&obj)?;
             if !seen.insert(id) {
                 return Err(Error::Unsupported);
             }
@@ -186,6 +192,9 @@ pub(super) fn inspect(
         }
         for item in annots.array_iter()? {
             let a = item?;
+            if !a.is_indirect()? {
+                continue;
+            }
             passive(&a)?;
             let subtype = get(&a, "Subtype")?.as_name()?;
             if (subtype != b"Widget" && subtype != b"Popup" && has(&a, "Parent")?)
@@ -308,8 +317,8 @@ pub(super) fn inspect(
     Ok(relations)
 }
 
-/// Give every copied annotation its own indirect object. Patch the only
-/// supported annotation-to-annotation edges after allocating all copies.
+/// Copy direct links by value. Give other annotations fresh indirect objects
+/// before patching the supported annotation-to-annotation edges.
 pub(super) fn copy_annotations(
     doc: &mut PdfDocument,
     page: &mut PdfObject,
@@ -322,6 +331,16 @@ pub(super) fn copy_annotations(
     for item in list.array_iter()? {
         let item = item?;
         let mut detached = item.copy_dict()?;
+        if !item.is_indirect()? {
+            detached.dict_put("A", get(&item, "A")?.copy_dict()?)?;
+            for key in ["Rect", "Border"] {
+                if let Some(numbers) = item.get_dict(key)? {
+                    detached.dict_put(key, numbers.copy_array()?)?;
+                }
+            }
+            annots.array_push(detached)?;
+            continue;
+        }
         detached.dict_put("P", page.try_clone()?)?;
         let copy = doc.add_object(&detached)?;
         annots.array_push(copy.try_clone()?)?;
@@ -329,6 +348,9 @@ pub(super) fn copy_annotations(
     }
     for item in list.array_iter()? {
         let item = item?;
+        if !item.is_indirect()? {
+            continue;
+        }
         let mut copied = copies
             .get(&reference(&item)?)
             .ok_or(Error::Integrity)?
@@ -354,7 +376,9 @@ pub(super) fn remove_link_targets(
     };
     for item in list.array_iter()? {
         let mut item = item?;
-        if get(&item, "Subtype")?.as_name()? == b"Link"
+        // Direct links have already qualified as URI-only.
+        if item.is_indirect()?
+            && get(&item, "Subtype")?.as_name()? == b"Link"
             && destination(&item, names)?.is_some_and(|target| !remaining.contains(&target))
         {
             // Retain appearance and geometry while removing the navigation.
@@ -363,4 +387,41 @@ pub(super) fn remove_link_targets(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn copying_a_direct_link_detaches_each_mutable_container() {
+        let bytes = include_bytes!(
+            "../../../../../../experiments/migration-native/PAGES-001/fixtures/compat-direct-link.pdf"
+        );
+        let mut document = PdfDocument::from_bytes(bytes).unwrap();
+        let original = document.find_page(0).unwrap();
+        let original_annotations = preserve::annotation_identities(&original).unwrap();
+        let mut copied_page = document.add_object(&original.copy_dict().unwrap()).unwrap();
+        assert!(copy_annotations(&mut document, &mut copied_page)
+            .unwrap()
+            .is_empty());
+        let mut annots = get(&copied_page, "Annots").unwrap();
+        let link = annots.get_array(0).unwrap().unwrap();
+        get(&link, "A")
+            .unwrap()
+            .dict_put(
+                "URI",
+                document.new_string("https://example.invalid").unwrap(),
+            )
+            .unwrap();
+        for key in ["Rect", "Border"] {
+            get(&link, key)
+                .unwrap()
+                .array_put(0, document.new_int(1).unwrap())
+                .unwrap();
+        }
+        annots.array_push(link).unwrap();
+        let after = preserve::annotation_identities(&original).unwrap();
+        assert!(after == original_annotations);
+    }
 }

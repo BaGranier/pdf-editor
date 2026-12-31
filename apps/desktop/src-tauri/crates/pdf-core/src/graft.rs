@@ -4,7 +4,11 @@ use super::*;
 
 impl Document {
     pub fn accepts_imports(&self) -> Result<bool> {
-        if self.access != Access::Organize || has(&self.document.catalog()?, "PageLabels")? {
+        if self.access != Access::Organize
+            || self.relations.has_direct_links
+            || self.navigation_references.has_free_entries()
+            || has(&self.document.catalog()?, "PageLabels")?
+        {
             return Ok(false);
         }
         // Thumbnail sharing is qualified only within the original document.
