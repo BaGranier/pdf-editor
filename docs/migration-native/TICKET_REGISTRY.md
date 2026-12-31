@@ -156,7 +156,9 @@ Voir le [modèle par fonctionnalité](FEATURE_TICKET_TEMPLATE.md) et les [briefs
 | [INFRA-001](tickets/INFRA-001.md) | Codex | VALIDATED | agent/20261229T184544577775Z |
 | [QA-CORPUS-001](tickets/QA-CORPUS-001.md) | dev corpus | REVIEW | agent/20261230T144910878245Z |
 | [INFRA-002](tickets/INFRA-002.md) | Codex | REVIEW | agent/20261230T185548302928Z |
-| [PAGES-001](tickets/PAGES-001.md) | pages_t2_dev | IN_PROGRESS | agent/20261230T201626258920Z |
+| [PAGES-001](tickets/PAGES-001.md) | pages_t2_dev | REVIEW | agent/20261230T201626258920Z |
+
+**31 décembre 2026 · qualification du correctif ciblé T2 de PAGES-001.** Produit `5d705c880075faa2dd756c946833bf39087a032d`, candidat testé `2ac174d6c2ea43b35b8e31784a87b8a513316708`, rapport `acee0d55c2cc4438c4f82a03c14f2cd035544a76`. QA PASS borné au Core et au périmètre du correctif. Les contrôles privés autorisés passent. PAGES-001 reste en REVIEW globale, P12 WebView NOT_RUN, USER en attente sur ce candidat, intégration PENDING. [Rapport QA](tickets/PAGES-001.md#qa-indépendante-du-correctif-ciblé-t2--31-décembre-2026).
 
 **30 décembre 2026 · correctif ciblé T2 de PAGES-001.** Le mainteneur autorise la poursuite sur la distinction entre références libres ou absentes et erreurs de chargement, les entrées de catalogue visées et les liens URI directs. Base de session `dac873d7c2833453cb6f7af7e11b4a31f25d2104`, référence centrale `9a95b260b033347da03a9d62a978c3743451f9f2`. Rejeu privé limité aux 15 opérations autorisées et qualification Core indépendante.
 

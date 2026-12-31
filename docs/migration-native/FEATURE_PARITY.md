@@ -47,6 +47,8 @@ Les tableaux datés ci-dessous décrivent les étapes antérieures. L’état co
 
 La [reprise Core](tickets/PAGES-001.md#qa-indépendante-de-la-reprise-core-du-30-décembre-2026) a qualifié la conservation des liens URI directs passifs en rotation et déplacement, ainsi que l’organisation intradocument avec des vignettes raster autonomes. La QA reste bornée aux profils testés. Les références de catalogue pendantes étudiées continuent à bloquer les changements du nombre de pages.
 
+Le [correctif ciblé T2](tickets/PAGES-001.md#qa-indépendante-du-correctif-ciblé-t2--31-décembre-2026) qualifie dans le Core le traitement des entrées explicitement libres sur les deux clés visées et la duplication de liens URI directs. Les témoins manquants, occupés illisibles et actifs gardent leurs restrictions. La QA couvre les cinq opérations sur les trois profils autorisés. P12 WebView et la recette mainteneur restent à qualifier.
+
 ## Interface commune du 22 décembre 2026
 
 [Preuves comparatives, documents et limites](tickets/MIG-MVP-003-REWORK-001_PARITE_INTERFACE_ET_COMPATIBILITE_PDF.md#exécution-du-22-décembre-2026).
