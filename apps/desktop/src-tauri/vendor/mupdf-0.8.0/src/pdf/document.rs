@@ -1464,10 +1464,13 @@ impl PdfDocument {
         }
         let num = reference.as_indirect()?;
         let ctx = context();
-        // The reference and document are live. We borrow the xref entry only
-        // for its metadata; the range-checked lookup cannot throw in 1.27.2.
+        // The reference and document are live. In 1.27.2 the lookup is
+        // non-throwing for this range when no temporary xref is active.
         unsafe {
-            if num <= 0 || pdf_get_indirect_document(ctx, reference.inner) != self.inner {
+            if num <= 0
+                || pdf_get_indirect_document(ctx, reference.inner) != self.inner
+                || (*self.inner).local_xref_nesting > 0
+            {
                 return Ok(Unknown);
             }
             if num >= pdf_xref_len(ctx, self.inner) {
