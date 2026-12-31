@@ -693,3 +693,50 @@ Poppler 22.12.0 et Pillow 11.3.0. Profil Core verrouillé et cache conservé.
   `data/output/PAGES-001/t2-candidate-5d705c8.NH3MfZ/`, répertoire ignoré neuf.
 - Profil DOC au code 0. QA indépendante de ce candidat, WebView réelle et
   recette mainteneur restent à exécuter. Intégration PENDING.
+
+### QA indépendante du correctif ciblé T2 · 31 décembre 2026
+
+QA `pages_t2_qa`, distincte de DEV ; modèle et effort non attestés dans le
+lanceur. Branche `agent/20261230T201626258920Z`, réservation
+`a7dadf837babb8912fb5682a1d076713e558f566`, produit testé
+`5d705c880075faa2dd756c946833bf39087a032d`, HEAD de départ et candidat QA
+`2ac174d6c2ea43b35b8e31784a87b8a513316708`. Checkout initial propre.
+
+Revue du diff Rust et de la borne FFI MuPDF 1.27.2 : la lecture de la table
+xref effective précède la résolution, vérifie le document d'origine, les
+bornes et l'absence de xref temporaire ; un statut inconnu ne justifie pas
+une normalisation. Les entrées libres sont distinguées des entrées absentes,
+occupées illisibles ou résolues, y compris dans les deux témoins à révision
+incrémentale. Seules les clés `/Names/JavaScript` et `/Outlines` dont les
+entrées sont libres sont retirées ; `/Names` est copié avant modification.
+Les graphes actifs résolus et les références absentes gardent leurs
+restrictions. Le test unitaire modifie après copie l'action et les tableaux
+mutables d'un lien URI direct ainsi que le tableau d'annotations, puis
+vérifie l'original ; l'oracle synthétique détecte aussi une mutation d'une
+seule occurrence. La qualification ne constitue pas une preuve générale de
+sûreté de MuPDF ni de tous les graphes PDF.
+
+Environnement Linux x86_64 et cache Core conservé ; répertoire de résultats
+ignoré neuf `data/output/PAGES-001/t2-independent.*`. Sonde recompilée depuis
+le produit avec `rustc` et la bibliothèque Core reconstruite. Commandes :
+`cargo fmt -p pdf-core --check`, `cargo build --offline --locked -p pdf-core
+--lib`, `cargo test --offline --locked -p pdf-core`, `cargo clippy --offline
+--locked -p pdf-core --all-targets -- -D warnings` : code 0, 30 tests réussis.
+`verify_compat.py` et `verify.py --negative` sur les sorties synthétiques
+neuves : code 0 ; 36 et 21 exports contrôlés respectivement, mutations
+négatives détectées. QPDF, pypdf strict et Poppler recoupent structure,
+relations et rendus selon les oracles. `python -B docs/migration-native/check.py`
+et `python -B scripts/check-doc-links.py` : code 0.
+
+Rejeu local des quinze opérations autorisées avec la sonde recompilée et
+`verify-private.py` : 15 exports conformes aux contrôles QPDF, pypdf strict et
+Poppler ; trois suppressions totales refusées `InvalidPlan` sans export.
+Les trois sources sont restées intactes, vérification avant/après dans le
+processus ; aucun contenu ni métadonnée privée n'est versionné. Ce rejeu
+réutilise l'oracle DEV et couvre son périmètre, pas tous les PDF possibles.
+Les sorties et journaux privés restent dans le répertoire ignoré neuf.
+
+**Verdict QA : PASS borné au correctif Core et au candidat ci-dessus.** Aucun
+écart reproductible relevé sur ce périmètre. P12 WebView réelle demeure
+NOT_RUN, USER demeure en attente et intégration PENDING ; ce verdict ne
+modifie ni la qualification antérieure ni les décisions du mainteneur.
