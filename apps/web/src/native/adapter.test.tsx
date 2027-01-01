@@ -118,7 +118,7 @@ it("copies prior edits atomically and exports later edit changes by occurrence a
   const add = (id: string, text: string, occurrenceId: string): AddTextEdit => ({
     id, text, occurrenceId, type: "add_text", page: 1,
     rect: { x0: 14, y0: 20, x1: 180, y1: 55 },
-    style: { fontFamily: "Courier", fontSize: 10, color: "#112233" },
+    style: { fontFamily: "Courier", fontSize: 10, color: "#112233", bold: false },
   });
   const text = add("before", "SHARED INITIAL", original.id);
   let state = pdfEditsReducer({}, { type: "add", documentId: "s", edit: text });
