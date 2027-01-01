@@ -144,6 +144,7 @@ Le coordinateur ajoute une ligne lors du passage à IN_PROGRESS, dans le même c
 | PAGES-001 | dac873d7c2833453cb6f7af7e11b4a31f25d2104 | pages_t2_dev | pages_t2_qa (Terra Medium) | /workspace · Linux x86_64 · Core | 2026-12-30T21:56:44Z/2026-12-31T23:59:59Z | aucun | Core, adaptation MuPDF bornée, fixtures et oracles synthétiques, rapports et sorties privées ignorées | DEV Sol High, QA Terra Medium demandés |
 | PAGES-001 | 8bcdb67ecbbb27e207fd0996584ffbce0af844cf | pages_start_fix | pages_start_qa (Terra Medium) | /workspace · Linux x86_64 · Core et démarrage natif | 2026-12-31T12:04:01Z/2026-12-31T23:59:59Z | aucun réservé | verrou MuPDF, tests du lanceur, rapports PAGES-001 et preuves locales | FIX Terra Medium, QA Luna si disponible sinon Terra Medium |
 | PAGES-001-REWORK-001 | 49826fb91a2c8add548a20d9e42e7c1054e270b1 | Codex | QA distincte du DEV (Terra Medium demandé) | /workspace · Linux x86_64 · Web et Core | 2027-01-01T19:41:25Z/2027-01-02T03:00:00Z | aucun réservé | frontend, Core, IPC et harnais concernés, fixtures synthétiques, rapports et sorties ignorées, corpus autorisé en lecture seule | D0/DEV Codex, profil effectif non attesté |
+| PAGES-001-REWORK-001 | 3d4b6eaae92640c9c057fbad552c318332bffbe5 | pages_thumbnail_dev | pages_thumbnail_qa, distincte du DEV | /workspace · Linux x86_64 · frontend | 2027-01-01T21:34:14Z/2027-01-02T05:00:00Z | aucun réservé | miniatures frontend, tests synthétiques, rapport et registre · surfaces Core et intégrité hors périmètre | Terra Medium demandé en DEV et en QA de repli |
 | WORKFLOW-001 | f2d261837d61b06ef4e383525a19335d3306a4d7 | Codex | Luna si disponible, sinon Terra en contexte neuf | /workspace · Linux x86_64 · DOC | 2026-12-28T10:04:00Z/2026-12-28T23:59:59Z | aucun | Contrôleurs du registre et des liens, tests ciblés, index des fonctionnalités, registre et rapport WORKFLOW-001 | Codex en réalisation, variante et effort non exposés |
 
 ## Mandats documentaires et par fonctionnalité
@@ -159,7 +160,9 @@ Voir le [modèle par fonctionnalité](FEATURE_TICKET_TEMPLATE.md) et les [briefs
 | [QA-CORPUS-001](tickets/QA-CORPUS-001.md) | dev corpus | REVIEW | agent/20261230T144910878245Z |
 | [INFRA-002](tickets/INFRA-002.md) | Codex | REVIEW | agent/20261230T185548302928Z |
 | [PAGES-001](tickets/PAGES-001.md) | pages_start_fix | REVIEW | agent/20261231T120241432899Z |
-| [PAGES-001-REWORK-001](tickets/PAGES-001-REWORK-001.md) | Codex | REVIEW | agent/20270101T194125956258Z |
+| [PAGES-001-REWORK-001](tickets/PAGES-001-REWORK-001.md) | pages_thumbnail_dev | IN_PROGRESS | agent/20270101T213414221890Z |
+
+**1er janvier 2027 · reprise des miniatures PAGES-001-REWORK-001.** Le mainteneur rapporte 11/11 contrôles WSL dont `PASS step=15` sur la livraison précédente. Compilation Windows réussie, contrôle des archives bloqué par `dumpbin` absent du PATH. Le correctif autorisé porte sur les miniatures périmées et blanches dans Organiser. Base et référence centrale locales `3d4b6eaae92640c9c057fbad552c318332bffbe5`. Les résultats USER portent sur la livraison précédente. Le SHA exécuté sur les postes n’a pas été fourni.
 
 **1er janvier 2027 · remise PAGES-001-REWORK-001.** Candidat `de4b202b5c0baa72281873ef3f12a2b3a52ced42`, revenant sur le défaut de typage constaté en QA sur `d0eac90979c7d86e88b418a7a1dbed87386a92a7`. QA indépendante du FIX PASS sur son périmètre, qualification globale PARTIAL. Rejeu du Core et du frontend réussi, cinq opérations sur chacun des trois profils autorisés. WebView réelle et visas USER WSLg/Windows NOT_RUN, intégration PENDING. PAGES-001 reste en REVIEW et MIG-001 reste BLOCKED. [Rapport et recette](tickets/PAGES-001-REWORK-001.md#14-user--recette-à-effectuer).
 
