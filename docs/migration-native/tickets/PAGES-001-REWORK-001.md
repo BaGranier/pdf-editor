@@ -1,0 +1,223 @@
+# PAGES-001-REWORK-001 — Indépendance des pages, texte et fiabilité des tests
+
+> Projet : PDF Studio Local / pdf-editor  
+> Mandat proposé : 1er janvier 2027  
+> Ticket parent : PAGES-001 — Modification structurelle des pages  
+> Nature : correctif de régression et audit ciblé de qualification  
+> Statut initial : à réserver selon le registre du dépôt. PAGES-001 reste non clôturé.
+
+## 1. Contexte et motifs
+
+La migration de l'ancien backend FastAPI/PyMuPDF vers le Core Rust/MuPDF-rs et Tauri est en cours. Le frontend reste React/TypeScript/PDF.js. Le code et la documentation du dépôt à la révision effectivement utilisée sont la source de vérité.
+
+Acquis à préserver :
+
+- PAGES-001 : 15/15 opérations réussies sur les trois profils privés (suppression, duplication, insertion vierge, déplacement et rotation) sur le candidat historique `2ac174d`.
+- 30 tests Core réussis ; contrôles structurels, textuels et visuels avec QPDF, pypdf strict et Poppler.
+- Correctif de verrou MuPDF qualifié sur `d264ecf` : intégrité du wrapper et du verrou Cargo contrôlée ; réserves MIG-001 maintenues.
+- Lors de la recette mainteneur du 31/12/2026, compilation frontend et Rust/Tauri réussie sous WSLg et Windows MSVC, moteur MuPDF initialisé, mais le smoke réel échoue sur les deux plateformes à `native-qa FAIL step=9`. Il avait auparavant atteint `PASS step=15` dans une qualification historique MIG-MVP-004. La nature précise de l'assertion 9 reste à identifier.
+- Recette manuelle WSL : déplacement, suppression et duplication de pages possibles. Deux anomalies bloquantes ou gênantes restent observées. Elles ne sont pas encore confirmées manuellement sous Windows.
+
+| ID | Anomalie observée | Résultat requis |
+|---|---|---|
+| R1 | Après duplication, un texte ajouté sur l'une des pages apparaît aussi sur l'autre. | Chaque occurrence de page est éditable indépendamment, y compris après export et réouverture. |
+| R2 | Le texte ajouté est affiché vectoriellement, mais le survol fait aussi apparaître un commentaire. | L'outil d'ajout de texte insère un véritable texte de page sans commentaire parasite. Les outils de commentaires restent distincts et fonctionnels. |
+| R3 | Le parcours WebView automatisé s'arrête à l'étape 9 sur WSL et Windows, sans motif exploitable. | Identifier l'assertion, corriger la cause prouvée et retrouver le parcours complet, sans affaiblir ses exigences. |
+| R4 | Les campagnes antérieures n'ont pas détecté R1/R2. | Évaluer la pertinence des tests, y compris leurs oracles, leurs interactions et leur adaptation à l'architecture native. |
+
+Ces observations ne prouvent pas que les quatre anomalies ont une cause commune. Ne supposer ni l'identité partagée dans React, ni le partage d'objets PDF mutables, ni une annotation FreeText : ce sont des hypothèses à vérifier.
+
+## 2. Objectif et limites du mandat
+
+Rétablir les comportements ci-dessus et produire des preuves de non-régression reproductibles. Ne pas entreprendre une réécriture du moteur ou un audit exhaustif de toute la migration.
+
+- Autoriser les correctifs limités aux couches responsables (modèle frontend, IPC, Core, export, parcours QA), uniquement après diagnostic.
+- Consulter l'ancienne implémentation PyMuPDF comme référence fonctionnelle, pas comme obligation de reproduire son implémentation ni de réintroduire Python en production.
+- Aucun chantier OCR, édition de texte existant, biffage, redesign, signatures, licence ou migration générale.
+- Ne pas élargir le périmètre à toutes les anomalies historiques ; les consigner si elles sont pertinentes.
+- Si une modification structurelle majeure du Core, du modèle d'identité ou de l'IPC est nécessaire, rendre un diagnostic et des options chiffrées qualitativement avant mise en œuvre ; demander l'arbitrage du mainteneur.
+
+## 3. Organisation : diagnostic, DEV, QA, USER
+
+Suivre les règles actuelles de `AGENTS.md`, `docs/agent-workflow.md`, du registre, des réservations et des guides par fonctionnalité. Vérifier si l'identifiant proposé est libre ; sinon coordonner le choix avec le mainteneur. Lire le rapport PAGES-001 et les qualifications historiques pertinentes.
+
+| Phase | Modèle souhaité | Mandat |
+|---|---|---|
+| D0 — Diagnostic | Sol High | Reproduire, identifier les causes, auditer les tests pertinents, comparer la référence historique, formuler un plan limité. |
+| DEV/FIX | Terra Medium ou Sol Medium si nécessaire | Réaliser les corrections et les tests convenus ; un correctif borné peut suivre D0 dans la même session. |
+| QA indépendante | Luna si le lanceur la propose ; Terra Medium distinct sinon | Vérifier les résultats sur le candidat exact avec des attentes propres et une preuve indépendante. |
+| USER | Mainteneur | Recette réelle Windows et WSLg, arbitrage et intégration selon les règles du dépôt. |
+
+Le coordinateur vérifie les modèles réellement exposés et ne revendique pas un modèle si son identité effective n'est pas attestée. Si les relais ne sont pas disponibles, documenter le repli sans simuler l'indépendance.
+
+Budget : analyse ciblée d'abord, tests rapides puis suites pertinentes ; pas de compilation complète répétée à chaque hypothèse ni de génération massive de rapports. Au maximum deux cycles FIX–QA après le premier candidat ; au-delà, demander un arbitrage selon le workflow.
+
+## 4. D0 — Inspection et diagnostic avant modification du produit
+
+Depuis la session réservée :
+
+```bash
+git status --short
+git branch --show-current
+git log -5 --oneline
+git rev-parse HEAD
+```
+
+- Identifier la base réelle, les commits appliqués et les différences éventuelles de SHA après agent-apply.
+- Inspecter `apps/web/src`, les tests Vitest/Playwright concernés, `apps/desktop`, le Core Rust, les commandes IPC, la logique de construction des PDF et les tests de qualification. Localiser les entrées `native:smoke` et les assertions du parcours instrumenté.
+- Identifier le dernier candidat historique pertinent ayant passé l'étape 15 et un point de référence Python utilisable (SHA, fonctionnalités disponibles, limitations connues).
+- Comparer en lecture seule le flux d'édition et d'export historique avec le flux natif : identité des pages / occurrences, propriété des modifications, historique, génération du contenu de page, annotations, sauvegarde et réouverture. Si une ancienne exécution est possible à coût raisonnable, rejouer les mêmes scénarios sur une fixture synthétique dans un espace isolé ; sinon distinguer comparaison statique et preuve exécutée. Ne pas rebaser, restaurer ou modifier silencieusement le dépôt courant.
+- Reproduire R1 et R2 sur une fixture minimale synthétique avec un marqueur textuel unique. Déterminer si la divergence est visible dans l'état frontend avant export, le payload IPC, le document Core, le PDF exporté ou plusieurs de ces couches.
+- Identifier précisément le code de l'étape 9 : nom du scénario, préconditions, assertion et valeur attendue ; collecter l'obtenu si le runtime le permet. Comparer à l'ancien passage step=15. Les logs mainteneur seuls ne prouvent pas la cause.
+- Examiner l'hypothèse d'une erreur de test distincte d'une erreur produit. Si l'environnement est dépourvu de WebView, obtenir autant de preuves ciblées que possible hors UI et fournir une commande diagnostique courte pour le mainteneur, sans inventer de reproduction.
+
+Livrable D0 : tableau R1–R4 avec hypothèse confirmée/infirmée/non vérifiée, localisation dans le code, preuve, impact, correctif proposé et risque. Ne pas modifier le produit à l'aveugle si la cause reste indéterminée.
+
+## 5. Correctifs fonctionnels
+
+### 5.1. R1 — Indépendance des pages dupliquées
+
+- Deux occurrences dupliquées doivent avoir des identités logiques distinctes, stables dans les opérations de déplacement, rotation et historique.
+- Les modifications et annotations nouvellement créées sur l'une n'affectent pas l'autre. Les objets préexistants copiés et éditables doivent être indépendants lors d'une modification, selon les sémantiques de duplication documentées.
+- Inspecter l'association entre edits et occurrences, identifiants de pages, cache, payload, ressources et objets PDF. Ne pas utiliser un indice de page instable comme seule identité si cela crée des collisions.
+- Empêcher les mutations partagées (aliasing) aux frontières réellement concernées ; la mutualisation de ressources immuables est acceptable. Ne pas dupliquer aveuglément tout le graphe PDF.
+- Préserver les liens, signets, annotations, miniatures et autres relations qualifiées sous PAGES-001 ; ne pas relâcher les protections déjà mises en place pour les références invalides.
+- Correctitude avant et après sauvegarde/export, annulation/rétablissement et réouverture.
+
+### 5.2. R2 — Texte et commentaire
+
+- Identifier le type d'objet et la représentation réellement produits par l'outil d'ajout de texte (overlay frontend, annotation PDF, flux de contenu ou combinaison).
+- Un ajout de texte ordinaire doit rester vectoriel, lisible, extractible et non rasterisé ; il ne doit ni produire un commentaire parasite ni afficher son contenu dans une bulle au survol non intentionnellement.
+- Après export et après réouverture dans un lecteur indépendant, vérifier que le texte appartient au contenu textuel de page et que l'ajout n'a pas créé de nouvelle annotation de commentaire. Si le comportement historique ou une contrainte technique impose une autre représentation, solliciter un arbitrage avant de changer la sémantique convenue.
+- Préserver position et style qualifiés, coordonnées PDF, zoom/rotation, sélection, historique, dirty state et sauvegarde. Conserver intactes les annotations/commentaires existants et l'usage de l'outil commentaire explicite.
+- Ne pas masquer globalement les infobulles, supprimer toutes les annotations ou aplatir/rasteriser le document pour faire disparaître le symptôme. Pas de nouvelle fonctionnalité d'édition de texte existant.
+
+### 5.3. R3 — Parcours WebView
+
+- Corriger le produit si l'assertion step=9 est valide et révèle une régression ; corriger le test uniquement si son attente ou son infrastructure est démontrée obsolète ou erronée.
+- Conserver un diagnostic par étape : nom, condition attendue, valeur/état obtenu, statut, code d'erreur pertinent, et contexte minimal non privé.
+- Les changements liés au harnais doivent être testables, et une erreur intentionnelle doit encore conduire à un échec.
+- Ne pas supprimer l'étape 9, modifier arbitrairement ses attentes ou ajouter un délai sans preuve d'un problème de synchronisation. Ne pas transformer un échec réel en succès.
+- La vraie WebView doit atteindre le critère historiquement requis (step=15, ou équivalent strictement justifié si les étapes sont renommées). Un E2E mocké ne suffit pas pour acquitter R3.
+
+## 6. R4 — Audit de pertinence des tests existants
+
+### Inventaire ciblé
+
+Inventorier les tests et assertions qui revendiquent la couverture de : structure des pages et identité des occurrences, duplication/édition, ajout de texte et annotations, historique, sauvegarde/export, IPC natif, verrou MuPDF, smoke WebView, fixtures/oracles correspondants. Inclure les tests historiques Python et navigateur concernés, mais ne pas exiger une inspection ligne à ligne des centaines de tests sans rapport.
+
+Pour chaque test pertinent, renseigner un tableau (regrouper les cas homogènes si leur justification est identique) :
+
+| ID / fichier et cas | Contrat fonctionnel | Couche réellement exercée | Oracle / dépendances | État observé avant FIX | Classification | Justification | Action | Preuve après FIX |
+|---|---|---|---|---|---|---|---|---|
+| À compléter | | | | | | | | |
+
+Classifications :
+
+- **VALIDE** : contrat actuel, assertions significatives, couche appropriée ; conserver.
+- **INCOMPLET** : contrat valide mais couverture insuffisante (p. ex. duplication seule sans mutation de la copie) ; compléter.
+- **CADUC** : assertion fondée sur une architecture, un contrat ou une fonctionnalité explicitement remplacés ; preuve obligatoire du changement et couverture équivalente si le besoin fonctionnel demeure.
+- **MOCK_LIMITÉ** : valide pour sa couche, mais incapable de prouver le comportement natif réel ; conserver avec portée explicite.
+- **FLAKY / DÉFECTUEUX** : instabilité, faux positif, oracle erroné, dépendance à l'ordre, attente de timing ou fixture non représentative ; reproduire et corriger.
+- **HISTORIQUE** : utile comme référence de parité mais non applicable tel quel au produit natif ; conserver et signaler son rôle.
+- **NON_ÉVALUÉ** : manque d'accès, d'environnement ou de preuve ; indiquer la raison.
+
+Règles :
+
+1. Un test rouge n'est pas caduc parce qu'il est rouge ; un test vert n'est pas pertinent parce qu'il est vert.
+2. Examiner les assertions et les oracles, pas seulement les noms ou les totaux de suites. Identifier les tests qui vérifient seulement une réponse IPC réussie, un nombre de pages, un snapshot ou l'absence de crash sans vérifier l'effet métier.
+3. Vérifier notamment : indépendance après mutation, lien entre occurrence et résultat exporté, présence réelle du texte sur la page, absence de commentaire ajouté, préservation des commentaires existants.
+4. Si une attente historique Python diffère de l'architecture actuelle, distinguer contrat fonctionnel toujours requis et détail d'implémentation abandonné. Ne pas déclarer caduque une fonctionnalité perdue involontairement lors de la migration.
+5. Pour chaque test changé, expliquer l'ancienne attente, sa validité réelle et la nouvelle attente. Séparer autant que possible le commit de tests/harnais du correctif produit.
+6. Aucun retrait silencieux, aucun skip ajouté sans motif ni remplacement du besoin couvert, aucun changement d'oracle dans le seul but de correspondre à un résultat erroné.
+7. Si la suppression d'un test réellement caduc élimine une couverture sans remplacement, demander l'arbitrage du mainteneur. Conserver les preuves et verdicts historiques ; ne pas réécrire leurs résultats.
+8. Définir les oracles à partir des exigences fonctionnelles, de la référence historique corroborée et/ou d'une inspection indépendante du PDF, pas exclusivement à partir des helpers DEV.
+9. Produire un bilan chiffré par classification, les lacunes comblées et les lacunes restantes. Les comptages ne remplacent pas les preuves.
+
+## 7. Scénarios de non-régression obligatoires
+
+Utiliser des fixtures synthétiques minimales versionnables et déterministes, puis le corpus privé pour les vérifications autorisées. Les tests de défaut doivent, autant que possible, échouer sur la base avant correctif et réussir après celui-ci. Si un défaut n'est pas reproductible dans une couche, démontrer la limite et le couvrir dans la couche adaptée.
+
+| ID | Séquence | Oracle attendu |
+|---|---|---|
+| I01 | Ouvrir → dupliquer A → ajouter un texte unique à la copie B | A inchangée, texte présent une seule fois dans B. Vérifier avant et après export/réouverture. |
+| I02 | Éditer A après duplication → éditer B avec un autre marqueur → exporter | Deux contenus indépendants ; aucune contamination croisée. |
+| I03 | Dupliquer une page déjà éditée → modifier la copie puis l'original | Les modifications antérieures sont copiées selon le contrat historique ; les mutations ultérieures restent indépendantes. |
+| I04 | Dupliquer → déplacer/rotater → éditer une occurrence → Undo/Redo → exporter | Bonne occurrence, ordre, géométrie, historique et dirty state cohérents ; document original intact. |
+| I05 | Ajouter du texte via l'outil texte → survol → exporter → rouvrir dans un lecteur indépendant | Texte vectoriel extractible à la position attendue ; pas de bulle/commentaire involontaire ni d'annotation parasite nouvelle. |
+| I06 | Créer un vrai commentaire, puis ajouter du texte sur la même page | Les deux outils ont des comportements distincts ; vrai commentaire conservé après export. |
+| I07 | Dupliquer une page possédant annotations/liens, puis modifier uniquement la copie | Navigation et relations préservées, absence de mutation partagée, structures valides. |
+| I08 | Rejouer le parcours WebView complet, en particulier étape 9 | Assertion métier valide, diagnostic informatif en cas d'échec, parcours terminé. |
+| I09 | Injecter un résultat volontairement faux dans un test isolé (p. ex. même identifiant ou texte sur les deux pages) | L'oracle de régression refuse le résultat ; restaurer la fixture, sans altérer la production. |
+| I10 | Deux documents ouverts : dupliquer/éditer dans l'un | Autre document inchangé, historique/export isolés. |
+
+Contrôles des PDF exportés : inspection textuelle et des annotations sur chaque page, nombre et ordre, rendu approprié, QPDF, pypdf strict et/ou Poppler selon la propriété recherchée. Une égalité binaire des exports entre moteurs n'est pas requise ; les invariants fonctionnels le sont. Tenir compte des textes invisibles et rotations sur les fixtures complexes. Comparaison avant/après de l'intégrité de la source, sans reporter d'empreinte privée dans Git.
+
+Rejouer les 15 opérations PAGES-001 sur les trois profils lorsque le corpus est autorisé et monté. Les résultats historiques restent rattachés à leurs candidats ; pas de report automatique de PASS sur une nouvelle révision.
+
+## 8. Qualification technique et indépendante
+
+Adapter les commandes aux scripts réels et versions verrouillées du repo ; n'inventer aucun script. Ordre conseillé :
+
+1. Inventaire/audit des tests, reproduction minimale et vérification du verrou (test `mupdf-profile.test.mjs` s'il est toujours disponible).
+2. Tests ciblés Core et frontend/IPC ; preuve avant/après des scénarios I01–I10 applicables.
+3. Suites de non-régression des couches touchées (Core, Vitest/Playwright ciblés, typecheck/lint pertinents), vérification des exports.
+4. Qualification privée autorisée et QA indépendante sur le SHA candidat. La QA peut réutiliser les outils/runners DEV, mais doit vérifier au moins R1 et R2 par des assertions propres et via une inspection PDF indépendante. Vérifier également l'audit de caducité et les tests modifiés/retirés.
+5. Vérification du vrai build et parcours WebView dans l'environnement disponible. À défaut, NOT_RUN et recette mainteneur ; ni la réussite de la compilation seule ni un mock ne valent une réussite graphique.
+6. Vérifications Git et documentaires, sans rebuild redondant.
+
+Pour chaque commande : SHA testé, OS/runtime, résultat, nombre de tests, durée si disponible, preuve locale et limites. Séparer PASS, FAIL, NOT_RUN, PARTIAL et défaut de l'environnement conformément au workflow en vigueur. Aucune validation fictive.
+
+Préserver le verrou MuPDF et Cargo.lock. Si un changement autorisé du wrapper couvert par l'empreinte est indispensable, identifier et vérifier les octets divergents puis actualiser le verrou en cohérence avec la procédure existante ; ne jamais désactiver son contrôle. MIG-001 reste BLOCKED.
+
+## 9. Données privées et stockage
+
+- Utiliser exclusivement le corpus autorisé monté en lecture seule à `/workspace/data/input/qa-private/` et les profils logiques C01/C02/C03 ou T1/T2/T3. À défaut, traces synthétiques et qualification privée NOT_RUN.
+- Ne pas écrire dans le corpus, ne pas créer de copie suivie, ne pas envoyer de documents ni de contenus/empreintes privées dans les commits, rapports partagés ou archives sélectives. Les preuves détaillées privées restent dans l'espace local ignoré prévu ; synthétiser les résultats sans contenu sensible. Respecter les restrictions INFRA-001/002.
+- Aucun nettoyage réel de sessions/archives/caches, ni téléchargement de dépendances non maîtrisé, ni modification de l'environnement hôte sans autorisation. Ne pas conserver de build volumineux supplémentaire sans raison.
+
+## 10. Recette mainteneur WSLg et Windows MSVC
+
+Intégrer localement le candidat testé uniquement selon la procédure autorisée et relever le SHA effectif. Synchroniser les deux checkouts par le mécanisme choisi par le mainteneur ; aucun push automatique. Vérifier que le binaire lancé correspond au build de la bonne révision (attention à la sélection du dernier binaire par native:start).
+
+WSL, depuis la racine hôte en session graphique :
+
+```bash
+git rev-parse HEAD
+npm --prefix apps/desktop run native:smoke
+npm --prefix apps/desktop run native:start
+```
+
+Windows, depuis Developer PowerShell x64 avec MSVC :
+
+```powershell
+git rev-parse HEAD
+npm.cmd --prefix apps/desktop run native:smoke
+npm.cmd --prefix apps/desktop run native:start
+```
+
+Installer les dépendances web si absentes selon la procédure du repo. Le smoke reconstruit avant lancement ; ne pas substituer un ancien binaire à la qualification du candidat. Si le smoke échoue, relever le premier diagnostic précis et le journal ; le lancement manuel éventuel reste une preuve distincte.
+
+Sur chaque OS :
+
+1. Dupliquer une page d'un PDF ; ajouter un texte sur la copie uniquement ; puis un texte différent sur l'original.
+2. Vérifier miniatures, indépendance visuelle, Undo/Redo et réordonner les pages.
+3. Survoler le texte ajouté (aucun commentaire parasite), ajouter un vrai commentaire (fonctionnement normal).
+4. Exporter sous un nouveau nom, rouvrir dans l'éditeur et dans un lecteur indépendant ; vérifier pages, texte, liens et commentaires.
+5. Réaliser au moins le scénario duplication/édition sur chacun des trois profils et consigner les écarts ; effectuer les autres opérations PAGES-001 de non-régression.
+6. Remettre les verdicts de smoke et de recette séparément par plateforme. Ne pas écraser les originaux.
+
+## 11. Critères d'acceptation et rapport attendu
+
+- [ ] R1 et R2 : causes démontrées, corrections limitées et preuves avant/après ; scénarios composés I01–I07/I10 réellement vérifiés à leurs couches pertinentes.
+- [ ] R3 : étape 9 identifiée ; diagnostic exploitable ; assertion valide restaurée ou correction de test justifiée ; parcours réel réussi sur les plateformes exigées, sinon réserve explicite.
+- [ ] R4 : inventaire ciblé des tests, classifications motivées, écarts de parité, modifications de tests justifiées et preuves de sensibilité des oracles (I09).
+- [ ] Les 15 opérations PAGES-001 et les tests Core/frontend pertinents sont requalifiés sur le candidat lorsque les moyens sont disponibles ; toute absence de requalification est explicite et interdit de revendiquer une qualification complète.
+- [ ] Les fichiers originaux, annotations légitimes et protections de provenance sont préservés.
+- [ ] QA indépendante sur un candidat identifié, avec preuves distinctes et état des cas non exécutés.
+- [ ] Recette USER WSL/Windows et décision d'intégration distinctes des résultats DEV/QA.
+- [ ] `git diff --check`, contrôles documentaires et registre passés ; commits locaux propres, aucun push.
+
+Rapport dans ce ticket (ou emplacement imposé par le repo) : causes et preuves, références historiques, tableau d'audit des tests et bilan, modifications et justification, résultats par scénario/couche, preuves QA, limites de l'environnement, risques résiduels et recette USER. Actualiser le registre et PAGES-001 par référence sans effacer les verdicts historiques.
+
+La réussite du Core seule ne clôture pas PAGES-001. Ne pas lancer TEXT-001/OCR-001/REDACTION-001 pendant cette mission. Si un problème structurel ou des essais bloquants empêchent la clôture, présenter des options au mainteneur. Les preuves non réalisées restent NOT_RUN ; seul le mainteneur peut accepter explicitement les réserves et décider de la suite. Respecter la convention de clôture explicite en cas de passage à un autre ticket, sans transformer un échec connu en PASS.
