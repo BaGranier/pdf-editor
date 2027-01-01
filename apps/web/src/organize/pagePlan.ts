@@ -24,6 +24,10 @@ export type SourceDocumentInfo = {
   pageCount: number;
 };
 
+export function originalPageId(documentId: string, pageNumber: number): string {
+  return `${documentId}:page:${pageNumber - 1}`;
+}
+
 export function createInitialPagePlan(
   sourceDocumentId: string,
   sourceDocumentName: string,
@@ -32,7 +36,7 @@ export function createInitialPagePlan(
   return {
     sourceDocumentId,
     pages: Array.from({ length: pageCount }, (_, sourcePageIndex) => ({
-      id: `${sourceDocumentId}:page:${sourcePageIndex}`,
+      id: originalPageId(sourceDocumentId, sourcePageIndex + 1),
       sourceDocumentId,
       sourceDocumentName,
       sourcePageIndex,

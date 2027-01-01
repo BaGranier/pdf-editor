@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { SidebarNavigation } from "../components/SidebarNavigation";
 import { pdfEditsReducer } from "../editing/state";
-import type { PdfCommentEdit } from "../editing/types";
+import type { AddTextEdit, PdfCommentEdit } from "../editing/types";
 import { createInitialPagePlan } from "../organize/pagePlan";
 import { fields, itemsFor } from "./adapter";
 import { composeInput, type Source } from "./client";
@@ -110,6 +110,53 @@ it("keeps the owner and its edits separate when an imported page moves first", (
     ownerId: "s", changes: [{ occurrenceId: "p1" }],
   });
   expect(composeInput(pages, 3).occurrences.map(o => o.occurrenceId)).toEqual(["p1-import7", "p0", "p1"]);
+});
+
+it("copies prior edits atomically and exports later edit changes by occurrence after rotation and history", () => {
+  const [original, other] = plan.pages;
+  const copy = { ...original, id: "s:page:0-copy1", displayPageNumber: 2 };
+  const add = (id: string, text: string, occurrenceId: string): AddTextEdit => ({
+    id, text, occurrenceId, type: "add_text", page: 1,
+    rect: { x0: 14, y0: 20, x1: 180, y1: 55 },
+    style: { fontFamily: "Courier", fontSize: 10, color: "#112233" },
+  });
+  const text = add("before", "SHARED INITIAL", original.id);
+  let state = pdfEditsReducer({}, { type: "add", documentId: "s", edit: text });
+  state = pdfEditsReducer(state, { type: "mark_saved", documentId: "s" });
+  state = pdfEditsReducer(state, {
+    type: "organize", documentId: "s",
+    plan: { ...plan, pages: [original, copy, { ...other, displayPageNumber: 3 }] },
+    copies: [{ from: original.id, to: copy.id }],
+  });
+  const copied = state.s.edits.find(edit => edit.occurrenceId === copy.id)! as AddTextEdit;
+  expect(copied.id).not.toBe(text.id);
+  expect(copied.text).toBe(text.text);
+  state = pdfEditsReducer(state, { type: "undo", documentId: "s" });
+  expect(state.s).toMatchObject({ isDirty: false, edits: [text] });
+  state = pdfEditsReducer(state, { type: "redo", documentId: "s" });
+  expect(state.s.edits).toHaveLength(2);
+  state = pdfEditsReducer(state, {
+    type: "organize", documentId: "s", plan: { ...plan, pages: [
+      { ...copy, rotation: 90, displayPageNumber: 1 }, { ...original, displayPageNumber: 2 }, { ...other, displayPageNumber: 3 },
+    ] },
+  });
+  state = pdfEditsReducer(state, { type: "replace", documentId: "s", edit: { ...copied, text: "COPY ONLY" } });
+  state = pdfEditsReducer(state, { type: "replace", documentId: "s", edit: { ...text, text: "ORIGINAL ONLY" } });
+  const dirtyState = state;
+  expect(state.s.isDirty).toBe(true);
+  state = pdfEditsReducer(state, { type: "undo", documentId: "s" });
+  expect(state.s.edits).toContain(text);
+  state = pdfEditsReducer(state, { type: "redo", documentId: "s" });
+  const pages = state.s.plan!.pages;
+  const request = composeInput(pages, 1, itemsFor(pages, state.s.edits, {}));
+  expect(request.occurrences.map(({ occurrenceId, rotationDelta }) => [occurrenceId, rotationDelta])).toEqual([
+    ["p0-copy1", 90], ["p0", 0], ["p1", 0],
+  ]);
+  expect(request.changes).toMatchObject([
+    { occurrenceId: "p0-copy1", edit: { text: "COPY ONLY" } },
+    { occurrenceId: "p0", edit: { text: "ORIGINAL ONLY" } },
+  ]);
+  expect(state.s.edits).toBe(dirtyState.s.edits);
 });
 
 it("includes arrow wings in the export footprint and keeps the fill separate", () => {

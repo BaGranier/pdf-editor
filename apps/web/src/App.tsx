@@ -188,6 +188,7 @@ import {
   getDocumentEditingState,
   pdfEditsReducer,
   type PdfEditsByDocument,
+  editOccurrenceId,
 } from "./editing/state";
 import { getSuggestedPdfSaveName, NATIVE_COPY_NAME, validateNativePdfName } from "./saving/fileName";
 import { downloadPdfToBrowser } from "./saving/destination";
@@ -285,7 +286,7 @@ type ViewerFocusTarget = "viewer" | null;
 type FocusTarget = SidebarKeyTarget | ViewerFocusTarget;
 const EMPTY_PDF_EDITS: PdfEdit[] = [];
 
-type TextMarkupSelection = { page: number; displayPage: number; rects: PdfRect[]; anchor: Range };
+type TextMarkupSelection = { page: number; displayPage: number; occurrenceId?: string; rects: PdfRect[]; anchor: Range };
 type CommentDraftAnchor = { displayPage: number; rect: PdfRect; setElement: (element: HTMLSpanElement | null) => void };
 type PendingBrowserSave = {
   sourceName: string;
@@ -377,6 +378,7 @@ type PdfPageCanvasProps = {
   sourceImageName?: string;
   pdfDocument: PDFDocumentProxy;
   sourcePageNumber: number;
+  occurrenceId?: string;
   blank?: boolean;
   displayPageNumber: number;
   rotation: number;
@@ -439,6 +441,7 @@ function PdfPageCanvas({
   sourceImageName,
   pdfDocument,
   sourcePageNumber,
+  occurrenceId,
   blank = false,
   displayPageNumber,
   rotation,
@@ -945,7 +948,7 @@ function PdfPageCanvas({
               const rects = selectionClientRectsToPdfRects(pageRects, surfaceBounds, viewport);
               const anchor = range.getBoundingClientRect();
               if (rects.length === 0 || anchor.width < 1) return;
-              window.dispatchEvent(new CustomEvent("pdf-text-markup-selection", { detail: { page: sourcePageNumber, displayPage: displayPageNumber, rects, anchor: range.cloneRange() } }));
+              window.dispatchEvent(new CustomEvent("pdf-text-markup-selection", { detail: { page: sourcePageNumber, displayPage: displayPageNumber, occurrenceId, rects, anchor: range.cloneRange() } }));
             }, 0);
           }}
         /> : null}
@@ -1070,14 +1073,14 @@ type PdfViewerProps = {
   onScrollPositionChange: (documentId: string, scrollLeft: number, scrollTop: number) => void;
   onFollowLink: (sourceDocumentId: string, destination: LinkDestination, fromPage?: number) => void;
   onEditLink: (edit: PdfLinkEdit) => void;
-  onAddText: (pageNumber: number, rect: PdfRect, orientation?: TextAngle) => void;
-  onAddNativeText: (span: NativeTextSpan, text: string) => void;
-  onAddStamp: (pageNumber: number, rect: PdfRect) => void;
+  onAddText: (pageNumber: number, rect: PdfRect, orientation?: TextAngle, occurrenceId?: string) => void;
+  onAddNativeText: (span: NativeTextSpan, text: string, occurrenceId?: string) => void;
+  onAddStamp: (pageNumber: number, rect: PdfRect, occurrenceId?: string) => void;
   onAddRedaction: (pageNumber: number, rect: PdfRect) => void;
-  onAddShape: (pageNumber: number, shapeType: ShapeType, rect: PdfRect, line?: LineGeometry) => void;
-  onAddFreehand: (pageNumber: number, points: import("./editing/types").PdfPoint[]) => void;
-  onStartComment: (pageNumber: number, point: import("./editing/types").PdfPoint) => void;
-  onPlaceSignature: (pageNumber: number, rect: PdfRect) => void;
+  onAddShape: (pageNumber: number, shapeType: ShapeType, rect: PdfRect, line?: LineGeometry, occurrenceId?: string) => void;
+  onAddFreehand: (pageNumber: number, points: import("./editing/types").PdfPoint[], occurrenceId?: string) => void;
+  onStartComment: (pageNumber: number, point: import("./editing/types").PdfPoint, occurrenceId?: string) => void;
+  onPlaceSignature: (pageNumber: number, rect: PdfRect, occurrenceId?: string) => void;
   onSelectEdit: (editId: string) => void;
   onDeselectEdit: () => void;
   onUpdateEdit: (edit: PdfEdit, coalesceKey?: string) => void;
@@ -1094,7 +1097,7 @@ type PdfViewerProps = {
   indexedPages?: Map<number, IndexedPage>;
   indexedHit?: PdfSearchHit;
   onRedactText: (page: number, rects: PdfRect[]) => void;
-  onCommentText: (page: number, rects: PdfRect[], displayPage: number) => void;
+  onCommentText: (page: number, rects: PdfRect[], displayPage: number, occurrenceId?: string) => void;
   commentDraftAnchor?: CommentDraftAnchor;
   focusRequest: number;
   pageNavigationRequest: PageNavigationRequest | null;
@@ -1154,15 +1157,16 @@ function PdfViewer({
   fitRefreshToken,
 }: PdfViewerProps) {
   const { t: localize } = useLocale();
-  const editsBySourcePage = useMemo(() => {
-    const pages = new Map<number, PdfEdit[]>();
+  const editsByPage = useMemo(() => {
+    const pages = new Map<number | string, PdfEdit[]>();
     for (const edit of edits) {
-      const page = pages.get(edit.page);
+      const key = native ? editOccurrenceId(edit, document.id) : edit.page;
+      const page = pages.get(key);
       if (page) page.push(edit);
-      else pages.set(edit.page, [edit]);
+      else pages.set(key, [edit]);
     }
     return pages;
-  }, [edits]);
+  }, [document.id, edits]);
   const viewerRef = useRef<HTMLElement | null>(null);
   const scrollFrameRef = useRef<number | null>(null);
   const lastFocusRequestRef = useRef<number | null>(null);
@@ -1857,9 +1861,11 @@ function PdfViewer({
         {pagesToRender.map(({ page, isIncoming }) => {
           const blank = native && isNativeBlank(page);
           const isActiveDocumentSource = !blank && page.sourceDocumentId === document.id;
+          const occurrenceId = native ? page.id : undefined;
+          const pageEdits = editsByPage.get(occurrenceId ?? page.sourcePageIndex + 1) ?? EMPTY_PDF_EDITS;
           const nativeTextRuntimeActive =
             isActiveDocumentSource &&
-            (activeTool === "edit_text" || (native && editsBySourcePage.get(page.sourcePageIndex + 1)?.some(e => e.type === "native_text") === true)) &&
+            (activeTool === "edit_text" || (native && pageEdits.some(e => e.type === "native_text") === true)) &&
             viewerMode !== "presentation" &&
             (multipage || page.displayPageNumber === activePageNumber);
           const formRuntimeActive =
@@ -1872,13 +1878,14 @@ function PdfViewer({
               sourceImageName={page.sourceDocument.media?.kind === "image" ? page.sourceDocument.fileName : undefined}
               pdfDocument={page.sourceDocument.pdfDocument}
               sourcePageNumber={page.sourcePageIndex + 1}
+              occurrenceId={occurrenceId}
               displayPageNumber={page.displayPageNumber}
               blank={blank}
               rotation={page.rotation}
               zoom={document.zoom}
               edits={
                 blank ? EMPTY_PDF_EDITS : isActiveDocumentSource
-                  ? editsBySourcePage.get(page.sourcePageIndex + 1) ?? EMPTY_PDF_EDITS
+                  ? pageEdits
                   : getDocumentEditingState(editsByDocument, page.sourceDocumentId).edits.filter(
                       (edit) => (edit.type === "link" || edit.type === "redaction") && edit.page === page.sourcePageIndex + 1,
                     )
@@ -1904,17 +1911,17 @@ function PdfViewer({
               onEditLink={isActiveDocumentSource && viewerMode !== "presentation" ? onEditLink : undefined}
               onAddText={(sourcePage, rect, orientation) => {
                 if (native && scrolling) onActivePageChange(document.id, page.displayPageNumber);
-                onAddText(sourcePage, rect, orientation);
+                onAddText(sourcePage, rect, orientation, occurrenceId);
               }}
-              onAddNativeText={onAddNativeText}
-                onAddStamp={onAddStamp}
-                onAddRedaction={onAddRedaction}
-                onAddShape={onAddShape}
-                onAddFreehand={onAddFreehand}
-                onStartComment={onStartComment}
-              onPlaceSignature={onPlaceSignature}
+              onAddNativeText={(span, text) => onAddNativeText(span, text, occurrenceId)}
+              onAddStamp={(sourcePage, rect) => onAddStamp(sourcePage, rect, occurrenceId)}
+              onAddRedaction={onAddRedaction}
+              onAddShape={(sourcePage, shape, rect, line) => onAddShape(sourcePage, shape, rect, line, occurrenceId)}
+              onAddFreehand={(sourcePage, points) => onAddFreehand(sourcePage, points, occurrenceId)}
+              onStartComment={(sourcePage, point) => onStartComment(sourcePage, point, occurrenceId)}
+              onPlaceSignature={(sourcePage, rect) => onPlaceSignature(sourcePage, rect, occurrenceId)}
               onSelectEdit={(id) => {
-                if (native && scrolling && editsBySourcePage.get(page.sourcePageIndex + 1)?.some(
+                if (native && scrolling && pageEdits.some(
                   edit => edit.id === id && edit.type === "add_text",
                 )) onActivePageChange(document.id, page.displayPageNumber);
                 onSelectEdit(id);
@@ -1937,7 +1944,7 @@ function PdfViewer({
               indexedSelection={isActiveDocumentSource && viewerMode !== "presentation" ? indexedPages?.get(page.sourcePageIndex + 1) : undefined}
               indexedHit={isActiveDocumentSource && indexedHit?.pageNumber === page.sourcePageIndex + 1 ? indexedHit : undefined}
               onRedactText={onRedactText}
-              onCommentText={onCommentText}
+              onCommentText={(sourcePage, rects, displayPage) => onCommentText(sourcePage, rects, displayPage, occurrenceId)}
               commentDraftAnchor={page.displayPageNumber === commentDraftAnchor?.displayPage && !isIncoming ? commentDraftAnchor : undefined}
               isIncomingPage={isIncoming}
               holdFrame={viewerMode === "presentation" && page.displayPageNumber !== activePageNumber}
@@ -2939,7 +2946,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
   const [propertiesPanelWidth, setPropertiesPanelWidth] = useState(272);
   const [textMarkupSelection, setTextMarkupSelection] = useState<TextMarkupSelection | null>(null);
   const [textMarkupColor, setTextMarkupColor] = useState("#eab308");
-  const [pendingComment, setPendingComment] = useState<{ documentId: string; page: number; rect: PdfRect; rects?: PdfRect[]; displayPage?: number } | null>(null);
+  const [pendingComment, setPendingComment] = useState<{ documentId: string; page: number; occurrenceId?: string; rect: PdfRect; rects?: PdfRect[]; displayPage?: number } | null>(null);
   const [commentAnchorElement, setCommentAnchorElement] = useState<HTMLSpanElement | null>(null);
   const commentPopupRef = useRef<HTMLElement>(null);
   const [commentDraft, setCommentDraft] = useState("");
@@ -3262,7 +3269,12 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
   const pendingSignatureImage = pendingSignatureImageId
     ? (signatureImages[pendingSignatureImageId] ?? null)
     : null;
-  const activeComments = activePdfEdits.filter((edit): edit is PdfCommentEdit => edit.type === "comment");
+  const activeComments = activePdfEdits.filter((edit): edit is PdfCommentEdit => edit.type === "comment").flatMap(comment => {
+    if (!native || !activeDocument) return [comment];
+    const id = editOccurrenceId(comment, activeDocument.id);
+    const page = activeOrganizationPlan?.pages.find(page => page.id === id);
+    return page ? [{ ...comment, page: page.displayPageNumber }] : [];
+  });
   const hasPendingOrganizationChanges =
     activeDocument !== null &&
     activeOrganizationPlan !== null &&
@@ -3853,7 +3865,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
   );
 
   const addTextEdit = useCallback(
-    (pageNumber: number, rect: PdfRect, orientation?: TextAngle) => {
+    (pageNumber: number, rect: PdfRect, orientation?: TextAngle, occurrenceId?: string) => {
       if (!activeDocument) {
         return;
       }
@@ -3861,6 +3873,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
       const edit: AddTextEdit = {
         id: `text-${Date.now()}-${nextTextEditId.current++}`,
         type: "add_text",
+        occurrenceId,
         page: pageNumber,
         rect,
         ...(orientation !== undefined && { orientation }),
@@ -3882,7 +3895,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
   );
 
   const addNativeTextEdit = useCallback(
-    (span: NativeTextSpan, text: string) => {
+    (span: NativeTextSpan, text: string, occurrenceId?: string) => {
       if (!activeDocument || text === span.sourceText) return;
       const sourceFontName = normalizeSubsetFontName(span.sourceFontName ?? "Police du document");
       const standardFamily = /^(Helvetica|Arial)/i.test(sourceFontName)
@@ -3900,6 +3913,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
       const edit: NativeTextEdit = {
         id: `native-text-${Date.now()}-${nextNativeTextEditId.current++}`,
         type: "native_text",
+        occurrenceId,
         page: span.page,
         rect: span.rect,
         source: {
@@ -3957,10 +3971,10 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
     if (generation === watermarkGeneration.current) setWatermarkPreview({ documentId: activeDocument.id, edits });
   }, [activeDocument?.id, activeDocument?.pdfDocument, activeOrganizationPlan]);
 
-  const addStampEdit = useCallback((page: number, rect: PdfRect) => {
+  const addStampEdit = useCallback((page: number, rect: PdfRect, occurrenceId?: string) => {
     if (!activeDocument) return;
     const edit = createTextStamp(page, rect, stampLabel ? (STAMP_PRESETS.some((preset) => preset === stampLabel) ? t(stampLabel) : stampLabel) : t("APPROUVÉ"), stampWithDate, new Date(), locale);
-    dispatchPdfEdits({ type: "add", documentId: activeDocument.id, edit });
+    dispatchPdfEdits({ type: "add", documentId: activeDocument.id, edit: { ...edit, occurrenceId } });
     setSelectedEditId(edit.id);
     setActiveEditingTool("select");
     setExportFeedback(null);
@@ -3989,13 +4003,14 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
   }, [addRedactions]);
 
   const addShapeEdit = useCallback(
-    (pageNumber: number, shapeType: ShapeType, rect: PdfRect, line?: LineGeometry) => {
+    (pageNumber: number, shapeType: ShapeType, rect: PdfRect, line?: LineGeometry, occurrenceId?: string) => {
       if (!activeDocument) {
         return;
       }
       const edit: ShapeEdit = {
         id: `shape-${Date.now()}-${nextShapeEditId.current++}`,
         type: "shape",
+        occurrenceId,
         visualMask: activeEditingTool === "visual_mask",
         shapeType,
         ...line,
@@ -4012,11 +4027,11 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
     [activeDocument, activeEditingTool],
   );
 
-  const addFreehandEdit = useCallback((pageNumber: number, points: import("./editing/types").PdfPoint[]) => {
+  const addFreehandEdit = useCallback((pageNumber: number, points: import("./editing/types").PdfPoint[], occurrenceId?: string) => {
     if (!activeDocument || points.length < 2) return;
     const xs = points.map((point) => point.x);
     const ys = points.map((point) => point.y);
-    const edit: FreehandEdit = { id: `freehand-${Date.now()}-${nextFreehandEditId.current++}`, type: "freehand", page: pageNumber, points, rect: { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs) + 0.1, y1: Math.max(...ys) + 0.1 }, style: { ...freehandToolStyle } };
+    const edit: FreehandEdit = { id: `freehand-${Date.now()}-${nextFreehandEditId.current++}`, type: "freehand", page: pageNumber, occurrenceId, points, rect: { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs) + 0.1, y1: Math.max(...ys) + 0.1 }, style: { ...freehandToolStyle } };
     dispatchPdfEdits({ type: "add", documentId: activeDocument.id, edit });
     setSelectedEditId(edit.id);
     setActiveEditingTool("select");
@@ -4026,23 +4041,24 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
   const addTextMarkupEdit = useCallback((kind: TextMarkupKind, color: string) => {
     if (!activeDocument || !textMarkupSelection) return;
     const { page, rects } = textMarkupSelection;
-    const edit: TextMarkupEdit = { id: `markup-${Date.now()}-${nextTextMarkupEditId.current++}`, type: "text_markup", kind, page, rects, color, rect: { x0: Math.min(...rects.map((rect) => rect.x0)), y0: Math.min(...rects.map((rect) => rect.y0)), x1: Math.max(...rects.map((rect) => rect.x1)), y1: Math.max(...rects.map((rect) => rect.y1)) } };
+    const occurrenceId = textMarkupSelection.occurrenceId ?? (native ? activeOrganizationPlan?.pages[textMarkupSelection.displayPage - 1]?.id : undefined);
+    const edit: TextMarkupEdit = { id: `markup-${Date.now()}-${nextTextMarkupEditId.current++}`, type: "text_markup", kind, page, occurrenceId, rects, color, rect: { x0: Math.min(...rects.map((rect) => rect.x0)), y0: Math.min(...rects.map((rect) => rect.y0)), x1: Math.max(...rects.map((rect) => rect.x1)), y1: Math.max(...rects.map((rect) => rect.y1)) } };
     dispatchPdfEdits({ type: "add", documentId: activeDocument.id, edit });
     setSelectedEditId(edit.id);
     setTextMarkupSelection(null);
     window.getSelection()?.removeAllRanges();
-  }, [activeDocument, textMarkupSelection]);
+  }, [activeDocument, activeOrganizationPlan, textMarkupSelection]);
 
-  const startComment = useCallback((page: number, point: import("./editing/types").PdfPoint) => {
+  const startComment = useCallback((page: number, point: import("./editing/types").PdfPoint, occurrenceId?: string) => {
     if (!activeDocument) return;
-    setPendingComment({ documentId: activeDocument.id, page, rect: { x0: point.x, y0: point.y, x1: point.x + 18, y1: point.y + 18 } });
+    setPendingComment({ documentId: activeDocument.id, page, occurrenceId, rect: { x0: point.x, y0: point.y, x1: point.x + 18, y1: point.y + 18 } });
     setCommentDraft("");
     setCommentAuthorDraft(lastCommentAuthor);
   }, [activeDocument, lastCommentAuthor]);
 
-  const commentOnSelection = useCallback((page: number, rects: PdfRect[], displayPage: number) => {
+  const commentOnSelection = useCallback((page: number, rects: PdfRect[], displayPage: number, occurrenceId?: string) => {
     if (!activeDocument || rects.length === 0 || rects.length > 500) return;
-    setPendingComment({ documentId: activeDocument.id, page, rect: coveringRect(rects), rects, displayPage });
+    setPendingComment({ documentId: activeDocument.id, page, occurrenceId, rect: coveringRect(rects), rects, displayPage });
     setIsPropertiesPanelVisible(true);
     setActiveEditingTool("select");
     setSelectedEditId(null);
@@ -4092,6 +4108,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
       type: "comment",
       commentType: "text",
       page: pendingComment.page,
+      occurrenceId: pendingComment.occurrenceId,
       rect: pendingComment.rect,
       rects: pendingComment.rects,
       content: commentDraft.trim(), author: commentAuthorDraft.trim() || undefined, createdAt: now, modifiedAt: now, source: "local",
@@ -4309,10 +4326,10 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
       setExportFeedback({ kind: "warning", message: "Collez cet objet dans un autre document en session temporaire." });
       return;
     }
-    const pageNumber = Math.min(
-      targetDocument.pageCount,
-      Math.max(1, activePageByDocumentRef.current[targetDocument.id] ?? 1),
-    );
+    const display = Math.max(1, activePageByDocumentRef.current[targetDocument.id] ?? 1);
+    const occurrence = native ? activeOrganizationPlan?.pages[display - 1] : undefined;
+    if (native && (!occurrence || occurrence.sourceDocumentId !== targetDocument.id || isNativeBlank(occurrence))) return;
+    const pageNumber = occurrence ? occurrence.sourcePageIndex + 1 : Math.min(targetDocument.pageCount, display);
     const page = await targetDocument.pdfDocument.getPage(pageNumber);
     if (clipboardEditRef.current !== sourceEdit ||
         documentsRef.current.every((document) => document.id !== targetDocument.id)) {
@@ -4357,11 +4374,11 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
       } as SignatureEdit;
     }
 
-    dispatchPdfEdits({ type: "add", documentId: targetDocument.id, edit });
+    dispatchPdfEdits({ type: "add", documentId: targetDocument.id, edit: { ...edit, occurrenceId: occurrence?.id } });
     setSelectedEditId(edit.id);
     setActiveEditingTool("select");
     setExportFeedback(null);
-  }, [activeDocument]);
+  }, [activeDocument, activeOrganizationPlan]);
 
   const applySampledShapeColor = useCallback(
     (color: string) => {
@@ -4447,7 +4464,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
   }, []);
 
   const placeSignature = useCallback(
-    (pageNumber: number, rect: PdfRect) => {
+    (pageNumber: number, rect: PdfRect, occurrenceId?: string) => {
       if (!activeDocument || !pendingSignatureImageId) {
         return;
       }
@@ -4455,6 +4472,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
         id: `signature-${Date.now()}-${nextSignatureEditId.current++}`,
         type: "signature",
         page: pageNumber,
+        occurrenceId,
         rect,
         imageId: pendingSignatureImageId,
       };
@@ -4719,6 +4737,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
       updatePlan: (plan: OrganizePagePlan) => OrganizePagePlan,
       marksDocumentDirty = true,
       focus?: (before: OrganizedPage[], after: OrganizedPage[]) => OrganizedPage | undefined,
+      copies?: { from: string; to: string }[],
     ) => {
       if (!activeDocument) {
         return;
@@ -4743,7 +4762,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
           nextPlan.pages.some(p => p.sourceDocumentId !== source.id && (!source.acceptsImports ||
             !documentsRef.current.find(d => d.id === p.sourceDocumentId)?.nativeSource?.importablePages?.[p.sourcePageIndex])) ||
           JSON.stringify(currentPlan.pages) === JSON.stringify(nextPlan.pages)) return;
-        dispatchPdfEdits({ type: "organize", documentId: source.id, plan: nextPlan });
+        dispatchPdfEdits({ type: "organize", documentId: source.id, plan: nextPlan, copies });
         const activeId = currentPlan.pages[activePageNumber - 1]?.id;
         const page = focus?.(currentPlan.pages, nextPlan.pages) ?? nextPlan.pages.find(p => p.id === activeId);
         if (page) selectOrganizedOccurrence(source.id, page);
@@ -4831,6 +4850,7 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
       const endOfSelection = (pages: OrganizedPage[]) => pages.reduce(
         (last, page, index) => selected.has(page.id) ? index : last, -1,
       );
+      const copies: { from: string; to: string }[] = [];
       updateActiveOrganizationPlan((plan) => {
         const pages = plan.pages.filter(page => selected.has(page.id));
         if (!pages.length || (blank && pages[0].sourceDocumentId !== plan.sourceDocumentId)) return plan;
@@ -4842,10 +4862,11 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
             const id = native
               ? `${page.sourceDocumentId}:page:${page.sourcePageIndex}-${suffix}${serial}`
               : `${page.id}:copy:${Date.now()}-${serial}`;
+            if (native && suffix === "copy" && page.sourceDocumentId === plan.sourceDocumentId) copies.push({ from: page.id, to: id });
             return { ...page, id };
           }),
         };
-      }, true, (before, after) => after[endOfSelection(before) + 1]);
+      }, true, (before, after) => after[endOfSelection(before) + 1], copies);
     },
     [updateActiveOrganizationPlan],
   );
@@ -6642,7 +6663,8 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
               </span>
             </section>
           )}
-          <LayerControls edits={activeDocumentEditingState?.edits ?? []} page={(activeOrganizationPlan?.pages.find((page) => page.displayPageNumber === activePageNumber)?.sourcePageIndex ?? -1) + 1} selectedId={selectedEditId} onSelect={setSelectedEditId} onReorder={(editId, direction) => activeDocument && dispatchPdfEdits({ type: "reorder", documentId: activeDocument.id, editId, direction })} />
+          <LayerControls edits={native && activeDocument ? activePdfEdits.filter(edit =>
+            editOccurrenceId(edit, activeDocument.id) === activeOrganizationPlan?.pages[activePageNumber - 1]?.id) : activePdfEdits} page={(activeOrganizationPlan?.pages.find((page) => page.displayPageNumber === activePageNumber)?.sourcePageIndex ?? -1) + 1} selectedId={selectedEditId} onSelect={setSelectedEditId} onReorder={(editId, direction) => activeDocument && dispatchPdfEdits({ type: "reorder", documentId: activeDocument.id, editId, direction })} />
         </aside> : <button type="button" className="properties-panel-toggle" aria-label={t("Afficher les propriétés")} title={t("Afficher les propriétés")} onClick={() => setIsPropertiesPanelVisible(true)}>❮</button>}
       </section>
 

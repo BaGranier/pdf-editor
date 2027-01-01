@@ -72,6 +72,8 @@ export type EditingTool =
 export type BasePdfEdit = {
   id: string;
   page: number;
+  /** Native plan occurrence. An unassigned edit belongs to the original page. */
+  occurrenceId?: string;
   rect: PdfRect;
 };
 

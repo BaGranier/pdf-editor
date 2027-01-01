@@ -1,6 +1,7 @@
 import { isNativeBlank } from "../organize/pagePlan";
 import { arrowHead } from "../editing/objectGeometry";
 import { textLayout } from "./textLayout";
+import { editOccurrenceId } from "../editing/state";
 import type { PdfEdit, PdfRect, SignatureImage } from "../editing/types";
 import type { OrganizedPage } from "../organize/pagePlan";
 import type { OpenPdfDocument } from "../pdf/documentLifecycle";
@@ -122,13 +123,16 @@ function convert(edit: PdfEdit, images: Record<string, SignatureImage>): Edit[] 
 // The shared viewer expresses edits in unrotated PDF points. Rotation is a
 // separate page delta. Never apply the viewport transform a second time.
 export function itemsFor(pages: OrganizedPage[], edits: PdfEdit[], images: Record<string, SignatureImage>): Item[] {
-  const byPage = new Map<number, PdfEdit[]>();
+  const ownerId = pages.find(page => page.importRotation === undefined)?.sourceDocumentId;
+  if (!ownerId) return [];
+  const byPage = new Map<string, PdfEdit[]>();
   for (const edit of edits) {
-    const group = byPage.get(edit.page) ?? [];
+    const id = editOccurrenceId(edit, ownerId);
+    const group = byPage.get(id) ?? [];
     group.push(edit);
-    byPage.set(edit.page, group);
+    byPage.set(id, group);
   }
-  return pages.filter(page => page.importRotation === undefined && !isNativeBlank(page)).flatMap(page => (byPage.get(page.sourcePageIndex + 1) ?? [])
+  return pages.filter(page => page.importRotation === undefined && !isNativeBlank(page)).flatMap(page => (byPage.get(page.id) ?? [])
     .flatMap(e => convert(e, images).map(edit => ({ id: e.id, pageId: page.id, edit }))));
 }
 

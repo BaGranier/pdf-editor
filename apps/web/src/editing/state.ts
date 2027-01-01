@@ -1,4 +1,4 @@
-import type { OrganizePagePlan } from "../organize/pagePlan";
+import { originalPageId, type OrganizePagePlan } from "../organize/pagePlan";
 import { isLayerObject, type LayerDirection } from "./layers";
 import type { PdfEdit } from "./types";
 
@@ -27,7 +27,7 @@ export type DocumentEditingState = {
 export type PdfEditsByDocument = Record<string, DocumentEditingState>;
 
 export type PdfEditsAction =
-  | { type: "organize"; documentId: string; plan: OrganizePagePlan }
+  | { type: "organize"; documentId: string; plan: OrganizePagePlan; copies?: { from: string; to: string }[] }
   | { type: "batch"; documentId: string; add?: PdfEdit[]; replace?: PdfEdit[]; deleteIds?: string[]; coalesceKey?: string }
   | { type: "add"; documentId: string; edit: PdfEdit }
   | { type: "hydrate"; documentId: string; edits: PdfEdit[] }
@@ -43,6 +43,10 @@ export type PdfEditsAction =
   | { type: "clear" };
 
 const HISTORY_LIMIT = 100;
+
+export function editOccurrenceId(edit: PdfEdit, documentId: string): string {
+  return edit.occurrenceId ?? originalPageId(documentId, edit.page);
+}
 
 const EMPTY_DOCUMENT_EDITING_STATE: DocumentEditingState = {
   edits: [],
@@ -71,6 +75,7 @@ function editsAreEqual(left: PdfEdit, right: PdfEdit) {
     left.id !== right.id ||
     left.type !== right.type ||
     left.page !== right.page ||
+    left.occurrenceId !== right.occurrenceId ||
     left.rect.x0 !== right.rect.x0 ||
     left.rect.y0 !== right.rect.y0 ||
     left.rect.x1 !== right.rect.x1 ||
@@ -194,7 +199,16 @@ export function pdfEditsReducer(
   switch (action.type) {
     case "organize": {
       const current = getDocumentEditingState(state, action.documentId);
-      const next = commitEdits(current, current.edits);
+      const copies = action.copies?.flatMap(({ from, to }) => current.edits
+        .filter(edit => edit.type !== "form_lock" && editOccurrenceId(edit, action.documentId) === from)
+        .map((edit, index) => {
+          const identity = { id: `${to}:edit:${index}`, occurrenceId: to };
+          if (edit.type === "stamp" && edit.groupId) {
+            return { ...edit, ...identity, groupId: `${action.copies?.[0].to}:${edit.groupId}` };
+          }
+          return { ...edit, ...identity };
+        }));
+      const next = commitEdits(current, copies?.length ? [...current.edits, ...copies] : current.edits);
       return { ...state, [action.documentId]: { ...next, plan: action.plan } };
     }
     case "batch": {
@@ -285,7 +299,7 @@ export function pdfEditsReducer(
       const current = getDocumentEditingState(state, action.documentId);
       const selected = current.edits.find((edit) => edit.id === action.editId);
       if (!selected) return state;
-      const objects = current.edits.filter((edit) => edit.page === selected.page &&
+      const objects = current.edits.filter((edit) => editOccurrenceId(edit, action.documentId) === editOccurrenceId(selected, action.documentId) &&
         isLayerObject(edit));
       const from = objects.findIndex((edit) => edit.id === selected.id);
       if (from < 0) return state;
