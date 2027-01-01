@@ -1,7 +1,11 @@
 //! Intentionally narrow content-stream grammar. Only an initial isolated Tj
 //! in a raw, single stream using an unmodified Standard 14 Helvetica resource.
 //! No decompression, replacement by coordinates or global search-and-replace.
-use super::{editing::bounds, relations::get, *};
+use super::{
+    editing::{bounds, text_epilogue, text_prologue},
+    relations::get,
+    *,
+};
 use mupdf::Buffer;
 
 #[derive(Clone, Debug)]
@@ -11,8 +15,20 @@ pub struct Span {
     start: usize,
 }
 
+fn content_stream(contents: &PdfObject) -> Result<PdfObject> {
+    if contents.is_array()? {
+        // Text insertion preserves the original, isolated source stream.
+        // Other multi-stream source layouts stay outside the supported grammar.
+        if contents.len()? >= 4 && text_prologue(contents)? && text_epilogue(contents, 2)? {
+            return contents.get_array(1)?.ok_or(Error::Unsupported);
+        }
+        return Err(Error::Unsupported);
+    }
+    Ok(contents.try_clone()?)
+}
+
 fn content(page: &PdfObject) -> Result<Vec<u8>> {
-    let stream = get(page, "Contents")?;
+    let stream = content_stream(&get(page, "Contents")?)?;
     if !stream.is_stream()?
         || stream.dict_len()? != 1
         || has(&stream, "Filter")?
@@ -105,6 +121,13 @@ pub(super) fn replace(
     let mut bytes = content(page)?;
     bytes.splice(target.start..target.start + original.len(), value.bytes());
     let stream = doc.add_stream(&Buffer::from_bytes(&bytes)?, None, false)?;
-    page.dict_put("Contents", stream)?;
+    let contents = get(page, "Contents")?;
+    if contents.is_array()? {
+        let mut contents = contents.copy_array()?;
+        contents.array_put(1, stream)?;
+        page.dict_put("Contents", contents)?;
+    } else {
+        page.dict_put("Contents", stream)?;
+    }
     Ok(())
 }

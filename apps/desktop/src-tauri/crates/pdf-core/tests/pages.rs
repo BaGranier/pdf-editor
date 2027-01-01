@@ -704,16 +704,34 @@ fn courier_fit_and_note_are_distinct_on_rotated_crop() {
         if width < 38. || height < 12.5 {
             assert_eq!(out, Err(Error::Overflow));
         } else {
-            let reopened = Document::open(&out.unwrap()).unwrap();
+            let bytes = out.unwrap();
+            let reopened = Document::open(&bytes).unwrap();
             let notes = reopened.notes(0).unwrap();
             assert_eq!(notes.len(), 1);
             assert_eq!(notes[0].rect, [86.25, 73., 142.25, 91.]);
+            assert_eq!(reopened.controls(0).unwrap().1.unwrap().text, "GREF A2");
+            let replaced = reopened
+                .edit(
+                    &[(0, 0, false), (1, 0, false)],
+                    &[
+                        vec![Edit::Replace {
+                            original: "GREF A2".into(),
+                            value: "EDIT 2".into(),
+                        }],
+                        vec![],
+                    ],
+                )
+                .unwrap();
+            let final_copy = Document::open(&replaced).unwrap();
+            assert_eq!(final_copy.controls(0).unwrap().1.unwrap().text, "EDIT 2");
+            assert_eq!(final_copy.notes(0).unwrap().len(), 1);
+            save_evidence("pages-rework-composed.pdf", &replaced);
         }
     }
 }
 
 #[test]
-fn cardinal_free_text_on_intrinsically_rotated_crops() {
+fn cardinal_page_text_on_intrinsically_rotated_crops() {
     let source = fixture("geometry.pdf");
     // All four views finish at 90° but use different intrinsic and edit rotations.
     let plan = [
@@ -761,6 +779,56 @@ fn cardinal_free_text_on_intrinsically_rotated_crops() {
     overflow.rect[3] = 60.;
     assert_eq!(copy(overflow), Err(Error::Overflow));
     assert!(copy(original.clone()).is_ok());
+}
+
+#[test]
+fn duplicated_pages_keep_text_and_comments_local_to_their_occurrence() {
+    use mupdf::pdf::PdfDocument;
+    use PageKind::{Copy, Original};
+
+    let source = fixture("gref-a.pdf");
+    let text = |value: &str| {
+        let Edit::Mark(mut text) = mark("text", 24., 44.) else {
+            unreachable!()
+        };
+        text.rect[2] += 60.;
+        text.text = value.into();
+        Edit::Mark(text)
+    };
+    let result = Document::open(&source)
+        .unwrap()
+        .edit_occurrences(
+            &[(0, 90, Copy), (1, 0, Original), (0, 0, Original)],
+            &[
+                vec![text("COPY-ONLY-4201"), mark("comment", 100., 90.)],
+                vec![],
+                vec![text("ORIGINAL-4201")],
+            ],
+            false,
+        )
+        .unwrap();
+    let pdf = PdfDocument::from_bytes(&result).unwrap();
+    let original = pdf.find_page(2).unwrap();
+    assert!(original.get_dict("Annots").unwrap().is_none());
+    let copy = pdf.find_page(0).unwrap();
+    let annots = copy.get_dict("Annots").unwrap().unwrap();
+    assert_eq!(annots.len().unwrap(), 1);
+    assert_eq!(
+        annots
+            .get_array(0)
+            .unwrap()
+            .unwrap()
+            .get_dict("Subtype")
+            .unwrap()
+            .unwrap()
+            .as_name()
+            .unwrap(),
+        b"Text"
+    );
+    assert_ne!(copy.as_indirect().unwrap(), original.as_indirect().unwrap());
+    assert_eq!(Document::open(&result).unwrap().rotations(), [90, 0, 0]);
+    assert_eq!(source, fixture("gref-a.pdf"));
+    save_evidence("pages-rework-occurrences.pdf", &result);
 }
 
 #[test]

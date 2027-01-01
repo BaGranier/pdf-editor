@@ -1,5 +1,4 @@
-//! Printable annotations with local Form XObjects. No page resource names
-//! are injected and no original appearance is reused for a different object.
+//! Printable annotations and vector text painted through local Form XObjects.
 use super::{relations::get, *};
 use mupdf::Buffer;
 use std::fmt::Write;
@@ -69,7 +68,6 @@ pub(super) fn literal(text: &str) -> String {
 }
 
 // Encode the printable Latin-1 subset of WinAnsi as PDF octal escapes.
-// /Contents separately carries the original Unicode string.
 fn courier(text: &str) -> Result<String> {
     let mut out = String::new();
     if text.chars().count() > 256 {
@@ -96,16 +94,98 @@ pub(super) fn appearance(
     opacity: f32,
     paint: &str,
 ) -> Result<PdfObject> {
+    let mut ap = doc.new_dict()?;
+    ap.dict_put("N", form(doc, w, h, opacity, paint)?)?;
+    Ok(ap)
+}
+
+fn form(doc: &mut PdfDocument, w: f32, h: f32, opacity: f32, paint: &str) -> Result<PdfObject> {
     let dict=doc.new_object_from_str(&format!("<< /Type /XObject /Subtype /Form /BBox [0 0 {w:.4} {h:.4}]
         /Resources << /ExtGState << /GS << /CA {opacity:.4} /ca {opacity:.4} >> >>
         /Font << /F0 << /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >> >> >> >>"))?;
     let buffer = Buffer::from_bytes(format!("q /GS gs\n{paint}\nQ\n").as_bytes())?;
-    let mut ap = doc.new_dict()?;
-    ap.dict_put("N", doc.add_stream(&buffer, Some(&dict), false)?)?;
-    Ok(ap)
+    Ok(doc.add_stream(&buffer, Some(&dict), false)?)
 }
 
-fn add_mark(doc: &mut PdfDocument, page: &mut PdfObject, mark: &Mark) -> Result<()> {
+pub(super) const TEXT_PROLOGUE: &[u8] = b"q % PDF Studio Local page text\n";
+pub(super) const TEXT_EPILOGUE: &[u8] = b"Q % PDF Studio Local page text\n";
+
+fn matching_stream(object: Option<PdfObject>, bytes: &[u8]) -> Result<bool> {
+    let Some(object) = object else {
+        return Ok(false);
+    };
+    Ok(object.is_stream()?
+        && get(&object, "Length")?.as_int()? == bytes.len() as i32
+        && object.read_raw_stream()? == bytes)
+}
+
+pub(super) fn text_prologue(contents: &PdfObject) -> Result<bool> {
+    matching_stream(contents.get_array(0)?, TEXT_PROLOGUE)
+}
+
+pub(super) fn text_epilogue(contents: &PdfObject, index: i32) -> Result<bool> {
+    matching_stream(contents.get_array(index)?, TEXT_EPILOGUE)
+}
+
+fn text_call(name: &str, [x, y, ..]: [f32; 4]) -> String {
+    format!("q 1 0 0 1 {x:.4} {y:.4} cm /{name} Do Q\n")
+}
+
+fn insert_text(
+    doc: &mut PdfDocument,
+    page: &mut PdfObject,
+    mark: &Mark,
+    paint: &str,
+) -> Result<String> {
+    let [x, y, right, top] = mark.rect;
+    let text_form = form(doc, right - x, top - y, mark.opacity, paint)?;
+    let mut resources = match page.get_dict_inheritable("Resources")? {
+        Some(value) => value.copy_dict()?,
+        None => doc.new_dict()?,
+    };
+    let mut xobjects = match resources.get_dict("XObject")? {
+        Some(value) if !value.is_null()? => value.copy_dict()?,
+        _ => doc.new_dict()?,
+    };
+    let mut name = format!("PSLText{}", text_form.as_indirect()?);
+    while has(&xobjects, &name)? {
+        name.push('_');
+    }
+    xobjects.dict_put(name.as_str(), text_form)?;
+    resources.dict_put("XObject", xobjects)?;
+    page.dict_put("Resources", resources)?;
+
+    let previous = page.get_dict("Contents")?;
+    let stream = |doc: &mut PdfDocument, bytes: &[u8]| -> Result<PdfObject> {
+        Ok(doc.add_stream(&Buffer::from_bytes(bytes)?, None, false)?)
+    };
+    let wrapped = match previous.as_ref() {
+        Some(value) => value.is_array()? && text_prologue(value)?,
+        None => false,
+    };
+    let mut contents = if wrapped {
+        previous.ok_or(Error::Integrity)?.copy_array()?
+    } else {
+        let mut contents = doc.new_array()?;
+        contents.array_push(stream(doc, TEXT_PROLOGUE)?)?;
+        if let Some(value) = previous {
+            if value.is_array()? {
+                for item in value.array_iter()? {
+                    contents.array_push(item?)?;
+                }
+            } else if !value.is_null()? {
+                contents.array_push(value)?;
+            }
+        }
+        contents.array_push(stream(doc, TEXT_EPILOGUE)?)?;
+        contents
+    };
+    contents.array_push(stream(doc, text_call(&name, mark.rect).as_bytes())?)?;
+    page.dict_put("Contents", contents)?;
+    Ok(name)
+}
+
+fn add_mark(doc: &mut PdfDocument, page: &mut PdfObject, mark: &Mark) -> Result<Option<String>> {
     let [x, y, right, top] = mark.rect;
     let [left, bottom, max_x, max_y] = bounds(page)?;
     let (w, h) = (right - x, top - y);
@@ -217,12 +297,11 @@ fn add_mark(doc: &mut PdfDocument, page: &mut PdfObject, mark: &Mark) -> Result<
                     courier(&mark.text)?
                 ));
             }
-            annot.dict_put("DA", doc.new_string(&format!("/F0 {s:.4} Tf {rgb} rg"))?)?;
             if kind == "text" {
-                "FreeText"
-            } else {
-                "Stamp"
+                return Ok(Some(insert_text(doc, page, mark, &paint)?));
             }
+            annot.dict_put("DA", doc.new_string(&format!("/F0 {s:.4} Tf {rgb} rg"))?)?;
+            "Stamp"
         }
         "rectangle" => {
             paint.push_str(&format!("{d} {d} {} {} re {op}", w - s, h - s));
@@ -323,19 +402,24 @@ fn add_mark(doc: &mut PdfDocument, page: &mut PdfObject, mark: &Mark) -> Result<
     };
     annots.array_push(doc.add_object(&annot)?)?;
     page.dict_put("Annots", annots)?;
-    Ok(())
+    Ok(None)
 }
 
-pub(super) fn apply(doc: &mut PdfDocument, page: &mut PdfObject, edits: &[Edit]) -> Result<()> {
+pub(super) fn apply(
+    doc: &mut PdfDocument,
+    page: &mut PdfObject,
+    edits: &[Edit],
+) -> Result<Vec<String>> {
     let mut names = BTreeSet::new();
     let mut replaced = false;
     let mut updated = BTreeSet::new();
+    let mut text_forms = Vec::new();
     for edit in edits {
         match edit {
             Edit::Note { id, value } if updated.insert(*id) => {
                 notes::update(doc, page, *id, value)?
             }
-            Edit::Mark(m) => add_mark(doc, page, m)?,
+            Edit::Mark(m) => text_forms.extend(add_mark(doc, page, m)?),
             Edit::Field { name, value } if names.insert(name) => {
                 super::forms::set(doc, page, name, value)?
             }
@@ -346,17 +430,40 @@ pub(super) fn apply(doc: &mut PdfDocument, page: &mut PdfObject, edits: &[Edit])
             _ => return Err(Error::InvalidPlan),
         }
     }
-    Ok(())
+    Ok(text_forms)
 }
 
-pub(super) fn verify(page: &PdfObject, edits: &[Edit]) -> Result<()> {
+pub(super) fn verify(page: &PdfObject, edits: &[Edit], text_forms: &[String]) -> Result<()> {
     let mut count = 0;
+    let mut texts = text_forms.iter().rev().enumerate();
     for edit in edits.iter().rev() {
         match edit {
             Edit::Note { id, value } => {
                 if !notes::list(page)?
                     .iter()
                     .any(|n| n.id == *id && n.content == *value)
+                {
+                    return Err(Error::Integrity);
+                }
+            }
+            Edit::Mark(m) if m.kind == "text" => {
+                let (offset, name) = texts.next().ok_or(Error::Integrity)?;
+                let contents = get(page, "Contents")?;
+                let index = contents
+                    .len()?
+                    .checked_sub(offset + 1)
+                    .ok_or(Error::Integrity)?;
+                let resources = get(&get(page, "Resources")?, "XObject")?;
+                let form = get(&resources, name)?;
+                let text = format!("({}) Tj ET", courier(&m.text)?);
+                if !matching_stream(
+                    contents.get_array(index as i32)?,
+                    text_call(name, m.rect).as_bytes(),
+                )? || get(&form, "Subtype")?.as_name()? != b"Form"
+                    || !form
+                        .read_raw_stream()?
+                        .windows(text.len())
+                        .any(|window| window == text.as_bytes())
                 {
                     return Err(Error::Integrity);
                 }

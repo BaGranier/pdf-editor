@@ -446,11 +446,15 @@ impl Document {
         if self.document.xref_len()? > MAX_OBJECTS {
             return Err(Error::Limit);
         }
+        let mut text_forms = Vec::with_capacity(changes.len());
         for (i, edits) in changes.iter().enumerate() {
-            if !edits.is_empty() {
+            let forms = if edits.is_empty() {
+                Vec::new()
+            } else {
                 let mut page = kids.get_array(i as i32)?.ok_or(Error::Integrity)?;
-                editing::apply(&mut self.document, &mut page, edits)?;
-            }
+                editing::apply(&mut self.document, &mut page, edits)?
+            };
+            text_forms.push(forms);
         }
         if !same_order {
             navigation::remap(&self.document, self.pages.len(), plan)?;
@@ -504,16 +508,26 @@ impl Document {
         {
             return Err(Error::Integrity);
         }
-        for ((page, edits), before) in output.pages.iter().zip(changes).zip(original_annotations) {
+        for (((page, edits), before), forms) in output
+            .pages
+            .iter()
+            .zip(changes)
+            .zip(original_annotations)
+            .zip(text_forms)
+        {
             let after =
                 preserve::annotation_identities(&page.object).map_err(|_| Error::Integrity)?;
             if !after.starts_with(&before)
                 || after.len()
-                    != before.len() + edits.iter().filter(|e| matches!(e, Edit::Mark(_))).count()
+                    != before.len()
+                        + edits
+                            .iter()
+                            .filter(|e| matches!(e, Edit::Mark(mark) if mark.kind != "text"))
+                            .count()
             {
                 return Err(Error::Integrity);
             }
-            editing::verify(&page.object, &edits)?;
+            editing::verify(&page.object, &edits, &forms)?;
         }
         Ok(bytes)
     }
