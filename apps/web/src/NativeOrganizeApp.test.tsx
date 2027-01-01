@@ -150,4 +150,13 @@ it("keeps text added to a duplicate off the original page", async () => {
   const updated = await screen.findByRole("region", { name: /Organiser les pages de/ });
   expect(await within(page(updated, 2)).findByText("COPY-7")).toBeVisible();
   expect(within(page(updated, 1)).queryByText("COPY-7")).toBeNull();
+  fireEvent.click(within(page(updated, 2)).getByRole("button", { name: "Tourner la page 2 vers la droite" }));
+  expect(await within(page(updated, 2)).findByText("COPY-7")).toBeVisible();
+  fireEvent.click(within(page(updated, 2)).getByRole("button", { name: "Déplacer la page 2 vers la gauche" }));
+  expect(await within(page(updated, 1)).findByText("COPY-7")).toBeVisible();
+  expect(within(page(updated, 2)).queryByText("COPY-7")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Annuler" }));
+  expect(await within(page(updated, 2)).findByText("COPY-7")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Rétablir" }));
+  expect(await within(page(updated, 1)).findByText("COPY-7")).toBeVisible();
 });

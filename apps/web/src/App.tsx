@@ -2092,6 +2092,8 @@ type OrganizePagesProps = {
   document: OpenPdfDocument;
   documents: OpenPdfDocument[];
   plan: OrganizePagePlan;
+  edits: PdfEdit[];
+  images: Record<string, SignatureImage>;
   selectedPageId: string | null;
   activePageNumber: number;
   outputName: string;
@@ -2163,6 +2165,8 @@ function OrganizePages({
   document,
   documents,
   plan,
+  edits,
+  images,
   selectedPageId,
   activePageNumber,
   outputName,
@@ -2188,6 +2192,16 @@ function OrganizePages({
 }: OrganizePagesProps) {
   const { t: localize } = useLocale();
   const source = document.nativeSource;
+  const editsByOccurrence = useMemo(() => {
+    const result = new Map<string, PdfEdit[]>();
+    for (const edit of edits) {
+      const id = native ? editOccurrenceId(edit, document.id) : String(edit.page);
+      const group = result.get(id) ?? [];
+      group.push(edit);
+      result.set(id, group);
+    }
+    return result;
+  }, [edits, document.id]);
   const organizationReasons = {
     catalog: "Le catalogue comporte des structures ou actions hors prise en charge.",
     pageObjects: "Des objets de page sont hors prise en charge.",
@@ -2561,7 +2575,7 @@ function OrganizePages({
                 onDrop={(event) => handleDrop(event, page.id)}
               >
                 {sourceDocument ? (
-                  <OrganizePageThumbnail intrinsic={native} pdfDocument={sourceDocument.pdfDocument} page={page} />
+                  <OrganizePageThumbnail intrinsic={native} pdfDocument={sourceDocument.pdfDocument} page={page} edits={(native ? editsByOccurrence.get(page.id) : page.sourceDocumentId === document.id ? editsByOccurrence.get(String(page.sourcePageIndex + 1)) : undefined) ?? EMPTY_PDF_EDITS} images={images} formFields={native ? fields(sourceDocument.nativeSource?.controls[page.sourcePageIndex], page.sourcePageIndex) : []} />
                 ) : (
                   <div className="organize-thumbnail organize-thumbnail--missing">
                     {localize("Source indisponible")}
@@ -6455,6 +6469,8 @@ export function App({ backendUrl = getWebBackendBaseUrl() }: AppProps = {}) {
             document={activeDocument}
             documents={documents}
             plan={activeOrganizationPlan}
+            edits={activePdfEdits}
+            images={signatureImages}
             selectedPageId={selectedOrganizedPageId}
             activePageNumber={activePageNumber}
             outputName={native ? nativeNames[activeDocument.id] ?? NATIVE_COPY_NAME : outputName}
