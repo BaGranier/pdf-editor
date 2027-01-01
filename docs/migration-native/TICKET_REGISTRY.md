@@ -143,6 +143,7 @@ Le coordinateur ajoute une ligne lors du passage à IN_PROGRESS, dans le même c
 | PAGES-001 | 34db6eaf0d7fbaa7b0cdec3502532f3c61ff8676 | pages_compat_dev | pages_compat_qa (Terra Medium) | /workspace · Linux x86_64 · Core | 2026-12-30T21:27:37Z/2026-12-31T23:59:59Z | aucun | Core Rust, tests et fixtures synthétiques, rapports et sorties privées ignorées | DEV Sol High, QA Terra Medium demandés |
 | PAGES-001 | dac873d7c2833453cb6f7af7e11b4a31f25d2104 | pages_t2_dev | pages_t2_qa (Terra Medium) | /workspace · Linux x86_64 · Core | 2026-12-30T21:56:44Z/2026-12-31T23:59:59Z | aucun | Core, adaptation MuPDF bornée, fixtures et oracles synthétiques, rapports et sorties privées ignorées | DEV Sol High, QA Terra Medium demandés |
 | PAGES-001 | 8bcdb67ecbbb27e207fd0996584ffbce0af844cf | pages_start_fix | pages_start_qa (Terra Medium) | /workspace · Linux x86_64 · Core et démarrage natif | 2026-12-31T12:04:01Z/2026-12-31T23:59:59Z | aucun réservé | verrou MuPDF, tests du lanceur, rapports PAGES-001 et preuves locales | FIX Terra Medium, QA Luna si disponible sinon Terra Medium |
+| PAGES-001-REWORK-001 | 49826fb91a2c8add548a20d9e42e7c1054e270b1 | Codex | QA distincte du DEV (Terra Medium demandé) | /workspace · Linux x86_64 · Web et Core | 2027-01-01T19:41:25Z/2027-01-02T03:00:00Z | aucun réservé | frontend, Core, IPC et harnais concernés, fixtures synthétiques, rapports et sorties ignorées, corpus autorisé en lecture seule | D0/DEV Codex, profil effectif non attesté |
 | WORKFLOW-001 | f2d261837d61b06ef4e383525a19335d3306a4d7 | Codex | Luna si disponible, sinon Terra en contexte neuf | /workspace · Linux x86_64 · DOC | 2026-12-28T10:04:00Z/2026-12-28T23:59:59Z | aucun | Contrôleurs du registre et des liens, tests ciblés, index des fonctionnalités, registre et rapport WORKFLOW-001 | Codex en réalisation, variante et effort non exposés |
 
 ## Mandats documentaires et par fonctionnalité
@@ -158,6 +159,9 @@ Voir le [modèle par fonctionnalité](FEATURE_TICKET_TEMPLATE.md) et les [briefs
 | [QA-CORPUS-001](tickets/QA-CORPUS-001.md) | dev corpus | REVIEW | agent/20261230T144910878245Z |
 | [INFRA-002](tickets/INFRA-002.md) | Codex | REVIEW | agent/20261230T185548302928Z |
 | [PAGES-001](tickets/PAGES-001.md) | pages_start_fix | REVIEW | agent/20261231T120241432899Z |
+| [PAGES-001-REWORK-001](tickets/PAGES-001-REWORK-001.md) | Codex | IN_PROGRESS | agent/20270101T194125956258Z |
+
+**1er janvier 2027 · autorisation PAGES-001-REWORK-001.** Le mainteneur demande la reprise diagnostique et les correctifs bornés décrits dans le ticket. Base de session et référence centrale locale `49826fb91a2c8add548a20d9e42e7c1054e270b1`. PAGES-001 reste en REVIEW avec les réserves USER. MIG-001 reste BLOCKED.
 
 **31 décembre 2026 · qualification du verrou de démarrage PAGES-001.** Produit `73f42847c4e4519dc986359bd79c13cd4be28d36`, candidat testé `d264ecf41d952ef1242eea7dc12fe173b79cd9b2`, rapport QA `c26d252`. QA PASS borné au verrou, aux 30 tests Core et à l’inspection des archives Linux. Smoke local interrompu au prérequis d’affichage, build desktop et WebView NOT_RUN. Nouvelle recette USER Windows et WSL en attente sur ce candidat, intégration PENDING. MIG-001 reste BLOCKED. [Rapport et recette](tickets/PAGES-001.md#reprise-du-démarrage-desktop-du-31-décembre-2026).
 

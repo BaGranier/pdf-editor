@@ -14,7 +14,7 @@ from urllib.parse import unquote, urlsplit
 DOC = Path(__file__).resolve().parent
 ROOT = DOC.parents[1]
 ID = r"MIG-\d{3}"
-FEATURE_ID = r"[A-Z][A-Z0-9]*(?:-[A-Z][A-Z0-9]*)*-[0-9]{3}"
+FEATURE_ID = r"[A-Z][A-Z0-9]*(?:-[A-Z][A-Z0-9]*)*-[0-9]{3}(?:-REWORK-[0-9]{3})?"
 FEATURE_SECTION = "## Mandats documentaires et par fonctionnalité"
 FEATURE_HEADER = "| Mandat | Agent | Statut | Branche |"
 STATES = {"BACKLOG", "READY", "IN_PROGRESS", "REVIEW", "VALIDATED", "DONE", "BLOCKED"}
