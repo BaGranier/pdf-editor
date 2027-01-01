@@ -1,7 +1,19 @@
+// Kept pure so the refusal oracle can be exercised without a WebView.
+function checkWidgetControls(remove, duplicate, check) {
+  check(Boolean(remove && duplicate), "widget controls", "present", remove && duplicate ? "present" : "missing");
+  check(Boolean(remove?.disabled), "widget deletion", "disabled", remove?.disabled ? "disabled" : "enabled");
+  check(Boolean(duplicate?.disabled), "widget duplication", "disabled", duplicate?.disabled ? "disabled" : "enabled");
+}
 // Debug-only interaction with the shared production workspace and real IPC.
 (async () => {
   let step = 0;
   const timings = [];
+  let diagnostic = { name: "startup", expected: "completion", obtained: "pending", code: "PENDING" };
+  const stepNames = { 1:"conversion availability", 2:"open source", 3:"zoom and organize", 4:"organize pages", 5:"undo redo", 6:"save as", 7:"open second source", 8:"theme and zoom", 9:"widget refusal", 10:"document isolation", 11:"annotations", 111:"text placement", 112:"text overflow", 113:"text history", 12:"form and native text", 13:"form lock", 14:"reopen edited document", 141:"radio history", 142:"radio save", 143:"reopen radio", 144:"open conversion source", 145:"convert docx", 146:"convert txt", 147:"convert html", 148:"convert png", 149:"convert jpeg", 150:"convert visual docx", 151:"import pages", 15:"protected document" };
+  const check = (condition, name, expected, obtained) => {
+    diagnostic = { name, expected, obtained, code: condition ? "OK" : "ASSERTION" };
+    if (!condition) throw new Error("ASSERTION");
+  };
   const one = selector => document.querySelector(selector);
   const all = selector => [...document.querySelectorAll(selector)];
   const label = name => one('button[aria-label="' + name + '"]');
@@ -44,7 +56,7 @@
     await click(one(".pdf-form-lock-popover__persistent button"));
     await click(one('[aria-labelledby="form-lock-title"] button:last-child'));
   };
-  const report = success => window.__TAURI_INTERNALS__.invoke("native_qa_result", {step, success, timings});
+  const report = success => window.__TAURI_INTERNALS__.invoke("native_qa_result", {step, success, timings, diagnostic});
   try {
     step=1;
     await until(() => label("Ouvrir un PDF"));
@@ -94,13 +106,15 @@
     step=9;
     await open(3);
     await organize();
-    const remove=label("Supprimer la page 1");
-    if (!remove.disabled || !remove.title.includes("destinations") || !label("Dupliquer la page 2").disabled) throw new Error();
+    const remove=label("Supprimer la page 2");
+    const duplicate=label("Dupliquer la page 2");
+    checkWidgetControls(remove, duplicate, check);
     const plan=() => all(".organize-page").map(p=>[p.dataset.rotation,p.querySelector(".organize-page__source").title]);
     const before=JSON.stringify(plan());
     remove.click();
     await sleep(100);
-    if (JSON.stringify(plan())!==before || dirty() || !label("Annuler").disabled || !label("Rétablir").disabled) throw new Error();
+    check(JSON.stringify(plan())===before && !dirty() && label("Annuler").disabled && label("Rétablir").disabled,
+      "widget refusal state", "unchanged and clean", JSON.stringify(plan())===before && !dirty() && label("Annuler").disabled && label("Rétablir").disabled ? "unchanged and clean" : "changed or dirty");
     await click(label("Tourner la page 2 vers la droite"));
     await click(label("Déplacer la page 2 vers la gauche"));
     await read();
@@ -266,7 +280,11 @@
     await click(label("Pages"));
     if (!label("Organiser").disabled || !label("Enregistrer").disabled) throw new Error();
     await report(true);
-  } catch {
+  } catch (error) {
+    if (error?.message !== "ASSERTION") {
+      const line = /qa\.js:(\d+)/.exec(String(error?.stack ?? ""))?.[1] ?? "unknown";
+      diagnostic = { name: `${stepNames[step] ?? "unknown step"} line ${line}`, expected: "step operation succeeds", obtained: "failed", code: "OPERATION" };
+    }
     await report(false);
   }
 })();

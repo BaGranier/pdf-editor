@@ -81,6 +81,14 @@ pub(super) fn converted(format: &str, ext: &str) -> Option<PathBuf> {
     )
 }
 
+#[derive(serde::Deserialize)]
+pub struct QaDiagnostic {
+    name: String,
+    expected: String,
+    obtained: String,
+    code: String,
+}
+
 #[tauri::command]
 pub fn native_qa_result(
     app: tauri::AppHandle,
@@ -88,6 +96,7 @@ pub fn native_qa_result(
     step: u32,
     success: bool,
     timings: Vec<(u32, u32)>,
+    diagnostic: QaDiagnostic,
 ) {
     if let Some(output) = OUTPUT.get().filter(|p| {
         success
@@ -119,6 +128,20 @@ pub fn native_qa_result(
             return;
         }
     }
-    eprintln!("native-qa FAIL step={step}");
+    // Bound and sanitize diagnostic values before writing to the local log.
+    let safe = |value: &str| {
+        value
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric() || " -_".contains(*c))
+            .take(80)
+            .collect::<String>()
+    };
+    eprintln!(
+        "native-qa FAIL step={step} name={} expected={} obtained={} code={}",
+        safe(&diagnostic.name),
+        safe(&diagnostic.expected),
+        safe(&diagnostic.obtained),
+        safe(&diagnostic.code)
+    );
     app.exit(1);
 }
