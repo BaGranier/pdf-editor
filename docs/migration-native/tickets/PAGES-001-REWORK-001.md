@@ -330,3 +330,20 @@ user: NOT_RUN
 integration: PENDING
 integrated_sha: null
 ```
+
+## §15 Amendement · miniatures du mode Organiser
+
+Le mainteneur rapporte 11/11 contrôles réussis sous WSL, dont `PASS step=15`, pour la livraison précédant ce correctif. Sous Windows, la compilation a réussi et le contrôle des archives est bloqué car `dumpbin` est absent du PATH. SHA réellement exécutés non fournis. Le retour ne change pas les verdicts historiques. Le nouvel essai graphique porte sur les miniatures périmées après édition et sur les miniatures blanches observées.
+
+Mandat du 1er janvier 2027 · rétablir les miniatures par occurrence après édition, duplication, déplacement, rotation et Undo/Redo. Conserver un rendu asynchrone sûr et une invalidation locale, préserver les correctifs du Core, de l’édition et du texte de page. Les contrôles MuPDF restent obligatoires. Recette courte par plateforme, aucun push.
+
+## §16 Correctif miniatures · diagnostic du 1er janvier 2027
+
+Base centrale et de session `3d4b6eaae92640c9c057fbad552c318332bffbe5`, commit de réservation `ab8815574da3b22b3b15b662c2cc78c29f9c17e4`, branche `agent/20270101T213414221890Z`. Les commits de la livraison précédente ont été appliqués sous d’autres SHA sur cette branche. Le reçu de recette ne fournit pas le SHA effectivement exécuté. D0 par Codex, profil effectif non attesté.
+
+| Symptôme | Cause reproduite | Frontière du correctif |
+|---|---|---|
+| Éditions absentes | `OrganizePages` donne à `OrganizePageThumbnail` le PDF source et la page du plan. Le composant rend le bitmap PDF.js de cette source. Les éditions locales et leurs identifiants sont déjà disponibles dans l’état utilisé par `PdfViewer`. Le test ajoute `COPY-7` à la copie, confirme l’original vierge d’édition en lecture puis échoue en Organiser, où la copie n’affiche pas le marqueur. | Passer l’état dérivé de l’occurrence au rendu passif. Réutiliser la géométrie des outils existants. Séparer l’image PDF source de la couche des modifications. Aucun besoin d’appeler le mécanisme IPC de préparation d’un export pour chaque vignette. |
+| Miniature blanche | En rendu différé Linux, la sortie de la marge déclenche le nettoyage du canvas à 0 × 0 et laisse l’interface dans l’état `ready`. À la réentrée, un nouveau rendu repart. Le test pilote l’observateur après une peinture et obtient un canvas vide sans placeholder. Une autre fragilité est le rendu PDF.js directement dans le canvas visible, dont le redimensionnement efface l’image avant la fin d’une rotation ou d’un changement de DPR. Le chemin de rendu de la vue principale dispose déjà d’une zone de travail hors écran et ne présente la nouvelle image qu’une fois prête. La cause exacte des images blanches observées sur le poste reste à confirmer en WebView. | Rendre hors écran, publier seulement le dernier résultat valide et traiter visibilité, annulation et libération sans conserver `ready` pour un canvas vide. Réutiliser le bitmap source quand rotation, échelle et source concordent. Les éditions d’une occurrence ne doivent ni contaminer une autre occurrence ni invalider les bitmaps des autres pages. |
+
+Reproduction sur `ab88155` avec les deux tests de diagnostic seuls. Linux x86-64, Node 22.22.0, `npm test -- --run --maxWorkers=1 src/NativeOrganizeApp.test.tsx src/components/OrganizePageThumbnail.test.tsx` depuis `apps/web`. Deux échecs métier sur quatre tests en 6,59 s. Trace locale `.cache/pages-thumbnails/base-vitest.log`. La reproduction contrôle l’état DOM et les interactions asynchrones simulées. La confirmation visuelle sur WSLg reste distincte.

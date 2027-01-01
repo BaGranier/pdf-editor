@@ -30,6 +30,7 @@ function source(id: string, patch: Partial<Source> = {}) {
       numPages: 3, cleanup: vi.fn().mockResolvedValue(undefined),
       getPage: vi.fn().mockResolvedValue({
         view: [0, 0, 600, 800],
+        rotate: 0,
         getViewport: ({ scale = 1, rotation = 0 }) => ({ width: 600 * scale, height: 800 * scale, scale, rotation, userUnit: 1, viewBox: [0, 0, 600, 800],
           transform: [scale, 0, 0, -scale, 0, 800 * scale],
           convertToPdfPoint: (x: number, y: number) => [x / scale, 800 - y / scale],
@@ -135,8 +136,9 @@ it("keeps text added to a duplicate off the original page", async () => {
   vi.spyOn(layer, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 600, 800));
   fireEvent.click(layer, { clientX: 48, clientY: 72 });
   const textbox = await within(duplicate).findByRole("textbox");
-  fireEvent.change(textbox, { target: { value: "ONLY-COPY-4201" } });
-  expect(textbox).toHaveValue("ONLY-COPY-4201");
+  fireEvent.change(textbox, { target: { value: "COPY-7" } });
+  fireEvent.blur(textbox);
+  expect(textbox).toHaveValue("COPY-7");
   fireEvent.click(screen.getByRole("button", { name: "Aller à la page 1" }));
   const original = await waitFor(() => {
     const target = document.querySelector<HTMLElement>('.pdf-page[data-page-number="1"] .pdf-edit-layer');
@@ -144,4 +146,8 @@ it("keeps text added to a duplicate off the original page", async () => {
     return target!;
   });
   expect(within(original).queryByRole("textbox")).toBeNull();
+  fireEvent.click(navigationTool("Organiser"));
+  const updated = await screen.findByRole("region", { name: /Organiser les pages de/ });
+  expect(await within(page(updated, 2)).findByText("COPY-7")).toBeVisible();
+  expect(within(page(updated, 1)).queryByText("COPY-7")).toBeNull();
 });
