@@ -92,14 +92,18 @@ et les aperçus s’ajoutent aux sources. Les refus comprennent `Unsupported`, `
 ### Texte, notes et verrouillage du formulaire
 
 Les coordonnées CSS du geste sont rapportées aux dimensions du viewport avant
-`convertToPdfPoint`. Le DPR concerne le canvas. `mark.kind=text` crée un
-`/FreeText`, distinct de `comment` (`/Text`) et de `replace`. Courier normal, une
-ligne ASCII imprimable non vide de 256 caractères au plus. Pour n caractères et
+`convertToPdfPoint`. Le DPR concerne le canvas. `mark.kind=text` peint du texte
+vectoriel extractible dans le contenu de l’occurrence. `comment` crée une
+annotation `/Text` et `replace` modifie un span source qualifié. Courier normal,
+une ligne imprimable ASCII ou Latin-1 dans le sous-ensemble WinAnsi, non vide et
+de 256 caractères au plus. Pour n caractères et
 une taille s en points (Core 4–96, inspecteur 6–96), largeur minimale 2 + 0,6 × s × n,
 hauteur minimale 1,25 × s, ligne de base à s du haut et retrait gauche de 1 pt.
 L’aperçu SVG et la validation utilisent les dimensions PDF avant rotation et la
-précision f32 du Core. La copie réouverte conserve l’apparence de texte. Seules
-les notes simples admissibles alimentent l’inspecteur de commentaires natifs.
+précision f32 du Core. La copie réouverte conserve l’apparence de texte. La
+duplication reprend les éditions associées à la page dans le même instant
+d’historique. Chaque édition ultérieure vise l’ID stable de son occurrence.
+Seules les notes simples admissibles alimentent l’inspecteur de commentaires natifs.
 
 `native_info.formLocked` vaut null si le verrouillage est indisponible, false si
 possible et true si tous les champs portent déjà ReadOnly. L’état temporaire du

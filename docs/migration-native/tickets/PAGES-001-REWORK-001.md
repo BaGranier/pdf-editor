@@ -268,3 +268,65 @@ Chaque ligne représente un groupe homogène pour le décompte. Les verdicts dat
 | A15 · `experiments/migration-native/MIG-MVP-003/{verify,visual}.py` et `MIG-MVP-003-REWORK-003/verify.py`, assertions ajout de texte | Oracles indépendants du texte natif historique | Annotation `/FreeText` obligatoire, vérification de `/AP`, rectangles et pixels. PASS historique | CADUC · oracle FreeText pour le présent contrat, valide pour les sorties historiques | Conserver les scripts et preuves historiques. Remplacer ce contrôle dans la campagne courante par extraction et rendu du contenu, avec les mêmes invariants de placement |
 
 Bilan de l’inventaire initial · 6 VALIDE, 3 INCOMPLET, 3 MOCK_LIMITÉ, 1 FLAKY / DÉFECTUEUX, 1 HISTORIQUE, 1 CADUC. Les preuves synthétiques détectent déjà R1 et R2 sur le produit de base. La vraie WebView et les essais de publication et réouverture côté mainteneur nécessitent leurs propres preuves.
+
+## 13. Remise DEV et cycle FIX–QA · 1er janvier 2027
+
+D0 `071d834`, audit historique `6133a4e`. Relais DEV `pages_dev` sur le harnais (`016d2bd`), puis Codex sur les compléments du harnais `035c60d`, l’affectation des éditions `e0f5db0` et le contenu de page `d0eac90`. La variante Terra Medium a été demandée au lanceur pour les agents DEV et QA en contexte neuf. Le profil de Codex et le modèle effectif de chaque agent ne sont pas attestés par une télémétrie indépendante. Aucun arbitrage architectural nécessaire. L’ID d’occurrence, le plan Rust, le schéma IPC et les références d’annotation du Core existaient déjà.
+
+- **R1.** Les outils actifs attachent leurs éditions à l’ID de l’occurrence native initiant le geste. Les éditions remontées de la source restent attachées à ses occurrences originales. Dupliquer inscrit le plan et ses éditions copiées ensemble dans l’historique. Une copie reçoit des identifiants d’édition distincts, y compris pour les notes importées. Leur xref d’origine reste disponible pour la réaffectation déjà assurée par le Core. Les miniatures et PDF.js continuent à lire la géométrie de la page source. La sélection des commentaires, les calques et le collage utilisent désormais le plan courant.
+- **R2.** Le texte est peint par des opérateurs PDF dans un Form XObject référencé depuis le flux de contenu de la page. Les dictionnaires de ressources et tableaux de flux édités sont propres à cette occurrence. Le Core contrôle après réouverture l’appel du Form, son texte et le compte des annotations. Le chemin du span source qualifié sait relire le flux original préservé dans cette enveloppe. Les annotations légitimes gardent leurs propres apparences et restent au-dessus du contenu de page dans le PDF.
+- **R3.** L’étape 9 vérifie A1 autorisée et vérifie le refus réel de suppression et de duplication d’A2, où réside le widget. Les tentatives refusées doivent laisser plan, état dirty et historique intacts. Le témoin synthétique `pdf-links-layout.pdf` rétablit un contrôle séparé d’un graphe hors contrat. Les étapes 10 à 15 conservent leurs vérifications, notamment `EDIT 2` sur la copie réouverte. Le harnais remonte le nom, l’attendu, l’obtenu et un code borné pour les refus, interactions et délais instrumentés. Les autres exceptions ont un diagnostic de repli par étape et ligne si disponible. Le lanceur exige toujours une fermeture réelle et `PASS step=15`.
+
+### Compléments à la référence et à l’audit
+
+Le même marqueur `ONLY-COPY-4201` a été soumis au moteur historique sur deux occurrences adjacentes d’une page synthétique. Le plan Python n’a que l’adresse de la source. PyMuPDF retrouve le marqueur une fois sur chacune des deux sorties et aucune annotation. Les occurrences exportées ont le même xref dans ce cas particulier, et pypdf strict refuse l’arbre. La source est intacte. Dans R1, le frontend natif partage les modifications avant export, puis le Core écrit des objets Page distincts. Trace `.cache/pages-rework/py-reference-duplicate-replay.log`, Python 3.12.16, exécution 2,39 s. Le test Python historique comportant deux sources et une rotation maintient son résultat PASS dans ce périmètre.
+
+Les groupes A01/A03 reçoivent une assertion d’indépendance dans l’interface et une vérification d’adresse IPC après copie, rotation et Undo/Redo. A06/A08 gagnent les assertions de publication avec notes légitimes et réouverture du span source. Le nouveau [vérificateur synthétique](../../../experiments/migration-native/PAGES-001/verify_rework.py) reprend les assertions indépendantes de la QA et ajoute le contrôle de correspondance des destinations, deux témoins négatifs et la comparaison de la position de l’encre sur les quatre rotations avec Poppler. Les oracles A15 historiques restent utilisables sur leurs sorties historiques. A12 remplace uniquement l’attente de blocage sur A1 et conserve le refus sans mutation sur le widget et sur un graphe hors contrat. Aucun skip ni retrait de test.
+
+A16 · `ExportPresentationApp.test.tsx`, navigation et présentation après des actions de sauvegarde, DOM/canvas simulés. L’attente d’ouverture à la ligne 105 a échoué dans la suite complète sur `d0eac90` puis les trois tests ont passé en isolé et dans la suite sur `de4b202`. Classification FLAKY / DÉFECTUEUX pour l’intermittence observée. La cause n’est pas établie. Le symptôme précis diffère du test de sauvegarde intermittent rapporté dans PAGES-001. Aucune modification de ce test. Bilan avec A16 · 6 VALIDE, 3 INCOMPLET, 3 MOCK_LIMITÉ, 2 FLAKY / DÉFECTUEUX, 1 HISTORIQUE, 1 CADUC pour le présent contrat.
+
+### Contrôles et preuves
+
+Debian 12 x86-64, Node 22.22.0, Rust/Cargo 1.101.0, MuPDF 1.27.2 / mupdf-rs 0.8.0, Python 3.12.16, pypdf 6.14.2, QPDF 11.3.0, Poppler 22.12.0, Pillow 11.3.0. Les outils de qualification ajoutés ont été installés dans `.cache/pages-rework/`, sans changer les dépendances du produit. Le premier essai Core a échoué faute d’en-têtes C pour bindgen. Le rejeu a utilisé le chemin d’en-têtes de GCC dans `BINDGEN_EXTRA_CLANG_ARGS` et le profil Core verrouillé. Un appel npm avec un nom de script inexistant a écrit son journal par défaut hors du dépôt. Les commandes suivantes ont utilisé le cache npm local.
+
+| SHA exécuté | Commande ou essai | Résultat et preuve locale |
+|---|---|---|
+| `016d2bd`, Core de base | `cargo test --locked -p pdf-core --test pages preserves_forms_and_refuses_to_delete_or_duplicate_widgets` | PASS 1/1. Confirme réellement le contrat qui contredit l’ancien prédicat A1. `.cache/pages-rework/core-d0-retry.log` |
+| `d0eac90`, QA indépendante `pages_qa` | `cargo test --locked --offline -p pdf-core` avec sorties synthétiques. Vitest `NativeOrganizeApp.test.tsx` et `adapter.test.tsx`. `node --test` sur QA et profil MuPDF | Core 31/31, Vitest 12/12, Node 2/2. QA pypdf strict, QPDF et Poppler sur les sorties, contrôle négatif FreeText. `.cache/pages-rework/qa-independent.md` |
+| `d0eac90`, contrôles coordinateur | Build `VITE_NATIVE_MVP=1 VITE_LINUX_DESKTOP=1 npm run build -- --outDir build/native` et `npm test -- --run --maxWorkers=2` | Build FAIL pour `bold` requis dans le témoin TypeScript. Vitest FAIL 507/508 en 165,81 s, cas présentation à l’ouverture. Rejeu isolé PASS 3/3 en 6,67 s. `.cache/pages-rework/{web-build-final,vitest-full,presentation-isolated}.log` |
+| `de4b202`, FIX et QA indépendante | Seule modification depuis `d0eac90` · `bold: false` dans le style Courier du test. `npm run lint` et Vitest adaptateur | QA FIX PASS, 9/9 en 4,02 s. Les preuves Core et PDF de QA restent rattachées à `d0eac90`. Aucun fichier Core, harnais ni code produit modifié dans le FIX. `.cache/pages-rework/qa-independent.md` |
+| `de4b202`, contrôles coordinateur | Build natif web ci-dessus, `npm run typecheck:e2e`, `npm test -- --run --maxWorkers=2`, Core `cargo test --offline --locked -p pdf-core` et `node --test` sur QA et profil MuPDF | PASS. Build Vite 5,43 s, avertissement de taille préexistant. Vitest 508/508, 91 fichiers, 72,46 s. Core 31/31, Node 2/2. `.cache/pages-rework/{web-build-fix,web-e2e-typecheck,vitest-fix,core-fix,node-fix}.log` |
+| Core `d0eac90`, contrôles coordinateur | `verify.py --negative`, `verify_compat.py` sur les sorties synthétiques, `verify_rework.py` sur les sorties QA | PASS. Respectivement 21 et 36 exports contrôlés pour les deux campagnes PAGES précédentes. Nouveau vérificateur · texte indépendant, note, cibles A1/A2, réouverture, quatre projections Poppler de 308 × 392 et boîtes d’encre identiques au témoin historique. Les deux cas négatifs attendus sont détectés. `.cache/pages-rework/{public-pages-retry,public-compat,oracle-replay}.log` |
+| Core `d0eac90`, rejoué après FIX de type | Sonde Core et oracle privé locaux `.cache/pages-rework/{private_probe.rs,private_check.py}` | PASS 15/15 et trois refus de suppression totale, C01/C02/C03 montés en lecture seule. QPDF, pypdf strict, unicité des pages et annotations, boîtes et rotations, contenu et texte par page, pixels sur l’occurrence témoin de chaque export. Sources intactes. Comparaison visuelle échantillonnée et contrôle de cibles de liens directs, sans requalification exhaustive des signets/libellés privés. Journaux et exports ignorés. |
+| `d0eac90`, lanceur graphique | `npm --prefix apps/desktop run native:smoke` | Prérequis affichage FAIL, build Tauri et vraie WebView **NOT_RUN**, WSLg et Windows non disponibles. Le test Playwright navigateur et le survol réel n’ont pas été exécutés. `.cache/pages-rework/smoke-final.log` |
+
+Premier rejeu privé · 14/15. L’oracle comparait l’extraction Poppler d’un scan tourné à un scan non tourné. Sur C03, la rotation QPDF seule produit la même différence d’extraction sur la page tournée, les autres pages restant identiques. Le second oracle compare le résultat Core à cette référence QPDF à orientation égale, avec vérification indépendante des pixels à 72 DPI et du flux de contenu inchangé. Le premier résultat et le rejeu sont conservés dans `.cache/pages-rework/private-summary.log` et `private-replay-summary.log`. Aucun extrait, chemin d’origine ni empreinte du corpus n’est consigné dans Git.
+
+### Portée par scénario
+
+| Scénario | Preuve obtenue | Réserve |
+|---|---|---|
+| I01–I02 | R1 échec reproduit avant FIX, PASS test d’interface après. Marqueurs isolés vérifiés en IPC et dans les deux occurrences du PDF réouvert. | Parcours continu WebView puis export du geste réel NOT_RUN. |
+| I03–I04 | Édition préexistante copiée avec deux ID, modifications isolées, Undo/Redo, état dirty et présence de l’occurrence tournée après déplacement. Source Core intacte. | Enchaînement UI complet avec réouverture et nouvelle édition à réaliser en USER. |
+| I05–I06 | pypdf et Poppler extraient le texte de page, quatre placements préservés, aucune nouvelle FreeText et vrai commentaire conservé. | Survol en WebView à réaliser en USER. |
+| I07 | Tests Core Popup et copies de liens, deux destinations contrôlées indépendamment sur le GREF combiné. | Vérifier les interactions de navigation sur les postes utilisateurs. |
+| I08 | Refus légitimes et assertions de l’étape 9 recoupés par Core et test de harnais. | PASS graphique `step=15` NOT_RUN. La cause de l’assertion obsolète est démontrée. La sous-condition atteinte sur les deux postes reste inconnue. |
+| I09 | Rejet du témoin historique FreeText et d’un marqueur parasite injecté dans l’oracle d’occurrences. Le test de harnais refuse des contrôles actifs ou manquants. | Aucun changement du produit ni du corpus pour injecter ces défauts. |
+| I10 | Vitest vérifie deux onglets et la portée de l’export IPC simulé. | Cycle graphique complet avec export par onglet à rejouer. |
+
+## 14. USER · recette à effectuer
+
+Candidat `de4b202b5c0baa72281873ef3f12a2b3a52ced42`. QA indépendante PASS sur les contrôles exécutés du FIX, qualification globale PARTIAL. Rapport indépendant local `.cache/pages-rework/qa-independent.md`. La recette WSLg et Windows MSVC du §10 reste requise. Après export, rouvrir dans l’éditeur et ajouter d’abord un nouveau marqueur à la copie, puis contrôler l’original, la note et les liens. Conserver par plateforme le SHA, `PASS step=15` ou le premier diagnostic d’échec et le verdict manuel. Le mainteneur décide de l’acceptation et de l’intégration.
+
+```yaml
+base_sha: 49826fb91a2c8add548a20d9e42e7c1054e270b1
+candidate_sha: de4b202b5c0baa72281873ef3f12a2b3a52ced42
+qa_tested_sha: de4b202b5c0baa72281873ef3f12a2b3a52ced42
+user_tested_sha: null
+phase: USER_PENDING
+dev: IMPLEMENTED
+qa: PARTIAL
+user: NOT_RUN
+integration: PENDING
+integrated_sha: null
+```

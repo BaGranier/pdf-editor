@@ -44,3 +44,18 @@ nouvelles pages sont vierges. QPDF identifie les entrées occupées et produit
 la référence indépendante pour la rotation. Poppler compare les pixels à
 résolution commune. L’oracle exige aussi la détection d’une modification URI
 dans une seule des deux occurrences d’un lien dupliqué.
+
+## Éditions par occurrence et texte de page
+
+Après `cargo test --locked -p pdf-core` avec un `PDF_CORE_QA_DIR` absolu neuf,
+utiliser le [vérificateur PAGES-001-REWORK-001](verify_rework.py) sur les PDF synthétiques.
+
+```bash
+python -B experiments/migration-native/PAGES-001/verify_rework.py "$PDF_CORE_QA_DIR"
+```
+
+Il vérifie avec pypdf strict, QPDF et Poppler les marqueurs par page, le texte
+extrait après réouverture, les annotations et destinations légitimes et le
+placement visible sur les quatre rotations. Il contrôle sa sensibilité avec le
+PDF historique qui porte les ajouts en FreeText et un marqueur injecté dans le
+texte extrait d’une autre page. Voir le [rapport](../../../docs/migration-native/tickets/PAGES-001-REWORK-001.md).

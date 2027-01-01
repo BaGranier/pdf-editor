@@ -858,3 +858,12 @@ preuves et tout refus ; aucune recette USER n'est déclarée ici.
 avec smoke graphique, parcours WebView et recette USER à réaliser sur les
 postes appropriés ; aucune validation globale PAGES-001, aucun visa USER et
 aucune intégration ne sont déduits.
+
+## Reprise du 1er janvier 2027 · éditions par occurrence
+
+[PAGES-001-REWORK-001](PAGES-001-REWORK-001.md) reprend les anomalies
+d’indépendance des éditions, de texte exporté en FreeText et de smoke à l’étape 9.
+Candidat `de4b202b5c0baa72281873ef3f12a2b3a52ced42`, QA PARTIAL, les 15 opérations
+privées rejouées sur le Core. Les qualifications antérieures restent rattachées à
+leurs SHA. La vraie WebView WSLg et Windows MSVC et la recette USER restent à
+effectuer. PAGES-001 reste en REVIEW, intégration PENDING.

@@ -159,7 +159,9 @@ Voir le [modèle par fonctionnalité](FEATURE_TICKET_TEMPLATE.md) et les [briefs
 | [QA-CORPUS-001](tickets/QA-CORPUS-001.md) | dev corpus | REVIEW | agent/20261230T144910878245Z |
 | [INFRA-002](tickets/INFRA-002.md) | Codex | REVIEW | agent/20261230T185548302928Z |
 | [PAGES-001](tickets/PAGES-001.md) | pages_start_fix | REVIEW | agent/20261231T120241432899Z |
-| [PAGES-001-REWORK-001](tickets/PAGES-001-REWORK-001.md) | Codex | IN_PROGRESS | agent/20270101T194125956258Z |
+| [PAGES-001-REWORK-001](tickets/PAGES-001-REWORK-001.md) | Codex | REVIEW | agent/20270101T194125956258Z |
+
+**1er janvier 2027 · remise PAGES-001-REWORK-001.** Candidat `de4b202b5c0baa72281873ef3f12a2b3a52ced42`, revenant sur le défaut de typage constaté en QA sur `d0eac90979c7d86e88b418a7a1dbed87386a92a7`. QA indépendante du FIX PASS sur son périmètre, qualification globale PARTIAL. Rejeu du Core et du frontend réussi, cinq opérations sur chacun des trois profils autorisés. WebView réelle et visas USER WSLg/Windows NOT_RUN, intégration PENDING. PAGES-001 reste en REVIEW et MIG-001 reste BLOCKED. [Rapport et recette](tickets/PAGES-001-REWORK-001.md#14-user--recette-à-effectuer).
 
 **1er janvier 2027 · autorisation PAGES-001-REWORK-001.** Le mainteneur demande la reprise diagnostique et les correctifs bornés décrits dans le ticket. Base de session et référence centrale locale `49826fb91a2c8add548a20d9e42e7c1054e270b1`. PAGES-001 reste en REVIEW avec les réserves USER. MIG-001 reste BLOCKED.
 
