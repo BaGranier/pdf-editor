@@ -30,7 +30,12 @@ function source(id: string, patch: Partial<Source> = {}) {
       numPages: 3, cleanup: vi.fn().mockResolvedValue(undefined),
       getPage: vi.fn().mockResolvedValue({
         view: [0, 0, 600, 800],
-        getViewport: ({ scale = 1, rotation = 0 }) => ({ width: 600 * scale, height: 800 * scale, scale, rotation, userUnit: 1, viewBox: [0, 0, 600, 800] }),
+        getViewport: ({ scale = 1, rotation = 0 }) => ({ width: 600 * scale, height: 800 * scale, scale, rotation, userUnit: 1, viewBox: [0, 0, 600, 800],
+          transform: [scale, 0, 0, -scale, 0, 800 * scale],
+          convertToPdfPoint: (x: number, y: number) => [x / scale, 800 - y / scale],
+          convertToViewportPoint: (x: number, y: number) => [x * scale, (800 - y) * scale],
+          convertToViewportRectangle: ([x0, y0, x1, y1]: number[]) => [x0 * scale, (800 - y0) * scale, x1 * scale, (800 - y1) * scale],
+        }),
         getAnnotations: vi.fn().mockResolvedValue([]),
         streamTextContent: () => new ReadableStream(),
         render: () => ({ promise: Promise.resolve(), cancel: vi.fn() }),
@@ -113,4 +118,30 @@ it("reports an out-of-contract outline and refuses all three actions before hist
   expect(indices(panel)).toEqual(["0", "1", "2"]);
   expect(screen.getByRole("button", { name: "Annuler" })).toBeDisabled();
   expect(dirty()).toHaveLength(0);
+});
+
+it("keeps text added to a duplicate off the original page", async () => {
+  vi.mocked(open).mockResolvedValueOnce(source("copy-text"));
+  const panel = await organize();
+  fireEvent.click(within(page(panel, 1)).getByRole("button", { name: "Dupliquer la page 1" }));
+  fireEvent.click(navigationTool("Revenir à la lecture"));
+  fireEvent.click(navigationTool("Ajouter du texte"));
+  const duplicate = document.querySelector<HTMLElement>('.pdf-page[data-page-number="2"]')!;
+  const layer = await waitFor(() => {
+    const target = duplicate.querySelector<HTMLElement>(".pdf-edit-layer");
+    expect(target).toBeInTheDocument();
+    return target!;
+  });
+  vi.spyOn(layer, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 600, 800));
+  fireEvent.click(layer, { clientX: 48, clientY: 72 });
+  const textbox = await within(duplicate).findByRole("textbox");
+  fireEvent.change(textbox, { target: { value: "ONLY-COPY-4201" } });
+  expect(textbox).toHaveValue("ONLY-COPY-4201");
+  fireEvent.click(screen.getByRole("button", { name: "Aller à la page 1" }));
+  const original = await waitFor(() => {
+    const target = document.querySelector<HTMLElement>('.pdf-page[data-page-number="1"] .pdf-edit-layer');
+    expect(target).toBeInTheDocument();
+    return target!;
+  });
+  expect(within(original).queryByRole("textbox")).toBeNull();
 });
