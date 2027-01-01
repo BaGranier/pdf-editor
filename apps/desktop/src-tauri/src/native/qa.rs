@@ -65,6 +65,7 @@ pub fn choose(suggestion: Option<&str>) -> Option<PathBuf> {
                     "experiments/migration-native/MIG-003/fixtures/signature-placeholder.pdf",
                 ))
             }
+            9 => Some(root.join("apps/web/e2e/fixtures/pdf-links-layout.pdf")),
             _ => None,
         }
     }
@@ -136,12 +137,16 @@ pub fn native_qa_result(
             .take(80)
             .collect::<String>()
     };
-    eprintln!(
-        "native-qa FAIL step={step} name={} expected={} obtained={} code={}",
-        safe(&diagnostic.name),
-        safe(&diagnostic.expected),
-        safe(&diagnostic.obtained),
-        safe(&diagnostic.code)
-    );
+    if success {
+        eprintln!("native-qa FAIL step={step} name=finalization expected=outputs and close obtained=incomplete code=FINALIZATION");
+    } else {
+        eprintln!(
+            "native-qa FAIL step={step} name={} expected={} obtained={} code={}",
+            safe(&diagnostic.name),
+            safe(&diagnostic.expected),
+            safe(&diagnostic.obtained),
+            safe(&diagnostic.code)
+        );
+    }
     app.exit(1);
 }

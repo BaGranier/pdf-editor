@@ -9,25 +9,26 @@ function checkWidgetControls(remove, duplicate, check) {
   let step = 0;
   const timings = [];
   let diagnostic = { name: "startup", expected: "completion", obtained: "pending", code: "PENDING" };
-  const stepNames = { 1:"conversion availability", 2:"open source", 3:"zoom and organize", 4:"organize pages", 5:"undo redo", 6:"save as", 7:"open second source", 8:"theme and zoom", 9:"widget refusal", 10:"document isolation", 11:"annotations", 111:"text placement", 112:"text overflow", 113:"text history", 12:"form and native text", 13:"form lock", 14:"reopen edited document", 141:"radio history", 142:"radio save", 143:"reopen radio", 144:"open conversion source", 145:"convert docx", 146:"convert txt", 147:"convert html", 148:"convert png", 149:"convert jpeg", 150:"convert visual docx", 151:"import pages", 15:"protected document" };
+  const stepNames = { 1:"conversion availability", 2:"open source", 3:"zoom and organize", 4:"organize pages", 5:"undo redo", 6:"save as", 7:"open second source", 8:"theme and zoom", 9:"widget refusal", 10:"document isolation", 11:"annotations", 111:"text placement", 112:"text overflow", 113:"text history", 12:"form and native text", 13:"form lock", 14:"reopen edited document", 141:"radio history", 142:"radio save", 143:"reopen radio", 144:"open conversion source", 145:"convert docx", 146:"convert txt", 147:"convert html", 148:"convert png", 149:"convert jpeg", 150:"convert visual docx", 151:"import pages", 152:"unsupported graph refusal", 15:"protected document" };
   const check = (condition, name, expected, obtained) => {
     diagnostic = { name, expected, obtained, code: condition ? "OK" : "ASSERTION" };
-    if (!condition) throw new Error("ASSERTION");
+    if (!condition) throw new Error("QA_DIAGNOSTIC");
   };
   const one = selector => document.querySelector(selector);
   const all = selector => [...document.querySelectorAll(selector)];
   const label = name => one('button[aria-label="' + name + '"]');
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-  const until = async predicate => {
+  const until = async (predicate, expected = "required condition reached", observe = () => "condition false") => {
     for (let i = 0; i < 160; i++) {
       if (predicate()) return;
       await sleep(50);
     }
-    throw new Error();
+    diagnostic = { name: stepNames[step], expected, obtained: observe(), code: "TIMEOUT" };
+    throw new Error("QA_DIAGNOSTIC");
   };
   const rendered = () => one('[data-render-state="ready"] canvas')?.width > 0;
   const click = async target => {
-    if (!target || target.disabled) throw new Error();
+    check(target && !target.disabled, stepNames[step], "control present and enabled", target ? "control disabled" : "control missing");
     target.click();
     await sleep(90);
   };
@@ -36,12 +37,13 @@ function checkWidgetControls(remove, duplicate, check) {
   const open = async n => {
     const start = performance.now();
     await click(label("Ouvrir un PDF"));
-    await until(() => all(".document-select").length === n && rendered());
+    await until(() => all(".document-select").length === n && rendered(), `${n} tabs and rendered page`,
+      () => `${all(".document-select").length} tabs and ${rendered() ? "rendered" : "pending"} page`);
     timings.push([step, Math.round(performance.now()-start)]);
   };
   const tool = async (group, item) => {
     await click(label(group));
-    await until(() => label(item));
+    await until(() => label(item), `tool available ${item}`);
     await click(label(item));
   };
   const organize = () => tool("Pages","Organiser");
@@ -106,15 +108,18 @@ function checkWidgetControls(remove, duplicate, check) {
     step=9;
     await open(3);
     await organize();
+    const removable=label("Supprimer la page 1");
+    check(removable && !removable.disabled, "GREF A1 deletion", "enabled", removable ? "disabled" : "missing");
     const remove=label("Supprimer la page 2");
     const duplicate=label("Dupliquer la page 2");
     checkWidgetControls(remove, duplicate, check);
     const plan=() => all(".organize-page").map(p=>[p.dataset.rotation,p.querySelector(".organize-page__source").title]);
     const before=JSON.stringify(plan());
     remove.click();
+    duplicate.click();
     await sleep(100);
-    check(JSON.stringify(plan())===before && !dirty() && label("Annuler").disabled && label("Rétablir").disabled,
-      "widget refusal state", "unchanged and clean", JSON.stringify(plan())===before && !dirty() && label("Annuler").disabled && label("Rétablir").disabled ? "unchanged and clean" : "changed or dirty");
+    const unchanged=JSON.stringify(plan())===before && !dirty() && label("Annuler")?.disabled && label("Rétablir")?.disabled;
+    check(unchanged, "widget refusal state", "unchanged and clean", unchanged ? "unchanged and clean" : "changed or dirty");
     await click(label("Tourner la page 2 vers la droite"));
     await click(label("Déplacer la page 2 vers la gauche"));
     await read();
@@ -279,10 +284,24 @@ function checkWidgetControls(remove, duplicate, check) {
     await until(() => one(".status-bar").textContent.includes("Lecture seule"));
     await click(label("Pages"));
     if (!label("Organiser").disabled || !label("Enregistrer").disabled) throw new Error();
+    await click(label("Pages"));
+    step=152;
+    await open(5);
+    await organize();
+    const unsupported=label("Supprimer la page 1");
+    const unsupportedCopy=label("Dupliquer la page 1");
+    check(unsupported?.disabled && unsupportedCopy?.disabled, "unsupported graph", "deletion and duplication disabled",
+      `${unsupported?.disabled ? "disabled" : "other"} deletion and ${unsupportedCopy?.disabled ? "disabled" : "other"} duplication`);
+    const protectedPlan=JSON.stringify(plan());
+    unsupported.click();
+    unsupportedCopy.click();
+    const protectedState=JSON.stringify(plan())===protectedPlan && !dirty() && label("Annuler")?.disabled && label("Rétablir")?.disabled;
+    check(protectedState, "unsupported graph state", "unchanged and clean", protectedState ? "unchanged and clean" : "changed or dirty");
+    step=15;
     await report(true);
   } catch (error) {
-    if (error?.message !== "ASSERTION") {
-      const line = /qa\.js:(\d+)/.exec(String(error?.stack ?? ""))?.[1] ?? "unknown";
+    if (error?.message !== "QA_DIAGNOSTIC") {
+      const line = /:(\d+):\d+/.exec(String(error?.stack ?? ""))?.[1] ?? "unknown";
       diagnostic = { name: `${stepNames[step] ?? "unknown step"} line ${line}`, expected: "step operation succeeds", obtained: "failed", code: "OPERATION" };
     }
     await report(false);
