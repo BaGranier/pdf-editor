@@ -160,7 +160,9 @@ Voir le [modèle par fonctionnalité](FEATURE_TICKET_TEMPLATE.md) et les [briefs
 | [QA-CORPUS-001](tickets/QA-CORPUS-001.md) | dev corpus | REVIEW | agent/20261230T144910878245Z |
 | [INFRA-002](tickets/INFRA-002.md) | Codex | REVIEW | agent/20261230T185548302928Z |
 | [PAGES-001](tickets/PAGES-001.md) | pages_start_fix | REVIEW | agent/20261231T120241432899Z |
-| [PAGES-001-REWORK-001](tickets/PAGES-001-REWORK-001.md) | pages_thumbnail_dev | IN_PROGRESS | agent/20270101T213414221890Z |
+| [PAGES-001-REWORK-001](tickets/PAGES-001-REWORK-001.md) | pages_thumbnail_dev | REVIEW | agent/20270101T213414221890Z |
+
+**2 janvier 2027 · remise du correctif miniatures PAGES-001-REWORK-001.** Candidat `01926b3c11a2a55cb0f8f997d92d01ecc37bfdf2`. QA indépendante PASS sur les 8 tests ciblés et Chromium PASS avec PDF.js réel et IPC simulée. La vraie WebView WSLg et Windows sur ce candidat reste NOT_RUN, QA globale PARTIAL et intégration PENDING. Le contrôle des archives Windows reste soumis à la disponibilité de `dumpbin`. [Résultats et recette](tickets/PAGES-001-REWORK-001.md#17-qualification-et-recette-user-des-miniatures).
 
 **1er janvier 2027 · reprise des miniatures PAGES-001-REWORK-001.** Le mainteneur rapporte 11/11 contrôles WSL dont `PASS step=15` sur la livraison précédente. Compilation Windows réussie, contrôle des archives bloqué par `dumpbin` absent du PATH. Le correctif autorisé porte sur les miniatures périmées et blanches dans Organiser. Base et référence centrale locales `3d4b6eaae92640c9c057fbad552c318332bffbe5`. Les résultats USER portent sur la livraison précédente. Le SHA exécuté sur les postes n’a pas été fourni.
 
