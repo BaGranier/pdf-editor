@@ -5,6 +5,7 @@ import { isEditableKeyboardTarget } from "../commands/appShortcuts";
 import { DEFAULT_TILE } from "../editing/watermarkTiling";
 import { constrainSquare } from "../editing/objectGeometry";
 import type { PageViewport } from "pdfjs-dist";
+import type { ReactNode } from "react";
 import {
   createPdfRectAtScreenPoint,
   createProportionalPdfRectAtScreenPoint,
@@ -14,6 +15,7 @@ import {
 } from "../editing/coordinates";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type {
+  AddTextEdit,
   EditingTool,
   FreehandStyle,
   PdfEdit,
@@ -34,6 +36,7 @@ import { TextEditBlock } from "./TextEditLayer";
 
 type PdfEditLayerProps = {
   inert?: boolean;
+  renderAddedTextPreview?: (edit: AddTextEdit) => ReactNode;
   pageNumber: number;
   viewport: PageViewport;
   edits: PdfEdit[];
@@ -57,6 +60,7 @@ type PdfEditLayerProps = {
 
 export function PdfEditLayer({
   inert,
+  renderAddedTextPreview,
   pageNumber,
   viewport,
   edits,
@@ -303,7 +307,7 @@ export function PdfEditLayer({
         if (edit.type === "add_text") {
           return (
             <div key={edit.id} className="pdf-edit-object" style={{ zIndex: order }}>
-            <TextEditBlock
+            {renderAddedTextPreview ? renderAddedTextPreview(edit) : <TextEditBlock
               key={edit.id}
               edit={edit}
               viewport={viewport}
@@ -323,7 +327,7 @@ export function PdfEditLayer({
                 );
                 onUpdate({ ...edit, rect, style: { ...edit.style, fontSize } });
               }}
-            />
+            />}
             </div>
           );
         }

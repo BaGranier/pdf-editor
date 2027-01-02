@@ -169,16 +169,26 @@ export function OrganizePageThumbnail({ pdfDocument, page, intrinsic = false, ed
           <foreignObject width={viewport.width} height={viewport.height}>
             <div style={{ position: "relative", width: viewport.width, height: viewport.height }}>
               <PdfEditLayer inert pageNumber={page.sourcePageIndex + 1} viewport={viewport}
-                edits={edits.filter(edit => edit.type !== "add_text")} images={images}
+                edits={edits} images={images}
+                renderAddedTextPreview={edit => (
+                  <span style={{
+                    position: "absolute", transformOrigin: "0 0",
+                    ...textViewportStyle(viewport, edit.rect, edit.orientation ?? 0),
+                    overflow: "hidden", whiteSpace: "pre-wrap",
+                    fontSize: edit.style.fontSize * Math.hypot(viewport.transform[0], viewport.transform[1]),
+                    color: edit.style.color, fontFamily: edit.style.fontFamily,
+                    fontWeight: edit.style.bold ? "bold" : undefined, fontStyle: edit.style.fontStyle,
+                  }}>{edit.text}</span>
+                )}
                 selectedEditId={null} activeTool="select"
                 freehandStyle={{ color: "#000000", strokeWidth: 1, opacity: 1 }} pendingSignatureImage={null}
                 onAddText={noop} onAddRedaction={noop} onAddShape={noop} onPlaceSignature={noop}
                 onAddFreehand={noop} onStartComment={noop} onSelect={noop} onUpdate={noop} onDelete={noop} />
-              {edits.filter(edit => edit.type === "native_text" || edit.type === "add_text").map(edit => (
+              {edits.filter(edit => edit.type === "native_text").map(edit => (
                 <span key={edit.id} style={{
                   position: "absolute", transformOrigin: "0 0",
-                  ...(edit.type === "add_text" ? textViewportStyle(viewport, edit.rect, edit.orientation ?? 0) : pdfRectToViewportStyle(viewport, edit.rect)),
-                  background: edit.type === "add_text" ? "transparent" : "white", overflow: "hidden", whiteSpace: "pre-wrap",
+                  ...pdfRectToViewportStyle(viewport, edit.rect),
+                  background: "white", overflow: "hidden", whiteSpace: "pre-wrap",
                   fontSize: edit.style.fontSize * Math.hypot(viewport.transform[0], viewport.transform[1]), color: edit.style.color, fontFamily: edit.style.fontFamily,
                   fontWeight: edit.style.bold ? "bold" : undefined, fontStyle: edit.style.fontStyle,
                 }}>{edit.text}</span>

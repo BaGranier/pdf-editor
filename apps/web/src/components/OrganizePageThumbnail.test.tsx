@@ -116,3 +116,30 @@ it("shows edited checkbox and radio values on their matching widgets", async () 
   expect(container.textContent).not.toContain("Off");
   expect(container.querySelectorAll(".organize-thumbnail__overlay span")).toHaveLength(3);
 });
+
+it("keeps overlapping added text and shapes in edit order without repainting the source", async () => {
+  const paint = vi.fn(() => ({ promise: Promise.resolve(), cancel: vi.fn() }));
+  const pdfDocument = { getPage: vi.fn().mockResolvedValue({
+    rotate: 0,
+    getViewport: () => ({ width: 144, height: 192, rotation: 0, transform: [0.24, 0, 0, -0.24, 0, 192], viewBox: [0, 0, 600, 800], convertToViewportPoint: (x: number, y: number) => [x * 0.24, 192 - y * 0.24] }),
+    render: paint,
+  }) } as unknown as PDFDocumentProxy;
+  const [page] = createInitialPagePlan("layers", "test.pdf", 1).pages;
+  const rect = { x0: 10, y0: 10, x1: 110, y1: 60 };
+  const text: PdfEdit = { id: "text", type: "add_text", page: 1, rect, text: "overlap", style: { fontFamily: "Helvetica", fontSize: 12, color: "#000000", bold: false } };
+  const shape: PdfEdit = { id: "shape", type: "shape", page: 1, rect, shapeType: "rectangle", style: { strokeColor: "#000000", strokeWidth: 1, fillColor: "#ff0000" } };
+  const view = (edits: PdfEdit[]) => <OrganizePageThumbnail pdfDocument={pdfDocument} page={page} intrinsic edits={edits} />;
+  const { container, rerender } = render(view([text, shape]));
+  await waitFor(() => expect(container.querySelectorAll(".pdf-edit-object")).toHaveLength(2));
+  const assertOrder = (textFirst: boolean) => {
+    const objects = [...container.querySelectorAll<HTMLElement>(".pdf-edit-object")];
+    expect(objects.map(object => object.style.zIndex)).toEqual(["0", "1"]);
+    expect(objects[0].textContent?.includes("overlap")).toBe(textFirst);
+    expect(objects[1].textContent?.includes("overlap")).toBe(!textFirst);
+    expect(objects[textFirst ? 1 : 0].querySelector(".pdf-shape-edit")).not.toBeNull();
+  };
+  assertOrder(true);
+  rerender(view([shape, text]));
+  assertOrder(false);
+  expect(paint).toHaveBeenCalledOnce();
+});
